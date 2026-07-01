@@ -1,0 +1,604 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+
+	"github.com/michalbe/bydlak/internal/agent/pi"
+	"github.com/michalbe/bydlak/internal/core"
+	"github.com/michalbe/bydlak/internal/engine"
+	"github.com/michalbe/bydlak/internal/gateway"
+	"github.com/michalbe/bydlak/internal/piwire"
+	"github.com/michalbe/bydlak/internal/secret"
+	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/michalbe/bydlak/internal/tool/codingspec"
+	"github.com/michalbe/bydlak/web"
+)
+
+// runWeb is the browser door: one assembled host serving the control seam
+// over WebSocket plus the embedded UI, at addr. Like -serve it is a
+// long-lived body for the agent, so it carries the clock — the plan scheduler
+// fires deferred tasks, standing obligations, and callbacks here.
+func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
+	ln, boundAddr, err := listenWeb(addr)
+	if err != nil {
+		return fmt.Errorf("web listen: %w", err)
+	}
+	defer ln.Close()
+	host, store, cleanup, err := assemble(cfg, dbPath, approve, false)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+
+	cfg.WarnIfNoLLM(os.Stderr)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	cwd, _ := os.Getwd()
+	primary := true
+	if cwd != "" {
+		release, lockErr := lockDir(cwd)
+		if lockErr != nil {
+			primary = false
+			fmt.Fprintf(os.Stderr, "bydlak: directory lock unavailable (%v); scheduler and outbox disabled\n", lockErr)
+		} else {
+			defer release()
+		}
+	}
+
+	if primary {
+		// Retire runs a previous instance left active when it died: a delegated
+		// child or scheduler wake that never reached its end-of-turn defer would
+		// otherwise spin forever in the activity feed. Holding the directory lock
+		// means that instance is gone, so any still-active run is an orphan.
+		if n, err := host.ReclaimOrphanedRuns(ctx); err != nil {
+			fmt.Fprintf(os.Stderr, "bydlak: reclaim orphaned runs: %v\n", err)
+		} else if n > 0 {
+			fmt.Fprintf(os.Stderr, "bydlak: retired %d orphaned run(s) from a previous session\n", n)
+		}
+		if stopSched := host.StartPlanScheduler(); stopSched != nil {
+			defer stopSched()
+		}
+	}
+
+	// Graceful self-restart: bydlak is safe to rebuild in place while it runs.
+	// The watcher stats this process's own executable; when the file on disk
+	// is replaced — `bydlak upgrade`, the dev loop, or the agent editing its
+	// own source and running `go build` — it re-execs the new binary at the
+	// next idle turn boundary, never mid-turn. Always on: it costs one stat
+	// per poll and does nothing until the binary actually changes. The
+	// watcher re-execs this same process in place, so it shares the signal
+	// ctx and stops with it.
+	//
+	// BYDLAK_EXE advertises the watched path to every child process (tool
+	// shells inherit this environment), so `bydlak upgrade` run from inside an
+	// agent turn replaces the server that spawned it — not whichever bydlak
+	// happens to be first on PATH. Set on our own environment rather than
+	// per-child: it is not a secret, and the re-exec passes os.Environ()
+	// through, so the value stays correct across swaps.
+	if exe, err := os.Executable(); err == nil {
+		_ = os.Setenv("BYDLAK_EXE", exe)
+	}
+	go host.Engine.WatchRestart(ctx, engine.RestartConfig{
+		Logf: func(f string, a ...any) { fmt.Fprintf(os.Stderr, "bydlak "+f+"\n", a...) },
+	})
+
+	// The managed-secret vault behind the Settings tab — the same instance
+	// LoadConfig opened for the provider's key chain, so a key saved here is
+	// resolvable by the very next LLM request. Having it wires the bash
+	// toolset's env injection (codingspec.SetEnvSource) so opted-in secrets
+	// reach tool subprocesses without ever entering this process's own
+	// environment, and the fetch tool's broker (SetSecretApplier) so
+	// host-allowlisted secrets attach to outbound HTTPS without the agent
+	// ever holding the value. A missing vault is non-fatal — the web door
+	// still serves, just without the secrets surface.
+	secrets := cfg.Vault
+	if secrets == nil {
+		fmt.Fprintf(os.Stderr, "bydlak: secret vault unavailable — secrets settings disabled\n")
+	} else {
+		vault := secrets
+		codingspec.SetEnvSource(vault.EnvValues)
+		codingspec.SetSecretApplier(func(ctx context.Context, name string, req *http.Request) error {
+			// Bindings are rebuilt per call so a secret added in the
+			// Settings tab mid-session is attachable immediately.
+			br := secret.NewBroker(vault, vault.Bindings()...)
+			return br.Apply(ctx, core.SecretRef{Name: name}, req)
+		})
+	}
+
+	// Jobs are keyed by workspace root (= this process's cwd, same as the
+	// toolset); the ✕ on a running job in the UI lands here. cwd was resolved
+	// above when taking the directory lock.
+	gw := &gateway.Server{
+		Engine:       host.Engine,
+		Store:        store,
+		NewSessionID: piwire.NewSessionID,
+		Drain:        cfg.ServeDrainTimeout,
+		Model:        cfg.Model,
+		ModelCatalog: cfg.ModelCatalog,
+		Commands:     func() []gateway.CommandInfo { return slashCommands(cwd) },
+		// The surface panels (show's canvases, code, docs) read workspace
+		// files back through the gateway, rooted where the tools run.
+		Root: cwd,
+		KillJob: func(id string) error {
+			_, err := codingspec.KillJob(cwd, id)
+			return err
+		},
+		// The terminal tab's tail poll: a job derived from the same on-disk
+		// dirs the tools use, mapped to the gateway's snapshot shape.
+		FindJob: func(id string) (gateway.JobSnapshot, error) {
+			j, err := codingspec.FindJob(cwd, id)
+			if err != nil {
+				return gateway.JobSnapshot{}, err
+			}
+			return gateway.JobSnapshot{
+				ID:          j.ID,
+				Command:     j.Meta.Command,
+				Cwd:         j.Meta.Cwd,
+				Status:      string(j.Status),
+				ExitCode:    j.ExitCode,
+				JournalPath: j.JournalPath(),
+			}, nil
+		},
+		// The composer's mic button: capture + transcribe from this machine's
+		// own microphone, on-device.
+		Voice: &hostVoice{},
+		// Cloud audio (OpenRouter bases only): the mic's cross-platform
+		// fallback + voice-memo transcription, and spoken responses.
+		Transcribe: cfg.Transcriber(),
+		Speak:      cfg.Speaker(),
+		// The Settings tab's secrets CRUD. nil when the vault failed to open.
+		Secrets: secretAdmin(secrets),
+		// The Settings tab's agent knobs (subagent model). nil when the
+		// preference file was unavailable at assembly.
+		HostSettings: settingsAdmin(host.Settings),
+		// The Settings tab's provider panel (endpoint, key, credits).
+		LLM: llmAdmin(cfg, host, secrets),
+	}
+	if dist != "" {
+		// Override the embedded bundle with a directory (UI development).
+		gw.Dist = os.DirFS(dist)
+	} else if sub, err := fs.Sub(web.Dist, "dist"); err == nil {
+		gw.Dist = sub
+	}
+
+	// The browser door on the outbox: scheduled firings and finished
+	// background work reach open tabs as ambient notices. Primary-only: a
+	// second instance must not claim and re-deliver the same outbox messages.
+	if primary {
+		go gw.DeliverOutbox(ctx)
+	}
+
+	// BaseContext ties every request — including hijacked WebSocket seam
+	// connections, which Shutdown cannot reach — to the signal context, so a
+	// SIGINT cancels in-flight control.Serve loops instead of orphaning them.
+	srv := &http.Server{
+		Handler:     loopbackHost(gw.Handler()),
+		BaseContext: func(net.Listener) context.Context { return ctx },
+	}
+	errCh := make(chan error, 1)
+	go func() { errCh <- srv.Serve(ln) }()
+	fmt.Fprintf(os.Stderr, "http://%s\n", boundAddr)
+
+	select {
+	case <-ctx.Done():
+		shutCtx, cancel := context.WithTimeout(context.Background(), cfg.ServeDrainTimeout)
+		defer cancel()
+		_ = srv.Shutdown(shutCtx)
+		return nil
+	case err := <-errCh:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	}
+}
+
+func loopbackHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		ip := net.ParseIP(strings.Trim(host, "[]"))
+		if !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
+			http.Error(w, "loopback host required", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// lockDir ensures only one scheduler and outbox worker run per workspace.
+func lockDir(dir string) (func(), error) {
+	if err := os.MkdirAll(filepath.Join(dir, ".bydlak"), 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(filepath.Join(dir, ".bydlak", "agent.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		_ = f.Close()
+		return nil, fmt.Errorf("lock workspace: %w", err)
+	}
+	return func() {
+		_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+		_ = f.Close()
+	}, nil
+}
+
+// secretAdmin adapts the vault to the gateway's SecretStore seam, returning a
+// genuinely nil interface (not an interface wrapping a nil pointer) when no
+// vault opened, so the gateway's nil check disables the routes cleanly.
+func secretAdmin(s *secret.Store) gateway.SecretStore {
+	if s == nil {
+		return nil
+	}
+	return s
+}
+
+// settingsAdmin does the same nil-interface dance for the host preference
+// file behind the Settings tab's agent knobs.
+func settingsAdmin(s *settings.Store) gateway.SettingsStore {
+	if s == nil {
+		return nil
+	}
+	return s
+}
+
+// llmKeyName is the vault entry the single-provider panel's key saves under —
+// the same name the install flow exports and LoadConfig's onboarding path
+// resolves, so a pasted key and an exported one are one credential. The
+// multi-provider panel (ADR-0040) instead keys each provider under
+// providerKeyName(id) so several credentials coexist.
+const llmKeyName = "OPENROUTER_API_KEY"
+
+// providerKeyName is the vault entry name for a configured provider's key: one
+// per provider id, so multiple providers' credentials coexist (ADR-0040).
+func providerKeyName(id string) string { return "LLM_KEY_" + id }
+
+// newProviderID mints a short opaque id for a new provider entry.
+func newProviderID() string {
+	var b [6]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// vaultHasName reports whether the vault holds an entry by name (presence only).
+func vaultHasName(vault *secret.Store, name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, e := range vault.List() {
+		if e.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// llmAdmin wires the Settings tab's provider panel: read the effective
+// endpoint/key state, persist changes (endpoint into the preference file,
+// key into the vault), and apply them by scheduling a graceful self-restart —
+// the new provider is rebuilt by LoadConfig's one assembly path at the next
+// idle turn instead of hot-swapping half the host's organs. nil (routes
+// disabled) when either backing store is unavailable.
+func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gateway.LLMAdmin {
+	if host.Settings == nil || vault == nil {
+		return nil
+	}
+	// effectiveEndpoint is where a saved key will be sent: the stored
+	// endpoint when the user set one, else the boot-resolved base — except a
+	// keyless default host, which LoadConfig onboards onto OpenRouter once a
+	// key lands, so that is what the panel shows and binds to.
+	effectiveEndpoint := func() string {
+		if s := host.Settings.Get().LLMBaseURL; s != "" {
+			return s
+		}
+		if !cfg.HasLLM && cfg.ProviderName == "openai" {
+			return piwire.OpenRouterBase
+		}
+		return cfg.BaseURL
+	}
+	// keySet reads live (env or vault) rather than the boot snapshot, so the
+	// panel reflects a just-saved key during the restart window.
+	keySet := func() bool {
+		if cfg.HasLLM {
+			return true
+		}
+		for _, e := range vault.List() {
+			if e.Name == llmKeyName {
+				return true
+			}
+		}
+		return false
+	}
+	credits := cfg.CreditsFetcher()
+	// providerKeySet reports whether a stored provider entry has a resolvable
+	// key (env or vault) under its own vault name.
+	providerKeySet := func(p settings.ProviderEntry) bool {
+		return os.Getenv(p.KeyVaultName) != "" || vaultHasName(vault, p.KeyVaultName)
+	}
+	// legacySyntheticID is the stable id of the one synthesized provider row
+	// shown to a host that has never adopted the multi-provider shape (no
+	// settings.Providers). It lets the panel render the current single-provider
+	// config AS a one-row list (ADR-0040 Option A) so there is exactly one
+	// panel and a clear path to add a second provider — instead of a dead-end
+	// legacy form. The first mutation seeds the real list from this row.
+	const legacySyntheticID = "default"
+	// syntheticEntry materializes the boot-resolved single-provider config as a
+	// ProviderEntry, so a legacy/unconfigured host presents one editable row.
+	syntheticEntry := func() settings.ProviderEntry {
+		return settings.ProviderEntry{
+			ID:           legacySyntheticID,
+			Label:        cfg.ProviderName,
+			ProviderName: cfg.ProviderName,
+			Endpoint:     effectiveEndpoint(),
+			KeyVaultName: llmKeyName,
+			DefaultModel: host.Settings.Get().DefaultModel,
+		}
+	}
+	// providerViews renders the stored providers for the panel. When none are
+	// stored it synthesizes a single row from the boot config (Option A), so the
+	// list is never empty for a configured-or-onboarding host and the
+	// single-provider case is just "a list of length 1".
+	providerViews := func(st settings.Settings) ([]gateway.ProviderView, string, string) {
+		entries := st.Providers
+		var synthActive string
+		if len(entries) == 0 {
+			e := syntheticEntry()
+			entries = []settings.ProviderEntry{e}
+			synthActive = e.ID
+		}
+		var views []gateway.ProviderView
+		for _, p := range entries {
+			label := p.Label
+			if label == "" {
+				label = p.ProviderName
+			}
+			keySet := providerKeySet(p)
+			if p.ID == legacySyntheticID {
+				keySet = keySet || cfg.HasLLM // honor env/onboarding key under llmKeyName
+			}
+			views = append(views, gateway.ProviderView{
+				ID: p.ID, Label: label, ProviderName: p.ProviderName,
+				Endpoint: p.Endpoint, KeySet: keySet,
+			})
+		}
+		activeID, activeLabel := st.ActiveProviderID, ""
+		if act, ok := st.Active(); ok {
+			activeID = act.ID
+			if activeLabel = act.Label; activeLabel == "" {
+				activeLabel = act.ProviderName
+			}
+		} else if synthActive != "" {
+			activeID, activeLabel = synthActive, views[0].Label
+		}
+		return views, activeID, activeLabel
+	}
+	// seedFromSynthetic persists the synthesized legacy row as the first real
+	// providers[] entry the first time a mutation arrives on a host that still
+	// has an empty list, so editing/activating/removing the "default" row, or
+	// adding a second provider, transitions cleanly into multi-provider mode
+	// without losing the current configuration.
+	seedFromSynthetic := func() error {
+		if len(host.Settings.Get().Providers) > 0 {
+			return nil
+		}
+		return host.Settings.AddProvider(syntheticEntry())
+	}
+	admin := &gateway.LLMAdmin{
+		Info: func() gateway.LLMInfo {
+			st := host.Settings.Get()
+			views, activeID, activeLabel := providerViews(st)
+			return gateway.LLMInfo{
+				Endpoint:   effectiveEndpoint(),
+				Provider:   cfg.ProviderName,
+				Model:      cfg.Model,
+				KeySet:     keySet(),
+				OpenRouter: credits != nil,
+				// True while a saved change waits out a busy agent; the
+				// gateway stamps BootID itself.
+				RestartPending:   host.Engine.RestartPending(),
+				Providers:        views,
+				ActiveProviderID: activeID,
+				ActiveLabel:      activeLabel,
+			}
+		},
+		SetEndpoint: func(u string) error {
+			cur := host.Settings.Get()
+			cur.LLMBaseURL = u
+			return host.Settings.Set(cur)
+		},
+		SetKey: func(v string) error {
+			hostName := ""
+			if u, err := url.Parse(effectiveEndpoint()); err == nil {
+				hostName = u.Hostname()
+			}
+			return vault.Set(secret.Entry{
+				Name:  llmKeyName,
+				Label: "LLM API key (Settings → Model Provider)",
+				Hosts: []string{hostName},
+			}, v)
+		},
+		Apply: func() { host.Engine.RequestRestart() },
+	}
+	// setProviderKey stores a provider entry's key under its own vault name,
+	// bound to the entry's endpoint host (anti-exfiltration). Empty endpoint
+	// binds to no host (the broker default-denies until resolved).
+	setProviderKey := func(keyName, endpoint, value string) error {
+		hostName := ""
+		if u, err := url.Parse(endpoint); err == nil {
+			hostName = u.Hostname()
+		}
+		return vault.Set(secret.Entry{
+			Name:  keyName,
+			Label: "LLM API key (Settings → Model Provider)",
+			Hosts: []string{hostName},
+		}, value)
+	}
+	admin.AddProvider = func(in gateway.ProviderInput) error {
+		// Materialize the current single-provider config as the first real entry
+		// before appending the new one, so adding a second provider on a legacy
+		// host keeps the original alongside it (Option A).
+		if err := seedFromSynthetic(); err != nil {
+			return err
+		}
+		id := newProviderID()
+		keyName := providerKeyName(id)
+		if in.Key != nil && strings.TrimSpace(*in.Key) != "" {
+			if err := setProviderKey(keyName, in.Endpoint, strings.TrimSpace(*in.Key)); err != nil {
+				return err
+			}
+		}
+		return host.Settings.AddProvider(settings.ProviderEntry{
+			ID:           id,
+			Label:        in.Label,
+			ProviderName: in.ProviderName,
+			Endpoint:     strings.TrimSpace(in.Endpoint),
+			KeyVaultName: keyName,
+			DefaultModel: strings.TrimSpace(in.DefaultModel),
+		})
+	}
+	admin.UpdateProvider = func(id string, in gateway.ProviderInput) error {
+		// Editing the synthesized "default" row persists it as a real entry first.
+		if err := seedFromSynthetic(); err != nil {
+			return err
+		}
+		// The synthetic row keeps its legacy vault key name (llmKeyName); a real
+		// entry uses its per-id name. Resolve which applies to this id.
+		keyName := providerKeyName(id)
+		if id == legacySyntheticID {
+			keyName = llmKeyName
+		}
+		if in.Key != nil && strings.TrimSpace(*in.Key) != "" {
+			if err := setProviderKey(keyName, in.Endpoint, strings.TrimSpace(*in.Key)); err != nil {
+				return err
+			}
+		}
+		return host.Settings.UpdateProvider(settings.ProviderEntry{
+			ID:           id,
+			Label:        in.Label,
+			ProviderName: in.ProviderName,
+			Endpoint:     strings.TrimSpace(in.Endpoint),
+			KeyVaultName: keyName,
+			DefaultModel: strings.TrimSpace(in.DefaultModel),
+		})
+	}
+	admin.RemoveProvider = func(id string) error {
+		// Removing the synthesized "default" row would otherwise be a no-op (it
+		// isn't stored yet); seed it first so the delete acts on a real entry.
+		if err := seedFromSynthetic(); err != nil {
+			return err
+		}
+		if id != legacySyntheticID {
+			_ = vault.Delete(providerKeyName(id))
+		}
+		return host.Settings.RemoveProvider(id)
+	}
+	admin.SetActiveProvider = func(id string) error {
+		// Activating the synthesized "default" row persists it first.
+		if err := seedFromSynthetic(); err != nil {
+			return err
+		}
+		return host.Settings.SetActiveProvider(id)
+	}
+	if credits != nil {
+		admin.Credits = func(ctx context.Context) (gateway.LLMCredits, error) {
+			ci, err := credits(ctx)
+			return gateway.LLMCredits{TotalCredits: ci.TotalCredits, TotalUsage: ci.TotalUsage}, err
+		}
+	}
+	return admin
+}
+
+// slashCommands maps the agent's prompt templates to the gateway's wire shape
+// for the composer's popup. Re-read per call so a freshly added prompt file
+// shows up without a restart; expansion itself happens in the engine at
+// projection time, never here.
+func slashCommands(cwd string) []gateway.CommandInfo {
+	ts := pi.LoadPromptTemplates(cwd, piwire.AgentConfigDir())
+	out := make([]gateway.CommandInfo, 0, len(ts))
+	for _, t := range ts {
+		// Workspace-relative when under the root (show's normalization), so
+		// the editor panel and a doc surface for the same file share a tab.
+		path := t.Path
+		if rel, err := filepath.Rel(cwd, t.Path); err == nil && !strings.HasPrefix(rel, "..") {
+			path = rel
+		}
+		ci := gateway.CommandInfo{
+			Name:         t.Name,
+			Description:  t.Description,
+			ArgumentHint: t.ArgumentHint,
+			Path:         path,
+		}
+		// A built-in has no source file (empty Path): ship its raw definition
+		// so the editor opens the full template for in-place editing, saved as
+		// a project-scope override rather than rewritten from a blank skeleton.
+		if t.Path == "" {
+			ci.Content = t.Raw
+		}
+		out = append(out, ci)
+	}
+	return out
+}
+
+// maxPortProbes bounds the walk past a busy port — room for a stack of
+// instances on one box without scanning into someone else's range.
+const maxPortProbes = 20
+
+// listenWeb pins every bind, including retries, to a numeric loopback address.
+func listenWeb(addr string) (net.Listener, string, error) {
+	host, portStr, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, "", err
+	}
+	if strings.EqualFold(host, "localhost") {
+		host = "127.0.0.1"
+	}
+	ip := net.ParseIP(host)
+	if !ip.IsLoopback() {
+		return nil, "", fmt.Errorf("web address must be loopback: %q", addr)
+	}
+	host = ip.String()
+	addr = net.JoinHostPort(host, portStr)
+	ln, err := net.Listen("tcp", addr)
+	if err == nil {
+		return ln, ln.Addr().String(), nil
+	}
+	if !errors.Is(err, syscall.EADDRINUSE) {
+		return nil, "", err
+	}
+	port, atoiErr := strconv.Atoi(portStr)
+	if atoiErr != nil || port == 0 {
+		return nil, "", err
+	}
+	for next := port + 1; next <= port+maxPortProbes && next <= 65535; next++ {
+		nextAddr := net.JoinHostPort(host, strconv.Itoa(next))
+		ln, lerr := net.Listen("tcp", nextAddr)
+		if lerr == nil {
+			fmt.Fprintf(os.Stderr, "bydlak: port %d is in use — using %d\n", port, next)
+			return ln, nextAddr, nil
+		}
+		if !errors.Is(lerr, syscall.EADDRINUSE) {
+			return nil, "", lerr
+		}
+	}
+	return nil, "", fmt.Errorf("ports %d-%d all in use: %w", port, port+maxPortProbes, err)
+}
