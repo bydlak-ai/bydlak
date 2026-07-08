@@ -3,7 +3,7 @@ import type { LayoutNode } from "./layout";
 
 /* ------------------------------------------------------------------ */
 /* Workspace persistence — the whole window (split tree, tabs, panes)   */
-/* survives a reload by mirroring the live layout into localStorage on   */
+/* survives a reload by mirroring the live layout into the checkout on   */
 /* every change and rehydrating it on cold start. Without this a refresh */
 /* drops every tab and panel back to one fresh chat.                     */
 /*                                                                       */
@@ -15,7 +15,7 @@ import type { LayoutNode } from "./layout";
 /* still has them, and degrade to an empty panel if it doesn't.          */
 /* ------------------------------------------------------------------ */
 
-const STORAGE_KEY = "bydlak.workspace";
+const endpoint = "/api/workspace";
 
 /** Bump when the stored shape changes incompatibly: a mismatch is discarded
  *  rather than restored, so an old blob can never render a broken window
@@ -81,14 +81,7 @@ function rehydrateTab(tab: TabState): TabState {
 }
 
 /** Read the persisted window, or null when there's nothing usable to restore. */
-export function loadWorkspace(): Restored | null {
-  let raw: string | null;
-  try {
-    raw = localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-  if (!raw) return null;
+function decodeWorkspace(raw: string): Restored | null {
   try {
     const parsed = JSON.parse(raw) as Stored;
     if (!parsed || typeof parsed !== "object" || parsed.version !== SCHEMA_VERSION) {
@@ -124,13 +117,24 @@ export function loadWorkspace(): Restored | null {
   }
 }
 
-/** Mirror the current window to storage; failures (quota, private mode) are
- *  swallowed — persistence is a convenience, never a correctness dependency. */
-export function saveWorkspace(layout: Layout): void {
-  try {
-    const blob: Stored = { version: SCHEMA_VERSION, layout };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(blob));
-  } catch {
-    // Ignore storage failures — the live window is unaffected.
-  }
+export async function loadWorkspace() {
+  const res = await fetch(endpoint, { cache: "no-store" });
+  const key = res.headers.get("X-Workspace-Key");
+  if (!res.ok || !key) throw new Error("Could not identify this workspace");
+  if (res.status === 204) return { key, restored: null };
+  const restored = decodeWorkspace(await res.text());
+  if (!restored) throw new Error("Unreadable workspace layout; the saved file was not changed");
+  return { key, restored };
+}
+
+export type Workspace = Awaited<ReturnType<typeof loadWorkspace>>;
+
+export async function saveWorkspace(key: string, layout: Layout) {
+  const blob: Stored = { version: SCHEMA_VERSION, layout };
+  const body = JSON.stringify(blob);
+  const res = await fetch(endpoint, {
+    method: "PUT", headers: { "Content-Type": "application/json", "X-Workspace-Key": key }, body,
+    keepalive: new Blob([body]).size < 64 * 1024,
+  });
+  if (!res.ok) throw new Error(res.status === 409 ? "Workspace changed; reload before saving" : "Could not save workspace layout");
 }

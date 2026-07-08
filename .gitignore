@@ -33,6 +33,8 @@
 # Workspace lock and runtime prompt overrides
 .bydlak/agent.lock
 .bydlak/prompts/
+.bydlak/workspace.json
+.bydlak/.layout-*
 # Per-directory agent brain (sessions, mind, plans, callbacks) — never committed
 .bydlak/sessions.db
 .bydlak/sessions.db-wal
