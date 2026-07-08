@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
@@ -28,6 +29,16 @@ import (
 	"github.com/michalbe/bydlak/web"
 )
 
+func webWorkspaceRoot(dir string) string {
+	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output()
+	if err == nil {
+		if root := strings.TrimSuffix(string(out), "\n"); filepath.IsAbs(root) {
+			return root
+		}
+	}
+	return dir
+}
+
 // runWeb is the browser door: one assembled host serving the control seam
 // over WebSocket plus the embedded UI, at addr. Like -serve it is a
 // long-lived body for the agent, so it carries the clock — the plan scheduler
@@ -38,6 +49,24 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		return fmt.Errorf("web listen: %w", err)
 	}
 	defer ln.Close()
+	cwd, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	root := webWorkspaceRoot(cwd)
+	if root != cwd {
+		// Relative file references, resumed chats and the layout must agree on one root.
+		if dist != "" && !filepath.IsAbs(dist) {
+			dist = filepath.Join(cwd, dist)
+		}
+		if dbPath != piwire.DefaultDBPath() && dbPath != ":memory:" && !filepath.IsAbs(dbPath) {
+			dbPath = filepath.Join(cwd, dbPath)
+		}
+		if err := os.Chdir(root); err != nil {
+			return err
+		}
+		cwd = root
+	}
 	host, store, cleanup, err := assemble(cfg, dbPath, approve, false)
 	if err != nil {
 		return err
@@ -49,7 +78,6 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	cwd, _ := os.Getwd()
 	primary := true
 	if cwd != "" {
 		release, lockErr := lockDir(cwd)

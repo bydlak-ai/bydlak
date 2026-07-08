@@ -251,6 +251,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/jobs/{id}/tail", sameOrigin(s.handleJobTail))
 	}
 	if s.Root != "" {
+		mux.HandleFunc("GET /api/workspace", sameOrigin(s.handleWorkspace))
+		mux.HandleFunc("PUT /api/workspace", sameOrigin(s.handleWorkspace))
 		mux.HandleFunc("POST /api/terminals", sameOrigin(s.handleTermCreate))
 		mux.HandleFunc("DELETE /api/terminals/{id}", sameOrigin(s.handleTermClose))
 		mux.HandleFunc("GET /api/terminals/{id}/ws", sameOrigin(s.handleTermWS))

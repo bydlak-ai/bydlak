@@ -55,7 +55,7 @@ import {
 import { dirSurface, surfaceTitle, type Surface, type UICommand } from "./lib/surface";
 import { sameTerm, termTitle, type TermRef } from "./lib/term";
 import { errMsg, toastError } from "./lib/toast";
-import { loadWorkspace, saveWorkspace } from "./lib/workspace";
+import { type Workspace, saveWorkspace } from "./lib/workspace";
 import { useMediaQuery } from "./lib/useMediaQuery";
 import { Toasts } from "./components/Toasts";
 
@@ -254,11 +254,8 @@ const pct = (f: number) => `${f * 100}%`;
  * changes parents when the tree restructures, so its connection survives
  * splits, merges, and cross-pane tab drags.
  */
-export default function App() {
-  // Rehydrate the window from the last session so a refresh keeps every tab
-  // and split; a clean start (or unreadable storage) falls back to one chat.
-  // Lazy state init reads storage exactly once — App is a hot render path.
-  const [restored] = useState(loadWorkspace);
+export default function App({ workspace }: { workspace: Workspace }) {
+  const { restored } = workspace;
   const nextKey = useRef(restored?.nextKey ?? 2); // tab keys (tab 1 exists)
   const nextId = useRef(restored?.nextId ?? 2); // pane / split ids (pane 1 exists)
   const [layout, setLayout] = useState<Layout>(() =>
@@ -278,10 +275,24 @@ export default function App() {
   // Mirror the window to storage so the next reload restores it. Debounced:
   // a divider drag fires setRatio per pointer-move and activation bumps
   // focusTick — without this, every frame would re-serialize the whole tree.
+  const initialLayout = useRef(layout);
+  const saving = useRef(Promise.resolve());
   useEffect(() => {
-    const t = setTimeout(() => saveWorkspace(layout), 250);
-    return () => clearTimeout(t);
-  }, [layout]);
+    if (layout === initialLayout.current) return;
+    let queued = false;
+    const flush = () => {
+      if (queued) return;
+      queued = true;
+      saving.current = saving.current.then(() => saveWorkspace(workspace.key, layout))
+        .catch((e: unknown) => toastError(errMsg(e)));
+    };
+    const t = setTimeout(flush, 250);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("pagehide", flush);
+    };
+  }, [layout, workspace.key]);
   const rootRef = useRef<HTMLDivElement>(null);
   // Key of the tab being dragged; the strip paints a drop line at the hovered
   // insertion point and the actual move (across panes too) commits on drop.

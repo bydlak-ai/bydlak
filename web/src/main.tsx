@@ -2,6 +2,7 @@ import { Component, StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 
 import App from "./App";
+import { loadWorkspace } from "./lib/workspace";
 import { initTheme } from "./lib/theme";
 import "./index.css";
 
@@ -38,10 +39,10 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   }
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <App />
-    </ErrorBoundary>
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById("root")!);
+root.render(<p role="status">Restoring workspace…</p>);
+loadWorkspace().then(workspace => {
+  root.render(<StrictMode><ErrorBoundary><App workspace={workspace} /></ErrorBoundary></StrictMode>);
+}).catch((error: unknown) => {
+  root.render(<div role="alert">{String(error)}. <button onClick={() => location.reload()}>Retry</button></div>);
+});
