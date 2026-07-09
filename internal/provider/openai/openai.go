@@ -15,6 +15,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 
@@ -119,7 +120,7 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 	// A malformed line is skipped (return true); a cancelled send stops the loop
 	// (return false). ScanSSE handles buffering, data: framing, [DONE], and
 	// surfaces a truncated-stream error.
-	err := providerkit.ScanSSE(ctx, resp.Body, func(data []byte) bool {
+	done, err := providerkit.ScanSSEWithDone(ctx, resp.Body, func(data []byte) bool {
 		var evt wireChunk
 		if json.Unmarshal(data, &evt) != nil {
 			return true
@@ -177,6 +178,9 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 		}
 		return true
 	})
+	if err == nil && ctx.Err() == nil && !done && finishReason == "" {
+		err = fmt.Errorf("%w before finish_reason or [DONE]", io.ErrUnexpectedEOF)
+	}
 	if err != nil {
 		providerkit.Send(ctx, out, core.LLMChunk{Done: true, Err: fmt.Errorf("openai: stream read: %w", err)})
 		return

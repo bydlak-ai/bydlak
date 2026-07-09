@@ -2,7 +2,9 @@ package openai_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -56,6 +58,39 @@ func collect(t *testing.T, ch <-chan core.LLMChunk) (text string, calls []core.T
 		case <-deadline:
 			t.Fatal("provider did not close channel in time")
 		}
+	}
+}
+
+func TestStreamTermination(t *testing.T) {
+	for _, tc := range []struct {
+		name, ending, reason string
+		wantErr              error
+	}{
+		{name: "premature EOF", wantErr: io.ErrUnexpectedEOF},
+		{name: "sentinel only", ending: "[DONE]"},
+		{name: "finish reason only", ending: `{"choices":[{"finish_reason":"length"}]}`, reason: "length"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines := []string{`{"choices":[{"delta":{"content":"hello"},"finish_reason":""}]}`}
+			if tc.ending != "" {
+				lines = append(lines, tc.ending)
+			}
+			srv := sseServer(t, lines, nil)
+			ch, err := openai.New(srv.URL).Stream(context.Background(), core.LLMRequest{Model: "m", Stream: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if delta := <-ch; delta.ContentDelta != "hello" || delta.Done || delta.Err != nil {
+				t.Fatalf("unexpected content chunk: %+v", delta)
+			}
+			last := <-ch
+			if !last.Done || last.FinishReason != tc.reason || !errors.Is(last.Err, tc.wantErr) {
+				t.Fatalf("unexpected terminal chunk: %+v", last)
+			}
+			if _, ok := <-ch; ok {
+				t.Fatal("unexpected chunk after terminal chunk")
+			}
+		})
 	}
 }
 
