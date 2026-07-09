@@ -201,6 +201,12 @@ func ParseRetryAfter(h http.Header) time.Duration {
 // truncated read or an over-long line), so the caller surfaces a real provider
 // failure as an error chunk; a clean end or a ctx cancellation returns nil.
 func ScanSSE(ctx context.Context, r io.Reader, onData func(data []byte) bool) error {
+	_, err := ScanSSEWithDone(ctx, r, onData)
+	return err
+}
+
+// ScanSSEWithDone is like ScanSSE but also reports whether it saw the [DONE] sentinel.
+func ScanSSEWithDone(ctx context.Context, r io.Reader, onData func(data []byte) bool) (done bool, err error) {
 	sc := bufio.NewScanner(r)
 	// 4 MiB max line, matching the MCP/control scanners: a single large data:
 	// line (e.g. a big Gemini functionCall) must not surface as a truncated
@@ -208,7 +214,7 @@ func ScanSSE(ctx context.Context, r io.Reader, onData func(data []byte) bool) er
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	for sc.Scan() {
 		if ctx.Err() != nil {
-			return nil
+			return false, nil
 		}
 		line := strings.TrimSpace(sc.Text())
 		if line == "" || !strings.HasPrefix(line, "data:") {
@@ -216,16 +222,17 @@ func ScanSSE(ctx context.Context, r io.Reader, onData func(data []byte) bool) er
 		}
 		data := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
 		if data == "[DONE]" {
+			done = true
 			break
 		}
 		if !onData([]byte(data)) {
-			return nil
+			return false, nil
 		}
 	}
 	if err := sc.Err(); err != nil && ctx.Err() == nil {
-		return err
+		return done, err
 	}
-	return nil
+	return done, nil
 }
 
 // ToolAccumulator reassembles streamed tool-call fragments into whole calls. It
