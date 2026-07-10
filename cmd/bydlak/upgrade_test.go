@@ -54,17 +54,17 @@ func TestUpdatePinnedRelease(t *testing.T) {
 					if scenario == "unsafe-tag" {
 						name = "../latest"
 					}
-					fmt.Fprintf(w, `{"tag_name":%q,"prerelease":%t,"draft":%t}`, name, scenario == "prerelease", scenario == "draft")
+					_, _ = fmt.Fprintf(w, `{"tag_name":%q,"prerelease":%t,"draft":%t}`, name, scenario == "prerelease", scenario == "draft")
 				case "/download/" + tag + "/checksums.txt":
-					fmt.Fprintf(w, "%x  %s\n", sha256.Sum256(archive), asset)
+					_, _ = fmt.Fprintf(w, "%x  %s\n", sha256.Sum256(archive), asset)
 				case "/download/" + tag + "/" + asset:
 					switch scenario {
 					case "missing":
 						http.NotFound(w, r)
 					case "corrupt":
-						fmt.Fprint(w, "damaged")
+						_, _ = fmt.Fprint(w, "damaged")
 					default:
-						w.Write(archive)
+						_, _ = w.Write(archive)
 					}
 				default:
 					t.Errorf("unexpected URL: %s", r.URL)
@@ -122,7 +122,7 @@ func TestUpdateAlreadyCurrent(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		fmt.Fprint(w, `{"tag_name":"v1.2.3"}`)
+		_, _ = fmt.Fprint(w, `{"tag_name":"v1.2.3"}`)
 	}))
 	defer server.Close()
 	t.Setenv("BYDLAK_RELEASE_API", server.URL)
