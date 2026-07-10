@@ -124,7 +124,7 @@ func upgradeFromSource(root, target string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	staged := filepath.Join(dir, "bydlak")
 	if err := runIn(root, "go", "build", "-o", staged, "./cmd/bydlak"); err != nil {
 		return fmt.Errorf("upgrade: build failed, %s untouched: %w", target, err)
@@ -279,7 +279,7 @@ func installBinary(bin []byte, target, expectedVersion string) error {
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	staged := filepath.Join(dir, "bydlak")
 	if err := os.WriteFile(staged, bin, 0o755); err != nil {
 		return err

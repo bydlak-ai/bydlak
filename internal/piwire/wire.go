@@ -59,10 +59,9 @@ type Host struct {
 	// defaults and the gateway's settings routes stay disabled.
 	Settings *settings.Store
 
-	store    ports.SessionStore
-	logger   *slog.Logger
-	approve  bool
-	provider ports.LLMProvider
+	store   ports.SessionStore
+	logger  *slog.Logger
+	approve bool
 }
 
 // ReclaimOrphanedRuns retires machine-spawned sessions (delegated children and

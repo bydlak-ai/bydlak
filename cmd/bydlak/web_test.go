@@ -10,7 +10,7 @@ func TestListenWebRejectsNonLoopback(t *testing.T) {
 		t.Run(addr, func(t *testing.T) {
 			ln, _, err := listenWeb(addr)
 			if ln != nil {
-				ln.Close()
+				_ = ln.Close()
 				t.Fatalf("unexpected listener: %v", ln.Addr())
 			}
 			if err == nil {
@@ -27,7 +27,7 @@ func TestListenWebBindsOnlyLoopback(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer ln.Close()
+			defer func() { _ = ln.Close() }()
 			a := ln.Addr().(*net.TCPAddr)
 			if !a.IP.IsLoopback() || a.Port == 0 || a.String() != bound {
 				t.Fatalf("bound %v, advertised %q", a, bound)

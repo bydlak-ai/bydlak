@@ -48,7 +48,7 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 	if err != nil {
 		return fmt.Errorf("web listen: %w", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	cwd, err := os.Getwd()
 	if err != nil {
 		return err
