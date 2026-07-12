@@ -62,8 +62,11 @@ wiring is `internal/fake/contract_test.go` — copy it.
 
 - `go build ./...`, `go vet ./...`
 - `go test -race -cover ./...` (coverage printed, not gated)
-- a short active fuzz run of `FuzzProject`
+- a clean rebuild must match the committed `web/dist`
 - `golangci-lint run`
+
+The dedicated 30-second `FuzzProject` run is nightly at 03:17 UTC and can also
+be started manually. Its seed corpus still runs with ordinary Go tests.
 
 ## What we deliberately do NOT have yet (avoid premature scaffold)
 
