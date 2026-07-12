@@ -1,4 +1,6 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "./";
+@source "../index.html";
 
 /* ------------------------------------------------------------------ */
 /* bydlak web — a faithful clone of Cursor's agent chat panel. Warm     */
