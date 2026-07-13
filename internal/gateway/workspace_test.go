@@ -21,7 +21,7 @@ func TestWorkspacePortIndependentRestore(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer res.Body.Close()
+		defer func() { _ = res.Body.Close() }()
 		out, err := io.ReadAll(res.Body)
 		if err != nil || res.StatusCode != status {
 			t.Fatalf("%s: %d %s (%v)", method, res.StatusCode, out, err)

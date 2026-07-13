@@ -28,7 +28,7 @@ func (s *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "workspace unavailable", 500)
 		return
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	if r.Method != http.MethodPut {
 		f, err := root.Open(workspaceFile)
 		w.Header().Set("X-Workspace-Key", key)
@@ -40,7 +40,7 @@ func (s *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "cannot open layout", 500)
 			return
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		b, err := io.ReadAll(io.LimitReader(f, workspaceLimit+1))
 		if err != nil || len(b) > workspaceLimit {
 			http.Error(w, "cannot read layout", 500)
@@ -80,7 +80,7 @@ func writeWorkspace(root *os.Root, b []byte) error {
 	if err != nil {
 		return err
 	}
-	defer root.Remove(name)
+	defer func() { _ = root.Remove(name) }()
 	_, err = f.Write(b)
 	closeErr := f.Close()
 	if err != nil {
