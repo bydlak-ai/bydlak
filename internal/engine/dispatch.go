@@ -174,6 +174,7 @@ func (e *Engine) requestAndAwait(ctx context.Context, c *Conversation, id core.R
 	case <-ctx.Done():
 		return nil, false
 	}
+	defer waitState(ctx, c, core.TurnWaitingInput)()
 	if !c.emit(ctx, req) {
 		return nil, false
 	}
@@ -221,7 +222,7 @@ func (e *Engine) dispatchSequential(ctx context.Context, c *Conversation, calls 
 			e.backfillInterruptedTools(ctx, c, calls[i:])
 			return dr.interrupted()
 		}
-		res := e.tools.Dispatch(e.withToolDetails(ctx, c, call.ID), call)
+		res := e.dispatchCall(ctx, c, call)
 		if !e.recordResult(ctx, c, &dr, res) {
 			// Include i: its own result failed to persist, so backfill it too
 			// (best-effort) to avoid orphaning its tool_call.
@@ -284,7 +285,7 @@ func (e *Engine) dispatchScheduled(ctx context.Context, c *Conversation, calls [
 						results[i] = core.ToolResult{CallID: calls[i].ID, IsError: true, Content: fmt.Sprintf("panic in tool %q: %v", calls[i].Name, r)}
 					}
 				}()
-				results[i] = e.tools.Dispatch(e.withToolDetails(ctx, c, calls[i].ID), calls[i])
+				results[i] = e.dispatchCall(ctx, c, calls[i])
 			}(idx)
 		}
 		wg.Wait()
