@@ -60,6 +60,7 @@ func TestEventLogFullFidelity(t *testing.T) {
 				core.EventToolResult,
 				core.EventAssistantMessage, // final answer
 				core.EventUsage,
+				core.EventTurnState,
 			}
 			if len(events) != len(wantKinds) {
 				t.Fatalf("want %d events, got %d", len(wantKinds), len(events))

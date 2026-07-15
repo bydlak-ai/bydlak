@@ -113,7 +113,7 @@ export type TranscriptItem =
       category: ErrorCategory;
     }
   /** Outbox delivery — the agent speaking up between turns. */
-  | { kind: "notice"; id: number; text: string }
+  | { kind: "notice"; id: number; text: string; liveTurn?: boolean }
   /**
    * A sub-agent that arrived without a delegate row to attach to (e.g. a
    * relay from a tool the UI doesn't know) — still a clickable tab.
@@ -226,6 +226,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       let s: ChatState = {
         ...initialChatState,
         items: action.items,
+        turnActive: action.items.some(it => it.kind === "notice" && it.liveTurn),
         nextId: action.items.length + 1,
       };
       for (const it of action.items) {
@@ -326,6 +327,10 @@ function applyEnvelope(state: ChatState, env: Envelope): ChatState {
   if (env.depth > 0) return applyChildEnvelope(state, env);
 
   const ev = env.event;
+  const tail = state.items.at(-1);
+  if (tail?.kind === "notice" && tail.liveTurn && ev.kind !== "queued") {
+    state = { ...state, items: state.items.slice(0, -1) };
+  }
 
   switch (ev.kind) {
     case "message_delta": {
@@ -753,6 +758,25 @@ export function replayToItems(events: ReplayEvent[]): TranscriptItem[] {
             childSession: detailsChildSession(result),
           };
         }
+        break;
+      }
+      case "turn_state": {
+        const labels = {
+          running: "Turn in progress", waiting_input: "Waiting for your input",
+          waiting_job: "Waiting for a background job", complete: "Turn complete",
+          error: "Turn failed", stopped: "Turn stopped",
+          crash: "Turn ended without a recorded outcome before restart",
+        };
+        const detail = ev.reason?.replaceAll("_", " ");
+        const liveTurn = ["running", "waiting_input", "waiting_job"].includes(ev.state);
+        if (!liveTurn && ev.state !== "complete") {
+          for (let i = items.length - 1; i >= 0; i--) {
+            const item = items[i];
+            if (item.kind === "user") break;
+            if (item.kind === "tool" && !item.result) items[i] = { ...item, interrupted: true };
+          }
+        }
+        items.push({ kind: "notice", id: id++, liveTurn, text: labels[ev.state] + (detail ? ` (${detail})` : "") });
         break;
       }
       case "interrupted":

@@ -132,6 +132,7 @@ func TestEventLogIsTheSourceOfTruth(t *testing.T) {
 		core.EventToolResult,
 		core.EventAssistantMessage, // final answer
 		core.EventUsage,            // usage from the final response
+		core.EventTurnState,
 	}
 	if len(events) != len(wantKinds) {
 		t.Fatalf("expected %d events, got %d", len(wantKinds), len(events))

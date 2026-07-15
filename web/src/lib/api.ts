@@ -27,6 +27,7 @@ export type ReplayEvent =
       is_error?: boolean;
       details?: unknown;
     }
+  | { type: "turn_state"; seq: number; state: "running" | "waiting_input" | "waiting_job" | "complete" | "error" | "stopped" | "crash"; reason?: string }
   | { type: "interrupted"; seq: number }
   | {
       type: "branch_anchor";

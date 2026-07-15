@@ -46,7 +46,11 @@ type EventPayload interface {
 
 // MessagePayload carries a user or assistant message. The concrete kind is
 // derived from the role so user and assistant turns share one payload type.
-type MessagePayload struct{ Message Message }
+type MessagePayload struct {
+	Message Message
+	// Run identifies lifecycle-aware prompts, including across actor restarts.
+	Run string `json:",omitempty"`
+}
 
 func (p MessagePayload) Kind() EventKind {
 	if p.Message.Role == RoleUser {
@@ -109,7 +113,10 @@ type ContextPayload struct{ Segments []Segment }
 func (ContextPayload) Kind() EventKind { return EventContext }
 
 // InterruptPayload marks that a turn was cancelled before completing.
-type InterruptPayload struct{ Reason string }
+type InterruptPayload struct {
+	Reason string
+	Run    string `json:",omitempty"`
+}
 
 func (InterruptPayload) Kind() EventKind { return EventInterrupted }
 

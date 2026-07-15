@@ -802,6 +802,8 @@ func (s *Server) handlePlan(w http.ResponseWriter, r *http.Request) {
 // carries only what the UI renders — the projection/provider views stay
 // server-side.
 type replayJSON struct {
+	State     core.TurnState      `json:"state,omitempty"`
+	Reason    string              `json:"reason,omitempty"`
 	Type      string              `json:"type"` // user | assistant | tool_result | interrupted | chat_note | branch_anchor
 	Seq       int64               `json:"seq"`  // source event seq, the fork point for rewind/edit
 	Text      string              `json:"text,omitempty"`
@@ -888,7 +890,8 @@ func (s *Server) sessionReplay(ctx context.Context, id core.SessionID) (map[stri
 		}
 	}
 	out := make([]replayJSON, 0, len(events))
-	for _, ev := range events {
+	states := replayTurnStates(events, s.Engine.OwnsRun)
+	for i, ev := range events {
 		switch p := ev.Payload.(type) {
 		case core.MessagePayload:
 			m := p.Message
@@ -910,7 +913,7 @@ func (s *Server) sessionReplay(ctx context.Context, id core.SessionID) (map[stri
 				Details: p.Result.Details,
 			})
 		case core.InterruptPayload:
-			out = append(out, replayJSON{Type: "interrupted", Seq: ev.Seq})
+			out = append(out, replayJSON{Type: "interrupted", Seq: ev.Seq, State: core.TurnStopped, Reason: p.Reason})
 		case core.BranchAnchorPayload:
 			// A discussion-branch anchor: surfaced so the parent transcript can
 			// mark the branched message and offer to reopen the child. It has no
@@ -935,6 +938,9 @@ func (s *Server) sessionReplay(ctx context.Context, id core.SessionID) (map[stri
 			// history on reload", so it is covered by a test.)
 			m := p.Message
 			out = append(out, replayJSON{Type: "chat_note", Seq: ev.Seq, Text: m.Content, Parts: m.Parts, Author: m.Author})
+		}
+		if row, ok := states[i]; ok {
+			out = append(out, row)
 		}
 	}
 	return map[string]any{"events": out, "session": meta}, nil

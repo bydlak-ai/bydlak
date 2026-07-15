@@ -28,6 +28,8 @@ func DecodePayload(kind EventKind, data []byte) (EventPayload, error) {
 		return unmarshalPayload[MessagePayload](kind, data)
 	case EventToolResult:
 		return unmarshalPayload[ToolResultPayload](kind, data)
+	case EventTurnState:
+		return unmarshalPayload[TurnStatePayload](kind, data)
 	case EventUsage:
 		return unmarshalPayload[UsagePayload](kind, data)
 	case EventCompressed:

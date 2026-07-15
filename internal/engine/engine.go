@@ -65,6 +65,7 @@ type RetryPolicy struct {
 // Engine wires the ports together and spawns session actors. It is safe to
 // share across sessions; per-session state lives in each actor goroutine.
 type Engine struct {
+	instance     string
 	provider     ports.LLMProvider
 	tools        ports.ToolRuntime
 	store        ports.SessionStore
@@ -193,7 +194,7 @@ func New(provider ports.LLMProvider, tools ports.ToolRuntime, store ports.Sessio
 	if cfg.Retry.MaxBackoff <= 0 {
 		cfg.Retry.MaxBackoff = 30 * time.Second
 	}
-	e := &Engine{provider: provider, tools: tools, store: store, clock: clock, cfg: cfg}
+	e := &Engine{instance: obs.NewTraceID(), provider: provider, tools: tools, store: store, clock: clock, cfg: cfg}
 	for _, o := range opts {
 		o(e)
 	}
@@ -386,6 +387,16 @@ func (c *Conversation) TrySend(i core.Intent) bool {
 // emit wedges the turn goroutine so cancellation can't preempt it — defeating
 // the actor model's core promise. Returns false if the send was abandoned.
 func (c *Conversation) emit(ctx context.Context, e core.KernelEvent) bool {
+	if ctx.Err() == nil {
+		if l := lifecycleFrom(ctx, c); l != nil {
+			switch v := e.(type) {
+			case core.TurnComplete:
+				l.record(ctx, core.TurnCompleteState, string(v.StopReason))
+			case core.ErrorEvent:
+				l.record(ctx, core.TurnError, string(v.Category))
+			}
+		}
+	}
 	return c.emitEnvelope(ctx, core.Envelope{SessionID: c.id, Depth: 0, Event: e})
 }
 
@@ -739,7 +750,8 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 		TurnID:    turnID,
 		TraceID:   obs.NewTraceID(),
 	})
-	turnCtx, cancel := context.WithCancel(cctx)
+	l := &turnLifecycle{engine: e, conv: c, run: core.TurnRunID(e.instance, obs.NewTraceID(), c.id)}
+	turnCtx, cancel := context.WithCancel(context.WithValue(cctx, lifecycleKey{}, l))
 	defer cancel()
 
 	done := make(chan struct{})
@@ -757,10 +769,10 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 		defer func() {
 			if r := recover(); r != nil {
 				c.emit(turnCtx, core.ErrorEvent{Category: core.ErrInternal, Err: fmt.Sprintf("panic in turn: %v", r)})
-				completedNormally = true // a panic is a terminal outcome, not an interrupt
+				completedNormally = l.terminal()
 			}
 		}()
-		completedNormally = e.runTurn(turnCtx, c, text, parts, origin, author)
+		completedNormally = e.runTurn(turnCtx, c, text, parts, origin, author) && l.terminal()
 	}()
 
 	// pendingModel holds a model switch requested while this turn ran — the
@@ -802,6 +814,9 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 			// memory-curation hook fires here exactly once per turn. An interrupted
 			// turn (completedNormally == false) is skipped; the next turn's curation
 			// picks up the delta via the checkpoint, so nothing is lost.
+			if !completedNormally && parent.Err() != nil {
+				l.record(cctx, core.TurnStopped, "shutdown")
+			}
 			if completedNormally && e.onTurnEnd != nil {
 				e.onTurnEnd(cctx, c.id)
 			}
@@ -809,6 +824,9 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 		case <-parent.Done():
 			cancel()
 			<-done
+			if !l.terminal() {
+				l.record(cctx, core.TurnStopped, "shutdown")
+			}
 			return queued
 		case reg := <-c.awaits:
 			// The turn paused for a response (approval, question). Register the
@@ -818,6 +836,9 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 			if !ok {
 				cancel()
 				<-done
+				if !l.terminal() {
+					l.record(cctx, core.TurnStopped, "closed")
+				}
 				return queued
 			}
 			switch it := intent.(type) {
@@ -836,7 +857,7 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 				// Best-effort interrupt marker; the conversation log is already
 				// durable, so a failed marker write must not change control flow.
 				// cctx (not the cancelled turnCtx) carries the turn correlation.
-				e.persistBestEffort(cctx, c, core.NewInterruptEvent(c.id, "user interrupt", e.clock.Now()))
+				e.persistBestEffort(cctx, c, core.NewStoppedEvent(c.id, l.run, "user interrupt", e.clock.Now()))
 				c.emit(parent, core.Interrupted{})
 				return queued
 			case core.SteerIntent:
@@ -847,6 +868,7 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 				if completedNormally {
 					return append(queued, core.PromptIntent{Text: it.Text, Parts: it.Parts, Author: it.Author})
 				}
+				l.record(cctx, core.TurnStopped, "steered")
 				// Silent cut: discard intra-turn queued prompts, no Interrupted.
 				return []core.PromptIntent{{Text: it.Text, Parts: it.Parts, Author: it.Author}}
 			case core.PromptIntent:
@@ -988,7 +1010,7 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		return qr, true
 	})
 
-	if !e.append(ctx, c, core.NewMessageEvent(c.id, core.Message{Role: core.RoleUser, Content: userText, Parts: userParts, Origin: origin, Author: author}, e.clock.Now())) {
+	if !e.append(ctx, c, core.NewPromptEvent(c.id, core.Message{Role: core.RoleUser, Content: userText, Parts: userParts, Origin: origin, Author: author}, lifecycleFrom(ctx, c).run, e.clock.Now())) {
 		return true
 	}
 
