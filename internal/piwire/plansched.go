@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/michalbe/bydlak/internal/agent"
@@ -79,7 +80,7 @@ func (h *Host) StartPlanScheduler() func() {
 	// the call axis (delegate): "self" is the full controller engine wrapped
 	// as an Agent, so a firing is just self.Run — no hand-rolled session
 	// management. delegate passes a relay sink and joins the result up the
-	// stack; the scheduler passes nil and lets the work land in durable state.
+	// stack; the scheduler checks progress against durable state.
 	// One spawn, two callers.
 	self := agent.NewBydlakAgent(
 		func(agent.Grant) (*engine.Engine, error) { return h.Engine, nil },
@@ -89,7 +90,7 @@ func (h *Host) StartPlanScheduler() func() {
 	// it always exceeds the longest a live wake can run by a wide margin — a
 	// reclaim that fired on a still-running wake would reset its node out from
 	// under it. wakeReclaimMargin is the headroom above the timeout.
-	sched := plan.NewScheduler(ps, sysClock{}, selfWake(self), run, notify, h.logger,
+	sched := plan.NewScheduler(ps, sysClock{}, selfWake(self, ps.PlanNode), run, notify, h.logger,
 		plan.WithReclaimAfter(wakeTimeout()+wakeReclaimMargin))
 	return sched.Close
 }
@@ -117,12 +118,11 @@ func cmdRunner(cwd string) plan.CmdRunner {
 // selfWake runs one fired node as one fresh controller session, through the
 // Agent spawn mechanism (self.Run) rather than hand-rolled session management:
 // the prompt says which node's moment arrived, and the agent acts on the
-// forest its context already carries. emit is nil — a wake is the schedule
-// axis, depth 0, with no caller to relay to or return a result up; the work
+// forest its context already carries. Events stay local; the work
 // lands in durable state. Task.Origin stamps the session OriginScheduler at
 // creation (not after), so the front-door brief anchors "since you left" on
 // human-driven sessions only, with no window or silent-failure path.
-func selfWake(self agent.Agent) plan.WakeFunc {
+func selfWake(self agent.Agent, lookup func(context.Context, plan.NodeID) (plan.Node, error)) plan.WakeFunc {
 	timeout := wakeTimeout()
 	return func(ctx context.Context, w plan.WakeEvent) error {
 		ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -131,14 +131,72 @@ func selfWake(self agent.Agent) plan.WakeFunc {
 		// notifications route back there (sqlite.Store.Notify resolves the
 		// owner), and the gateway lists the chat's runs so its UI can open
 		// the wake's transcript as a tab.
-		_, err := self.Run(ctx, agent.Task{
+		task := agent.Task{
 			Instruction: wakePrompt(w),
 			Origin:      core.OriginScheduler,
 			Owner:       core.SessionID(w.Node.Origin),
 			SpawnedBy:   core.SpawnedByNode(int64(w.Node.ID)),
-		}, nil)
-		return err
+		}
+		// Recurrences stay pending even after successful work; a failed cmd or
+		// condition wake has no pending one-shot obligation to check either.
+		if (w.Reason != plan.WakeDue && w.Reason != plan.WakeReady) || w.Node.Recurring() {
+			_, err := self.Run(ctx, task, nil)
+			return err
+		}
+		before, err := lookup(ctx, w.Node.ID)
+		if err != nil {
+			return err
+		}
+		if !continuableNode(before) {
+			return nil
+		}
+		for attempt := 0; ; attempt++ {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			var uncertain bool
+			var answered core.SessionID
+			result, err := self.Run(ctx, task, func(env core.Envelope) {
+				if env.Depth != 0 {
+					uncertain = true
+					return
+				}
+				switch e := env.Event.(type) {
+				case core.TurnComplete:
+					if e.StopReason == core.StopAnswered && strings.TrimSpace(e.FinalResponse) != "" {
+						answered = env.SessionID
+					}
+				case core.MessageDelta, core.ReasoningDelta:
+				default:
+					uncertain = true
+				}
+			})
+			if err != nil {
+				return err
+			}
+			now, err := lookup(ctx, w.Node.ID)
+			if err != nil {
+				return err
+			}
+			if now.Status == plan.StatusActive && now.Owner == result.ChildSession {
+				return fmt.Errorf("wake #%d ended with its claim still active; not replaying", now.ID)
+			}
+			if !continuableNode(now) {
+				return nil
+			}
+			if !now.UpdatedAt.Equal(before.UpdatedAt) || uncertain || answered == "" || string(answered) != result.ChildSession {
+				return fmt.Errorf("wake #%d still pending; cannot establish a prose-only turn on unchanged work, not replaying", now.ID)
+			}
+			if attempt != 0 {
+				return fmt.Errorf("wake #%d still pending after one prose-only continuation", now.ID)
+			}
+			task.Instruction += "\nThe previous turn returned prose without acting. Inspect and claim the still-pending node before doing the work; record its outcome using the plan tool."
+		}
 	}
+}
+
+func continuableNode(n plan.Node) bool {
+	return n.Status == plan.StatusPending && n.Owner == "" && !n.Armed() && n.Executor() == plan.ExecAgent
 }
 
 func wakePrompt(w plan.WakeEvent) string {
