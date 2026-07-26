@@ -2,11 +2,15 @@ package sqlite_test
 
 import (
 	"context"
+	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/michalbe/bydlak/internal/core"
 	"github.com/michalbe/bydlak/internal/plan"
+	"github.com/michalbe/bydlak/internal/sqlite"
 )
 
 // These tests pin the store's concurrency primitives: the compare-and-claim
@@ -151,12 +155,84 @@ func TestReclaimStaleKernelNodes(t *testing.T) {
 		t.Fatalf("reclaimed %d, want 1 (only the kernel-owned orphan)", n)
 	}
 	got, _ := s.PlanNode(ctx, stale)
-	if got.Status != plan.StatusPending || got.Owner != "" {
-		t.Fatalf("orphan not reset: status=%s owner=%q", got.Status, got.Owner)
+	if got.Status != plan.StatusBlocked || got.Owner != "" {
+		t.Fatalf("orphan not blocked: status=%s owner=%q", got.Status, got.Owner)
 	}
 	held, _ := s.PlanNode(ctx, humanHeld)
 	if held.Status != plan.StatusActive || held.Owner != "sess-x" {
 		t.Fatalf("session-held node disturbed: status=%s owner=%q", held.Status, held.Owner)
+	}
+}
+
+func TestRestartBlocksUncertainSchedulerClaims(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "plan.db")
+	open := func() *sqlite.Store {
+		t.Helper()
+		s, err := sqlite.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	s := open()
+	if err := s.CreateSession(ctx, core.Session{ID: "wake-session", Origin: core.OriginScheduler}); err != nil {
+		t.Fatal(err)
+	}
+	shell := addOneNode(t, s, plan.Node{Goal: "shell", Cmd: "publish", Status: plan.StatusPending, Assignee: plan.AssigneeAgent})
+	ids, err := s.AddPlanNodes(ctx, shell, []plan.Node{
+		{Goal: "wake", Every: time.Hour, NextDue: time.Now(), Status: plan.StatusPending, Assignee: plan.AssigneeAgent},
+		{Goal: "predicate", Cond: "check", Every: time.Hour, NextDue: time.Now(), Status: plan.StatusPending, Assignee: plan.AssigneeAgent},
+	}, []bool{false, true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owners := map[plan.NodeID]string{shell: "kernel", ids[0]: "wake-session", ids[1]: "kernel"}
+	for id, owner := range owners {
+		if ok, err := s.ClaimPlanNode(ctx, id, owner); err != nil || !ok {
+			t.Fatalf("claim %d: %v, %v", id, ok, err)
+		}
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s = open()
+	defer s.Close()
+	cutoff := time.Now().Add(time.Hour)
+	for pass := 0; pass < 2; pass++ {
+		k, err := s.ReclaimStaleKernelNodes(ctx, cutoff)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a, err := s.ReclaimStaleAgentNodes(ctx, cutoff)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if k != 2*(1-pass) || a != 1-pass {
+			t.Fatalf("pass %d: blocked %d kernel and %d agent claims", pass, k, a)
+		}
+	}
+	nodes, err := s.OpenPlanNodes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(nodes) != len(owners) {
+		t.Fatalf("lost nodes: %v", nodes)
+	}
+	rendered := plan.Render(nodes, nil, cutoff)
+	for _, n := range nodes {
+		if n.Status != plan.StatusBlocked || n.Owner != "" || !strings.Contains(n.Outcome, owners[n.ID]) || !strings.Contains(n.Outcome, "Reconcile") || !strings.Contains(rendered, n.Outcome) {
+			t.Fatalf("missing visible block for %+v:\n%s", n, rendered)
+		}
+		if ok, err := s.ClaimPlanNode(ctx, n.ID, "kernel"); err != nil || ok {
+			t.Fatalf("blocked claim: %v, %v", ok, err)
+		}
+		if ok, err := s.DisarmPlanNode(ctx, n, time.Time{}, time.Time{}, false); err != nil || ok {
+			t.Fatalf("blocked disarm: %v, %v", ok, err)
+		}
+	}
+	if m, c, w := plan.Fireable(nodes, cutoff); len(m)+len(c)+len(w) != 0 {
+		t.Fatalf("blocked work selected: %v %v %v", m, c, w)
 	}
 }
 

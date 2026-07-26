@@ -115,7 +115,7 @@ type Node struct {
 	// finishes" — work the kernel does without waking a brain.
 	Notify   string
 	Status   Status
-	Outcome  string // what happened / was learned; set at terminal statuses
+	Outcome  string // what happened / was learned, or why the node is blocked
 	Assignee string // AssigneeAgent or AssigneeHuman
 	Owner    string // who claimed it: a session id, or "job:<id>" for kernel runs
 	// Origin is the session that created the node. The plan forest is global —
@@ -176,14 +176,14 @@ type Store interface {
 	// sessions racing to claim the same node cannot both succeed (the atomic
 	// guard the scheduler's ClaimPlanNode already had, now shared by the tool).
 	SetPlanNodeStatusIf(ctx context.Context, id NodeID, from, to Status, outcome, owner string) (bool, error)
-	// ReclaimStaleKernelNodes resets to pending any node left active and owned
+	// ReclaimStaleKernelNodes blocks for reconciliation any node left active and owned
 	// by the kernel past olderThan — an orphan from a host that died between
 	// claiming a cmd node and recording its result. Scoped to kernel-owned
 	// nodes (whose runtime is bounded by the cmd job timeout) so it never
 	// reclaims a node a human or model session is legitimately holding active.
 	// Returns the number reclaimed.
 	ReclaimStaleKernelNodes(ctx context.Context, olderThan time.Time) (int, error)
-	// ReclaimStaleAgentNodes resets to pending any agent-assigned node left
+	// ReclaimStaleAgentNodes blocks for reconciliation any agent-assigned node left
 	// active past olderThan whose claiming session was spawned by the
 	// scheduler — an orphan from a host that died mid-wake. Scoped to
 	// scheduler-origin sessions so a node a live interactive chat holds active

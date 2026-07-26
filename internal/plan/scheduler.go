@@ -114,7 +114,7 @@ const staleClaimAge = 45 * time.Minute
 // anything still active well past that is dead; the wide margin keeps a
 // slow-but-live wake safe. The host raises it via WithReclaimAfter when it
 // raises the wake timeout (BYDLAK_WAKE_TIMEOUT), so the reclaim margin always
-// exceeds the longest a live wake can run — otherwise the reclaim would reset a
+// exceeds the longest a live wake can run — otherwise the reclaim would block a
 // node out from under a running agent.
 const staleWakeAge = 60 * time.Minute
 
@@ -142,7 +142,7 @@ type Scheduler struct {
 	// baseCtx is the parent of every wake turn and cmd job; cancelling it (via
 	// Close) interrupts in-flight model turns and kills running cmd jobs so
 	// shutdown is prompt instead of blocking on a 15-minute wake. cmd nodes a
-	// shutdown kills are reclaimed back to pending on the next start.
+	// shutdown kills leave claims to be blocked for reconciliation once stale.
 	baseCtx context.Context
 	cancel  context.CancelFunc
 	// sem caps concurrent kernel cmd jobs; wakeSem caps concurrent agent
@@ -455,13 +455,12 @@ func (s *Scheduler) clearFailNote(id NodeID) {
 // failed launch degrades to pull mode rather than re-firing every tick.
 func (s *Scheduler) collect(ctx context.Context) (mech, conds []Node, wakes []WakeEvent) {
 	now := s.clock.Now()
-	// Recover orphans first: a kernel-owned node still active past staleClaimAge
-	// is from a host that died mid-run; reset it to pending so it (and its
-	// gated successors) can fire again instead of wedging forever.
+	// Block stale claims before selecting runnable work. A lost result does
+	// not mean the command or agent can safely run again.
 	if n, err := s.store.ReclaimStaleKernelNodes(ctx, now.Add(-staleClaimAge)); err != nil {
 		s.log.Warn("plan scheduler: reclaim", "err", err)
 	} else if n > 0 {
-		s.log.Info("plan scheduler: reclaimed orphaned cmd nodes", "count", n)
+		s.log.Info("plan scheduler: blocked stale kernel claims", "count", n)
 	}
 	// Recover agent wakes orphaned by a host that died mid-turn too: a
 	// scheduler-spawned session that never recorded its node's outcome leaves
@@ -471,7 +470,7 @@ func (s *Scheduler) collect(ctx context.Context) (mech, conds []Node, wakes []Wa
 	if n, err := s.store.ReclaimStaleAgentNodes(ctx, now.Add(-s.reclaimAfter)); err != nil {
 		s.log.Warn("plan scheduler: reclaim wakes", "err", err)
 	} else if n > 0 {
-		s.log.Info("plan scheduler: reclaimed orphaned wake nodes", "count", n)
+		s.log.Info("plan scheduler: blocked stale wake claims", "count", n)
 	}
 	nodes, err := s.store.OpenPlanNodes(ctx)
 	if err != nil {
@@ -703,7 +702,7 @@ func (s *Scheduler) runNotify(n Node) {
 // pipeline never spends. The command runs under baseCtx so Close kills it; the
 // result is written with a detached context so a normally-finishing job still
 // records even as shutdown begins (Close waits for these within closeGrace). A
-// job Close kills leaves the node active, reclaimed to pending on next start.
+// job Close kills leaves the node active until stale-claim recovery blocks it.
 func (s *Scheduler) runShell(n Node) {
 	s.log.Info("plan scheduler: running", "node", n.ID, "cmd", n.Cmd)
 	jobID, code, tail, err := s.run(s.baseCtx, n.Cmd)

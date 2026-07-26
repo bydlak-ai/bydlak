@@ -62,7 +62,9 @@ func renderPlan(b *strings.Builder, root Node, children map[NodeID][]Node, last 
 	// A childless root IS the work, not a heading: a standing obligation or
 	// lone goal created as its own plan still carries timing and working
 	// memory, which otherwise only children would render.
-	if root.Recurring() {
+	if root.Status == StatusBlocked {
+		fmt.Fprintf(b, "  [blocked] %s", root.Outcome)
+	} else if root.Recurring() {
 		b.WriteString(dueSuffix(root, now))
 	}
 	b.WriteString("\n")
@@ -110,7 +112,7 @@ func renderOpen(b *strings.Builder, parent NodeID, children map[NodeID][]Node, l
 	siblings := children[parent]
 	for _, n := range siblings {
 		switch {
-		case n.Recurring():
+		case n.Recurring() && n.Status != StatusBlocked:
 			if !Terminal(n.Status) {
 				*standing = append(*standing, n)
 			}

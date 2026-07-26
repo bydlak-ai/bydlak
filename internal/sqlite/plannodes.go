@@ -166,15 +166,13 @@ func (s *Store) SetPlanNodeStatusIf(ctx context.Context, id plan.NodeID, from, t
 	return rows > 0, nil
 }
 
-// ReclaimStaleKernelNodes resets to pending any kernel-owned node still active
-// past olderThan — an orphan from a host that died mid-cmd. Scoped to
-// owner='kernel' so a node a human or model session holds active is never
-// disturbed. Bumps updated_at so the reclaimed node reads as freshly pending.
+// ReclaimStaleKernelNodes blocks expired kernel claims. Missing completion
+// does not prove that the claimed work had no external effects.
 func (s *Store) ReclaimStaleKernelNodes(ctx context.Context, olderThan time.Time) (int, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE plan_nodes SET status='pending', owner='', updated_at=?
+		`UPDATE plan_nodes SET status='blocked', owner='', outcome='Stale kernel claim: work may have run. Reconcile its effects before retrying.', updated_at=?
 		  WHERE status='active' AND owner='kernel' AND updated_at < ?`,
 		time.Now().UnixNano(), nanos(olderThan))
 	if err != nil {
@@ -187,19 +185,13 @@ func (s *Store) ReclaimStaleKernelNodes(ctx context.Context, olderThan time.Time
 	return int(rows), nil
 }
 
-// ReclaimStaleAgentNodes resets to pending any agent-assigned node still active
-// past olderThan whose claiming session was spawned by the scheduler — an
-// orphan from a host that died mid-wake, after the wake's bounded turn could
-// only have ended. It is deliberately scoped to scheduler-origin sessions (via
-// the sessions join) so a node a live interactive chat holds active is never
-// reclaimed out from under it; a human-assigned node (a parked question) is
-// likewise untouched. Recoverable, not destructive: a reclaimed node simply
-// becomes fireable again. Returns the number reclaimed.
+// ReclaimStaleAgentNodes blocks expired scheduler wake claims, identifying
+// the claiming session for reconciliation. Interactive claims are untouched.
 func (s *Store) ReclaimStaleAgentNodes(ctx context.Context, olderThan time.Time) (int, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	res, err := s.db.ExecContext(ctx,
-		`UPDATE plan_nodes SET status='pending', owner='', updated_at=?
+		`UPDATE plan_nodes SET status='blocked', owner='', outcome='Stale scheduler wake: session ' || owner || ' may have acted. Reconcile its effects before retrying.', updated_at=?
 		  WHERE status='active' AND assignee='agent' AND owner != '' AND updated_at < ?
 		    AND owner IN (SELECT id FROM sessions WHERE origin = ?)`,
 		time.Now().UnixNano(), nanos(olderThan), core.OriginScheduler)
