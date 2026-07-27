@@ -152,6 +152,15 @@ var providerSpecs = map[string]providerSpec{
 // fields. No migration is written here; the file only grows providers[] when
 // the user saves through the panel.
 func LoadConfig() Config {
+	return resolveConfig(storedSettings(), openVault())
+}
+
+// LoadInspectConfig uses environment credentials without initializing a vault on disk.
+func LoadInspectConfig() Config {
+	return resolveConfig(storedSettings(), nil)
+}
+
+func resolveConfig(stored settings.Settings, vault *secret.Store) Config {
 	name := os.Getenv("BYDLAK_PROVIDER")
 	envProvider := name != "" // the env explicitly pinned an adapter
 	spec, ok := providerSpecs[name]
@@ -160,8 +169,6 @@ func LoadConfig() Config {
 		spec = providerSpecs[name]
 	}
 
-	stored := storedSettings()
-	vault := openVault()
 	// hasKey is presence, not value: a vault hit means the broker can resolve
 	// the name at request time, exactly like an exported env var.
 	hasKey := func(keyName string) bool {

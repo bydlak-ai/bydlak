@@ -57,7 +57,7 @@ type grepMatch struct {
 // performance rationale stands — RE2 in Go cannot match rg's throughput on
 // huge trees) and falls back to a native regexp scan over the shared
 // gitignore walker, so a machine without rg still has a working grep.
-func grepSpec(root string) tool.Spec {
+func grepSpec(root string, nativeOnly bool) tool.Spec {
 	spec := tool.NewSpec("grep",
 		fmt.Sprintf("Search file contents for a pattern. Returns matching lines with file paths and line numbers. Respects .gitignore. Output is truncated to %d matches or %dKB (whichever is hit first). Long lines are truncated to %d chars.", grepDefaultLimit, DefaultMaxBytes/1024, GrepMaxLineLength),
 		true,
@@ -78,7 +78,7 @@ func grepSpec(root string) tool.Spec {
 
 			var matches []grepMatch
 			var matchLimitReached bool
-			if rgPath, lookErr := exec.LookPath("rg"); lookErr == nil {
+			if rgPath, lookErr := exec.LookPath("rg"); !nativeOnly && lookErr == nil {
 				matches, matchLimitReached, err = grepRg(ctx, rgPath, a, searchPath, limit)
 			} else {
 				matches, matchLimitReached, err = grepNative(ctx, a, searchPath, isDir, limit)

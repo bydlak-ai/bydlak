@@ -18,8 +18,16 @@ import (
 // operations scoped to root. It returns an error if a generated schema is
 // missing (i.e. someone added a tool but did not run `go generate`).
 func NewRuntime(root string) (*tool.Registry, error) {
+	return registry(codingspec.Specs(root))
+}
+
+func NewInspectRuntime(root string) (*tool.Registry, error) {
+	return registry(codingspec.InspectSpecs(root))
+}
+
+func registry(specs []tool.Spec) (*tool.Registry, error) {
 	r := tool.New()
-	for _, s := range codingspec.Specs(root) {
+	for _, s := range specs {
 		schema, ok := genSchemas[s.Name]
 		if !ok {
 			return nil, fmt.Errorf("no generated schema for tool %q; run `go generate ./...`", s.Name)
