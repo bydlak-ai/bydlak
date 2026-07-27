@@ -2,6 +2,12 @@
 
 A local coding harness with a browser workspace. Running `bydlak` in a checkout starts a loopback-only web server and prints its URL. No Bydlak account or relay is required. Model endpoints are configured separately in Settings.
 
+## Read-only inspection
+
+Run `bydlak --workspace . inspect 'Where is the session stored?'` or pipe a question to `bydlak inspect`. This one-shot terminal command starts a fresh in-memory session with only `ls`, `read`, `find`, and native `grep`. It does not start the workspace host, connect MCP servers, run plans, or open a session database. Use an environment API key; inspect does not open the managed vault.
+
+This protects against agent writes, not disclosure: reads can follow symlinks or absolute paths outside the workspace, and results can be sent to the configured model endpoint. Other processes remain unrestricted. Web, serve, and resumed sessions do not inherit inspect mode; asking for inspection in a normal chat does not enable it.
+
 ## Install and update
 
 Download the archive for your platform from [GitHub Releases](https://github.com/michalbe/bydlak/releases), verify it against the release's `checksums.txt`, and extract `bydlak` into a directory on your `PATH`. Run `bydlak update` to install the latest stable release. A running instance switches binaries at an idle turn boundary.

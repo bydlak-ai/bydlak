@@ -107,6 +107,8 @@ func dispatch(args []string) error {
 			return nil
 		case "ls":
 			return runListSessions(cfg, rest[1:])
+		case "inspect":
+			return runInspect(cfg, rest[1:])
 		case "resume":
 			return runResume(cfg, rest[1:])
 		case "export":
@@ -187,7 +189,7 @@ func isDirArg(s string) bool {
 
 func isCommand(s string) bool {
 	switch s {
-	case "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog":
+	case "inspect", "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog":
 		return true
 	default:
 		return false
@@ -319,6 +321,8 @@ func printCommandHelp(w io.Writer, args []string) {
 		return
 	}
 	switch args[0] {
+	case "inspect":
+		printSection(w, "Usage:", "  bydlak [--workspace dir] inspect [prompt...] (or pipe a prompt on stdin)")
 	case "web":
 		printSection(w, "Usage:", "  bydlak web [addr]")
 		printSection(w, "Serve the local web UI (default: "+defaultWebAddr+").", "")
@@ -387,6 +391,7 @@ func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w)
 	printSection(w, "Commands:", "")
 	commands := []helpFlag{
+		{"inspect [prompt...]", "Inspect with read-only tools in a fresh, one-shot session"},
 		{"web [addr]", "Serve the local web UI"},
 		{"update", "Install the latest release"},
 		{"upgrade", "Update the running bydlak in place (source, latest release, or --from a supplied binary); hot-swaps at idle"},

@@ -18,6 +18,11 @@ import (
 	"github.com/michalbe/bydlak/internal/tool"
 )
 
+// InspectSpecs is an explicit capability list, independent of parallel-safety metadata.
+func InspectSpecs(root string) []tool.Spec {
+	return []tool.Spec{lsSpec(root), readSpec(root, newReadLedger()), findSpec(root), grepSpec(root, true)}
+}
+
 // Specs returns the coding tool specs with handlers bound to root (the session's
 // working directory). The generator passes "" because it only reflects ArgSample
 // types; the assembler passes the real cwd.
@@ -47,7 +52,7 @@ func Specs(root string) []tool.Spec {
 		lsSpec(root),
 		readSpec(root, ledger),
 		findSpec(root),
-		grepSpec(root),
+		grepSpec(root, false),
 		writeSpec(root, ledger, cp),
 		editSpec(root, ledger, cp),
 		bashSpec(root, jobs, cp),
