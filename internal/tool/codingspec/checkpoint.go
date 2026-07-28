@@ -25,17 +25,17 @@ import (
 // ledger: a new turn id arms a fresh snapshot per owning repo, so there is one
 // restore point per touched repo per turn. Restoring is the deliberate, opt-in
 // half — the undo tool — so the automatic path can only ever protect, never
-// destroy. A restore point is a repo/worktree snapshot, not a per-file ownership
-// record: undo rolls that shared repo back to that moment, which is the
-// local-Cursor model.
+// destroy. The snapshot is for comparison; only separately attributed file
+// mutations may be reversed by undo.
 type checkpointer struct {
-	root  string
-	mu    sync.Mutex
-	turns map[string]int64 // repo root -> last turn checkpointed; 0 = none yet
+	journal map[string]*undoJournal
+	root    string
+	mu      sync.Mutex
+	turns   map[string]int64 // repo root -> last turn checkpointed; 0 = none yet
 }
 
 func newCheckpointer(root string) *checkpointer {
-	return &checkpointer{root: root, turns: map[string]int64{}}
+	return &checkpointer{root: root, turns: map[string]int64{}, journal: map[string]*undoJournal{}}
 }
 
 // gitIdentity lets commit-tree succeed even when the repo has no user.name/email
@@ -58,17 +58,6 @@ func (c *checkpointer) ensure(ctx context.Context) {
 	c.ensureRepo(ctx, repo)
 }
 
-// ensurePath snapshots the git worktree that owns abs before a file-targeted
-// mutation. It returns false when abs is outside any git worktree, letting the
-// caller surface an "not undo-covered" note without blocking the actual edit.
-func (c *checkpointer) ensurePath(ctx context.Context, abs string) bool {
-	repo, ok := c.repoForTarget(ctx, abs)
-	if !ok {
-		return false
-	}
-	return c.ensureRepo(ctx, repo)
-}
-
 // ensureRepo records the turn's restore point for repo. Errors are intentionally
 // swallowed: a restore point is a safety net, not a gate — a repo mid-rebase or
 // in any odd state must never block the agent's actual work.
@@ -76,10 +65,12 @@ func (c *checkpointer) ensureRepo(ctx context.Context, repo string) bool {
 	turn := turnFromContext(ctx)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if turn != 0 && turn == c.turns[repo] {
+	if c.journal[repo] != nil && turn == c.turns[repo] {
 		return true
 	}
-	if c.snapshot(ctx, repo) {
+	delete(c.journal, repo)
+	if commit := c.snapshot(ctx, repo); commit != "" {
+		c.journal[repo] = &undoJournal{commit: commit, entries: map[string]undoEntry{}}
 		c.turns[repo] = turn
 		return true
 	}
@@ -87,14 +78,14 @@ func (c *checkpointer) ensureRepo(ctx context.Context, repo string) bool {
 }
 
 // snapshot writes the current working tree to the session's checkpoint ref and
-// reports whether it recorded one (false outside a git repo or on any failure).
-func (c *checkpointer) snapshot(ctx context.Context, repo string) bool {
+// returns its commit ID, or an empty string on failure.
+func (c *checkpointer) snapshot(ctx context.Context, repo string) string {
 	if _, err := c.git(ctx, repo, nil, "rev-parse", "--git-dir"); err != nil {
-		return false // not a git repository
+		return "" // not a git repository
 	}
 	tree, ok := c.worktreeTree(ctx, repo)
 	if !ok {
-		return false
+		return ""
 	}
 	args := []string{"commit-tree", tree, "-m", "bydlak checkpoint"}
 	if parent, err := c.git(ctx, repo, nil, "rev-parse", "--verify", "-q", "HEAD"); err == nil {
@@ -104,19 +95,18 @@ func (c *checkpointer) snapshot(ctx context.Context, repo string) bool {
 	}
 	commit, err := c.git(ctx, repo, gitIdentity, args...)
 	if err != nil {
-		return false
+		return ""
 	}
 	if _, err := c.git(ctx, repo, nil, "update-ref", c.sessionRef(ctx), strings.TrimSpace(commit), "-m", "bydlak checkpoint"); err != nil {
-		return false
+		return ""
 	}
-	return true
+	return strings.TrimSpace(commit)
 }
 
 // worktreeTree stages the entire working tree into a throwaway index (untracked
 // files included, .gitignore respected) and writes it as a tree object, leaving
 // the user's real index untouched. It is the shared primitive behind both
-// snapshot (which commits the tree) and undo's added-file detection (which diffs
-// it against the checkpoint to find files created since).
+// snapshot and changes.
 func (c *checkpointer) worktreeTree(ctx context.Context, repo string) (string, bool) {
 	idx, err := os.CreateTemp("", "bydlak-ckpt-index-*")
 	if err != nil {
@@ -170,9 +160,7 @@ func (c *checkpointer) repoForTarget(ctx context.Context, abs string) (string, b
 
 // sessionRef is the per-session checkpoint ref. Per-session refs give each chat
 // or delegated child its own restore timeline, but the snapshot itself is still
-// of the shared workspace. Undoing one session restores the workspace to that
-// session's last restore point; it does not surgically undo only that session's
-// edits.
+// of the shared workspace, not evidence that the session owns every change.
 func (c *checkpointer) sessionRef(ctx context.Context) string {
 	sid := "default"
 	if cor, ok := obs.From(ctx); ok && cor.SessionID != "" {

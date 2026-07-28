@@ -2,91 +2,211 @@ package codingspec
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"fmt"
+	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/michalbe/bydlak/internal/tool"
 )
 
-// UndoArgs are the arguments to undo.
 type UndoArgs struct {
-	Path string `json:"path,omitempty" desc:"Optional file or directory whose owning git repo should be restored. Defaults to the current working directory's repo."`
+	Path  string `json:"path,omitempty" desc:"Select the repository owning this path. Defaults to the working directory."`
+	Apply string `json:"apply,omitempty" desc:"Omit to preview. To apply, pass the exact token from the preview."`
 }
 
-// undoSpec restores the working tree to the restore point taken before the most
-// recent turn's first edit. It is the deliberate counterpart to the automatic
-// snapshot — the model (or the user, via the model) reaches for it when a turn
-// went wrong. Not read-only: it mutates the working tree, so it serializes
-// against other tool calls.
+type undoJournal struct {
+	commit, token string
+	entries       map[string]undoEntry
+}
+
+type undoEntry struct {
+	before   []byte
+	created  bool
+	after    [32]byte
+	info     os.FileInfo
+	index    string
+	conflict bool
+}
+
 func undoSpec(cp *checkpointer) tool.Spec {
-	return tool.NewSpec("undo",
-		"Restore a git worktree to this session's latest automatic restore point. Pass path to restore the git repo that owns that file or directory; omit it for the current working directory's repo. Modified/deleted files are reverted and files created since that restore point are removed. Use when an edit went wrong or the user asks to undo recent changes. Works only inside a git repository. This is a repo restore, not a surgical per-agent rollback.",
-		false,
-		func(ctx context.Context, a UndoArgs) (string, error) {
-			return cp.restore(ctx, a.Path)
-		})
+	return tool.NewSpec("undo", "Preview reversal of this session's recorded write/edit operations in one repository. Review the paths before applying with the returned token. Conflicts block the entire plan. Never resets the index or sweeps untracked files. Shell changes and old checkpoints without ownership records are not reverted.", false, cp.restore)
 }
 
-// restore reverts the working tree to the session's latest restore point: tracked
-// files go back to the snapshot (reverting modifications and recreating
-// deletions) and files created since the snapshot are removed. The added set is
-// computed before restoring, by diffing the restore point against a fresh tree of
-// the current worktree — `git diff <ref>` alone would miss untracked files.
-func (c *checkpointer) restore(ctx context.Context, path string) (string, error) {
-	repo, err := c.repoForArg(ctx, path)
+func (c *checkpointer) indexEntry(ctx context.Context, repo, path string) (string, error) {
+	rel, err := filepath.Rel(repo, path)
+	if err != nil || !filepath.IsLocal(rel) || strings.EqualFold(strings.Split(rel, string(filepath.Separator))[0], ".git") {
+		return "", fmt.Errorf("not a worktree file")
+	}
+	return c.git(ctx, repo, nil, "--literal-pathspecs", "ls-files", "--stage", "-z", "--", rel)
+}
+
+// Track immediate preimages, not a diff of the shared checkout. A later write
+// cannot absorb an intervening user's edit into an earlier undo operation.
+func (c *checkpointer) prepareWrite(ctx context.Context, abs string, after []byte) func() bool {
+	repo, ok := c.repoForTarget(ctx, abs)
+	if !ok || !c.ensureRepo(ctx, repo) {
+		return nil
+	}
+	path := tool.ResourceKey(abs)
+	info, err := os.Lstat(abs)
+	created := os.IsNotExist(err)
+	if !created && (err != nil || !info.Mode().IsRegular()) {
+		return nil
+	}
+	idx, err := c.indexEntry(ctx, repo, path)
+	if err != nil {
+		return nil
+	}
+	var before []byte
+	if !created {
+		before, err = os.ReadFile(path)
+		if err != nil {
+			return nil
+		}
+	}
+	c.mu.Lock()
+	j := c.journal[repo]
+	c.mu.Unlock()
+	return func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if j == nil || c.journal[repo] != j {
+			return false
+		}
+		e, seen := j.entries[path]
+		if !seen {
+			e = undoEntry{before: before, created: created, index: idx}
+		} else if created || !os.SameFile(e.info, info) || e.info.Mode() != info.Mode() || e.after != sha256.Sum256(before) || e.index != idx {
+			e.conflict = true
+		}
+		post, err := os.Lstat(path)
+		if err != nil || !post.Mode().IsRegular() || (!created && !os.SameFile(info, post)) {
+			e.conflict = true
+		}
+		e.info = post
+		e.after = sha256.Sum256(after)
+		j.entries[path] = e
+		j.token = rand.Text()
+		return !e.conflict
+	}
+}
+
+func (c *checkpointer) restore(ctx context.Context, a UndoArgs) (string, error) {
+	repo, err := c.repoForArg(ctx, a.Path)
 	if err != nil {
 		return "", err
 	}
-	ref := c.sessionRef(ctx)
-	if _, err := c.git(ctx, repo, nil, "rev-parse", "--verify", "-q", ref+"^{commit}"); err != nil {
-		return "", fmt.Errorf("nothing to undo: no restore point recorded for %s in this session", repo)
+	c.mu.Lock()
+	j := c.journal[repo]
+	if j == nil || len(j.entries) == 0 {
+		c.mu.Unlock()
+		return "", fmt.Errorf("no attributed write/edit operations to undo in %s; no files changed", repo)
 	}
-
-	added := c.addedSince(ctx, repo, ref)
-	if out, err := c.git(ctx, repo, nil, "restore", "--source="+ref, "--worktree", "--", "."); err != nil {
-		return "", fmt.Errorf("undo failed: %s", strings.TrimSpace(out+" "+err.Error()))
+	paths := slices.Sorted(maps.Keys(j.entries))
+	token := j.token
+	c.mu.Unlock()
+	// Writers acquire the file lock before the checkpointer lock.
+	for _, path := range paths {
+		unlock := lockMutation(path)
+		defer unlock()
 	}
-
-	removed := 0
-	for _, name := range added {
-		if err := os.Remove(filepath.Join(repo, name)); err == nil {
-			removed++
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ref, err := c.git(ctx, repo, nil, "rev-parse", "--verify", c.sessionRef(ctx))
+	if err != nil || strings.TrimSpace(ref) != j.commit || c.journal[repo] != j || token != j.token || (a.Apply != "" && a.Apply != token) {
+		return "", fmt.Errorf("stale undo plan; preview again")
+	}
+	var plan strings.Builder
+	conflicts := false
+	for _, path := range paths {
+		e := j.entries[path]
+		err := c.checkUndoPath(ctx, repo, path, e, false)
+		action := "restore previous bytes"
+		if e.created {
+			action = "remove created file"
 		}
+		if err != nil {
+			action = "CONFLICT"
+			conflicts = true
+		}
+		fmt.Fprintf(&plan, "%s %q\n", action, path)
 	}
-
-	switch removed {
-	case 0:
-		return fmt.Sprintf("Restored %s to this session's latest restore point.", repo), nil
-	case 1:
-		return fmt.Sprintf("Restored %s to this session's latest restore point, and removed 1 file created since then.", repo), nil
-	default:
-		return fmt.Sprintf("Restored %s to this session's latest restore point, and removed %d files created since then.", repo, removed), nil
+	if conflicts {
+		return "", fmt.Errorf("undo blocked; no files changed:\n%s", plan.String())
 	}
+	if a.Apply == "" {
+		return plan.String() + "Apply token: " + token, nil
+	}
+	for _, path := range paths {
+		e := j.entries[path]
+		err = c.checkUndoPath(ctx, repo, path, e, true)
+		if err != nil {
+			return "", fmt.Errorf("undo stopped at %q; earlier paths may have been restored: %w", path, err)
+		}
+		delete(j.entries, path)
+		j.token = rand.Text()
+	}
+	return "Applied undo:\n" + plan.String(), nil
 }
 
-// addedSince returns the paths present in the working tree but absent from ref —
-// the files created since the restore point, which restore leaves behind and undo
-// must remove. It stages the current tree into a throwaway index and diffs that
-// tree against ref so untracked-but-created files are caught (a plain
-// `git diff <ref>` skips them).
-func (c *checkpointer) addedSince(ctx context.Context, repo, ref string) []string {
-	now, ok := c.worktreeTree(ctx, repo)
-	if !ok {
-		return nil
-	}
-	out, err := c.git(ctx, repo, nil, "diff", "--name-only", "--diff-filter=A", ref, now, "--", ".")
+// Verify through the same file descriptor used for writing. Do not truncate or
+// recreate a path on open: another process may have replaced it since preview.
+func (c *checkpointer) checkUndoPath(ctx context.Context, repo, path string, e undoEntry, apply bool) error {
+	idx, err := c.indexEntry(ctx, repo, path)
 	if err != nil {
+		return err
+	}
+	conflict := fmt.Errorf("conflicting change at %q", path)
+	if e.conflict || idx != e.index || tool.ResourceKey(path) != path {
+		return conflict
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !os.SameFile(e.info, info) || e.info.Mode() != info.Mode() {
+		return conflict
+	}
+	flag := os.O_RDONLY
+	if apply && !e.created {
+		flag = os.O_RDWR
+	}
+	f, err := os.OpenFile(path, flag, 0)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	info, err = f.Stat()
+	if err != nil || !os.SameFile(e.info, info) || e.info.Mode() != info.Mode() {
+		return conflict
+	}
+	h := sha256.New()
+	if _, err = io.Copy(h, f); err != nil {
+		return err
+	}
+	if !slices.Equal(h.Sum(nil), e.after[:]) {
+		return conflict
+	}
+	if !apply {
 		return nil
 	}
-	var files []string
-	for _, name := range strings.Split(out, "\n") {
-		if name = strings.TrimSpace(name); name != "" {
-			files = append(files, name)
-		}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
-	return files
+	if e.created {
+		info, err = os.Lstat(path)
+		if err != nil || !os.SameFile(e.info, info) {
+			return conflict
+		}
+		return os.Remove(path)
+	}
+	if _, err := f.WriteAt(e.before, 0); err != nil {
+		return err
+	}
+	return f.Truncate(int64(len(e.before)))
 }
 
 func (c *checkpointer) repoForArg(ctx context.Context, path string) (string, error) {
@@ -101,8 +221,5 @@ func (c *checkpointer) repoForArg(ctx context.Context, path string) (string, err
 	if repo, ok := c.repoForTarget(ctx, target); ok {
 		return repo, nil
 	}
-	if path == "" {
-		return "", fmt.Errorf("current working directory is not inside a git repository")
-	}
-	return "", fmt.Errorf("%s is not inside a git repository", path)
+	return "", fmt.Errorf("%s is not inside a git repository", target)
 }

@@ -137,11 +137,12 @@ another), the `changes` tool (status plus diff since this session's restore
 point, so the agent can inspect/re-read/retry when it collides), and automatic
 per-turn restore points — before a file mutation the coding toolset snapshots
 the git repo that owns that target path to a per-session ref
-(`refs/bydlak/checkpoints/<session>`, reflog as history), which `undo path=...`
-restores. If a target is outside any git repo, the edit still proceeds but the
-tool says it is not undo-covered. `undo` is a repo restore, not a surgical
-per-agent rollback. Recoverability and rebase/retry, not confinement, are how
-bydlak stays both free and safe.
+(`refs/bydlak/checkpoints/<session>`) for comparison. `undo path=...` previews
+only recorded `write`/`edit` operations in that repo. Pass the preview's token
+as `apply` to reverse them. If a target's contents, identity, mode or staged
+entry changed, undo refuses the plan. It never resets the index or removes
+unrelated untracked files. Ownership records live in the toolset: shell commands
+and restore points from a previous process are not automatically reversible.
 
 **Isolation is something you add when a real case demands it.** If parallel
 writers that cannot race are ever needed — untrusted backends, unattended fleets
