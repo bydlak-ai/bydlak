@@ -46,7 +46,7 @@ func bashSpec(root string, jobs *jobSupervisor, cp *checkpointer) tool.Spec {
 		false,
 		func(ctx context.Context, a BashArgs) (tool.Result, error) {
 			// A shell command can mutate the tree arbitrarily, so create a
-			// restore point before it runs — undo then covers bash-driven changes.
+			// comparison point for changes; shell writes cannot be attributed for undo.
 			cp.ensure(ctx)
 			job, done, killIfRunning, err := jobs.spawn(a.Command)
 			if err != nil {

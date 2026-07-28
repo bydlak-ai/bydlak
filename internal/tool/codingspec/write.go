@@ -56,14 +56,14 @@ func writeSpec(root string, ledger *readLedger, cp *checkpointer) tool.Spec {
 			if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
 				return "", fmt.Errorf("write: %w", err)
 			}
-			undoCovered := cp.ensurePath(ctx, abs)
+			record := cp.prepareWrite(ctx, abs, []byte(a.Content))
 			if err := os.WriteFile(abs, []byte(a.Content), 0o644); err != nil {
 				return "", fmt.Errorf("write: %w", err)
 			}
 			ledger.noteVersion(turn, key, fileVersion([]byte(a.Content)))
 			msg := fmt.Sprintf("Successfully wrote %d bytes to %s", utf8.RuneCountInString(a.Content), a.Path)
-			if !undoCovered {
-				msg += "\n\nNote: this path is not inside a git repository, so no restore point was recorded for undo."
+			if record == nil || !record() {
+				msg += "\n\nNote: this write is not covered by safe undo."
 			}
 			return msg, nil
 		})

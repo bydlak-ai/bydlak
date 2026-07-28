@@ -79,7 +79,7 @@ func editSpec(root string, ledger *readLedger, cp *checkpointer) tool.Spec {
 			}
 
 			final := bom + restoreLineEndings(newContent, ending)
-			undoCovered := cp.ensurePath(ctx, abs)
+			record := cp.prepareWrite(ctx, abs, []byte(final))
 			if err := os.WriteFile(abs, []byte(final), 0o644); err != nil {
 				return tool.Result{}, fmt.Errorf("Could not edit file: %s. %s.", a.Path, err)
 			}
@@ -105,8 +105,8 @@ func editSpec(root string, ledger *readLedger, cp *checkpointer) tool.Spec {
 			if snippet != "" {
 				msg += "\n\nUpdated regions (new line numbers):\n" + snippet
 			}
-			if !undoCovered {
-				msg += "\n\nNote: this path is not inside a git repository, so no restore point was recorded for undo."
+			if record == nil || !record() {
+				msg += "\n\nNote: this edit is not covered by safe undo."
 			}
 			return tool.Result{Content: msg, Details: details}, nil
 		})
