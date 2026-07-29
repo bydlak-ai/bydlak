@@ -107,6 +107,8 @@ func dispatch(args []string) error {
 			return nil
 		case "ls":
 			return runListSessions(cfg, rest[1:])
+		case "usage":
+			return runUsage(os.Stdout, piwire.AgentConfigDir(), rest[1:])
 		case "inspect":
 			return runInspect(cfg, rest[1:])
 		case "resume":
@@ -189,7 +191,7 @@ func isDirArg(s string) bool {
 
 func isCommand(s string) bool {
 	switch s {
-	case "inspect", "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog":
+	case "usage", "inspect", "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog":
 		return true
 	default:
 		return false
@@ -321,6 +323,8 @@ func printCommandHelp(w io.Writer, args []string) {
 		return
 	}
 	switch args[0] {
+	case "usage":
+		printSection(w, "Usage:", usageSyntax)
 	case "inspect":
 		printSection(w, "Usage:", "  bydlak [--workspace dir] inspect [prompt...] (or pipe a prompt on stdin)")
 	case "web":
@@ -397,6 +401,7 @@ func printUsage(w io.Writer) {
 		{"upgrade", "Update the running bydlak in place (source, latest release, or --from a supplied binary); hot-swaps at idle"},
 		{"changelog", "Show a release's notes (latest or a given version)"},
 		{"ls", "List resumable chat sessions"},
+		{"usage [options]", "Report global usage across workspaces (JSON)"},
 		{"resume [id]", "Resume a session (latest when id is omitted)"},
 		{"export [id...]", "Export session trajectories as JSONL (--all, --messages)"},
 		{"help [command]", "Display help for command"},
