@@ -943,20 +943,20 @@ export function ChatTab({
       .catch(() => {});
   }, []);
 
-  // The context gauge: how full the active model's window is, from the latest
-  // turn's prompt+completion tokens against its catalog context_length.
-  const contextLength = useMemo(
-    () => catalog.find((m) => m.id === model)?.context_length ?? 0,
+  const selectedModel = useMemo(
+    () => catalog.find((m) => m.id === model),
     [catalog, model],
   );
   const usedTokens = useMemo(() => {
     for (let i = chat.items.length - 1; i >= 0; i--) {
       const it = chat.items[i];
-      if (it.kind === "assistant" && it.usage) {
-        return it.usage.PromptTokens + it.usage.CompletionTokens;
+      if (it.kind === "user") break;
+      if (it.kind === "assistant") {
+        const count = it.usage && (it.usage.TotalTokens || it.usage.PromptTokens + it.usage.CompletionTokens);
+        return count && count > 0 ? count : undefined;
       }
     }
-    return 0;
+    return undefined;
   }, [chat.items]);
 
   // The engine applies set_model only between turns (idle-only contract); a
@@ -1729,7 +1729,7 @@ export function ChatTab({
                     onSelect={selectProvider}
                   />
                 )}
-                <ContextCircle used={usedTokens} total={contextLength} />
+                <ContextCircle id={model} model={selectedModel} used={usedTokens} />
               </span>
               <span className="flex items-center gap-1.5">
                 <Tooltip side="top" label="Attach files">

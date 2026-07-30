@@ -512,9 +512,11 @@ func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {
 	out := []modelcatalog.Model{}
 	var fetchErr string
 	if s.ModelCatalog != nil {
-		if list, err := s.ModelCatalog(r.Context()); err != nil {
-			fetchErr = err.Error()
-		} else if list != nil {
+		list, err := s.ModelCatalog(r.Context())
+		if err != nil {
+			fetchErr = "Provider catalog unavailable"
+		}
+		if list != nil {
 			out = list
 		}
 	}
