@@ -8,9 +8,12 @@ package modelcatalog
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 )
 
@@ -19,9 +22,56 @@ import (
 // name, and the context window. JSON tags match the gateway's /api/models
 // response shape, which the web picker renders directly.
 type Model struct {
+	Endpoint      string `json:"endpoint"`
+	ContextSource string `json:"context_source"`
 	ID            string `json:"id"`
 	Name          string `json:"name,omitempty"`
 	ContextLength int    `json:"context_length,omitempty"`
+}
+
+// EndpointID keeps private deployment paths and URL credentials out of displays.
+func EndpointID(base string) string {
+	u, err := url.Parse(base)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	origin := strings.ToLower(u.Scheme + "://" + u.Host)
+	u.User = nil
+	u.Fragment = ""
+	suffix := strings.TrimRight(u.EscapedPath(), "/")
+	if u.RawQuery != "" {
+		suffix += "?" + u.RawQuery
+	}
+	if suffix == "" {
+		return origin
+	}
+	digest := sha256.Sum256([]byte(suffix))
+	return fmt.Sprintf("%s#%x", origin, digest[:12])
+}
+
+// Resolve annotates the live catalog and retains the explicitly selected model
+// even if a compatible deployment doesn't advertise it.
+func Resolve(models []Model, endpoint, selected string, overrides map[string]int) []Model {
+	found := false
+	for _, m := range models {
+		found = found || m.ID == selected
+	}
+	if !found && selected != "" {
+		models = append(models, Model{ID: selected})
+	}
+	for i := range models {
+		m := &models[i]
+		m.Endpoint = endpoint
+		switch {
+		case endpoint != "" && overrides[m.ID] > 0:
+			m.ContextLength, m.ContextSource = overrides[m.ID], "configured"
+		case m.ContextLength > 0:
+			m.ContextSource = "reported"
+		default:
+			m.ContextLength, m.ContextSource = 0, "unknown"
+		}
+	}
+	return models
 }
 
 // client bounds the catalog fetch so a slow provider can't wedge a caller;

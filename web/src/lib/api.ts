@@ -46,6 +46,8 @@ export type ReplayEvent =
 export interface ModelOption {
   id: string;
   name?: string;
+  endpoint?: string;
+  context_source?: "reported" | "configured" | "estimated" | "unknown";
   context_length?: number;
 }
 

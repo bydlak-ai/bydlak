@@ -48,12 +48,13 @@ const openRouterImageModel = "google/gemini-2.5-flash-image"
 // Config — only the key's name; the broker resolves it per request from env
 // or the vault.
 type Config struct {
-	ProviderName string // "openai", "anthropic", or "google"
-	BaseURL      string
-	KeyEnv       string // name of the API key (env var, and vault entry)
-	HasLLM       bool   // a key is present; false selects the deterministic fake
-	Model        string
-	DistillModel string
+	ContextLimits map[string]map[string]int
+	ProviderName  string // "openai", "anthropic", or "google"
+	BaseURL       string
+	KeyEnv        string // name of the API key (env var, and vault entry)
+	HasLLM        bool   // a key is present; false selects the deterministic fake
+	Model         string
+	DistillModel  string
 	// FallbackModels are tried in order, within a turn, after Model exhausts
 	// its retries against a transient provider failure (BYDLAK_FALLBACK_MODELS,
 	// comma-separated). Same provider/endpoint — model ids the configured
@@ -229,6 +230,7 @@ func resolveConfig(stored settings.Settings, vault *secret.Store) Config {
 	}
 
 	cfg := Config{
+		ContextLimits:  stored.ContextLimits,
 		ProviderName:   name,
 		BaseURL:        base,
 		KeyEnv:         keyEnv,
@@ -386,7 +388,9 @@ func (c Config) ModelCatalog(ctx context.Context) ([]modelcatalog.Model, error) 
 	if u == "" {
 		return nil, nil
 	}
-	return modelcatalog.FetchAuth(ctx, u, c.catalogDecorate())
+	endpoint := modelcatalog.EndpointID(c.BaseURL)
+	list, err := modelcatalog.FetchAuth(ctx, u, c.catalogDecorate())
+	return modelcatalog.Resolve(list, endpoint, c.Model, c.ContextLimits[endpoint]), err
 }
 
 // NewProvider builds the configured LLM adapter. Without a key it returns the

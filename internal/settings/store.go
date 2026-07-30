@@ -21,6 +21,8 @@ import (
 // the next save; missing keys take zero values — the shape can grow without
 // migrations, mirroring the web store's defaults-merge discipline.
 type Settings struct {
+	// ContextLimits maps catalog endpoint ID, then exact model ID, to capacity in tokens.
+	ContextLimits map[string]map[string]int `json:"context_limits,omitempty"`
 	// DefaultModel is the model new sessions start on, read by LoadConfig at
 	// assembly. Empty falls back to BYDLAK_MODEL / the provider default. The
 	// agent's set_model tool writes it (default:true), so the agent can

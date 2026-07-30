@@ -242,12 +242,11 @@ export function ModelPicker({
                   >
                     {m.id}
                   </span>
-                  {m.context_length ? (
-                    <span className="shrink-0 text-[10.5px] text-faint">
-                      {Math.round(m.context_length / 1000)}k
-                    </span>
-                  ) : null}
+                  <span className="shrink-0 text-[10.5px] text-faint">
+                    Context: {m.context_length ? `${m.context_length.toLocaleString()} (${m.context_source})` : "unknown"}
+                  </span>
                 </span>
+                <span className="w-full truncate font-mono text-[11px] text-muted">{m.endpoint}</span>
                 {m.name && (
                   <span className="w-full truncate text-[11px] text-muted/70">
                     {m.name}
