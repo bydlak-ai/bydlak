@@ -1,5 +1,7 @@
 package core
 
+import "encoding/json"
+
 // ReasoningLevel is the provider-neutral reasoning/thinking effort for a
 // request. Adapters map it to their native parameter (e.g. reasoning_effort);
 // an empty level means "provider default". The set mirrors pi's thinking levels.
@@ -133,4 +135,31 @@ type Usage struct {
 	// session keeps this a large fraction of PromptTokens. Additive field —
 	// older logs simply omit it (ADR-0010).
 	CachedPromptTokens int
+	// Reported is per provider response. Nil means the provenance is unknown
+	// (including legacy records or summaries that only carry the counters above).
+	Reported *ReportedUsage `json:",omitempty"`
+}
+
+// ReportedUsage contains only counts and costs supplied by the provider. A nil
+// field is unknown; a pointer to zero is a reported zero. The legacy counters
+// in Usage are not a substitute for missing fields here.
+type ReportedUsage struct {
+	PromptTokens         *int          `json:",omitempty"` // includes cache reads/writes; excludes separately reported tool-use prompt tokens
+	CompletionTokens     *int          `json:",omitempty"` // includes reasoning; Gemini instead reports CandidateTokens
+	TotalTokens          *int          `json:",omitempty"` // provider total, never synthesized
+	CacheReadTokens      *int          `json:",omitempty"`
+	CacheWriteTokens     *int          `json:",omitempty"`
+	ReasoningTokens      *int          `json:",omitempty"`
+	UncachedPromptTokens *int          `json:",omitempty"` // Anthropic: disjoint from cache reads and writes
+	CandidateTokens      *int          `json:",omitempty"` // Gemini: excludes reasoning
+	ToolUsePromptTokens  *int          `json:",omitempty"` // Gemini: disjoint from PromptTokens
+	Cost                 *ReportedCost `json:",omitempty"`
+}
+
+// ReportedCost is the provider's stated request charge, not an estimate or
+// necessarily the upstream bill. Amount preserves the original decimal;
+// an empty Unit means the endpoint's denomination is unknown.
+type ReportedCost struct {
+	Amount json.Number
+	Unit   string `json:",omitempty"`
 }

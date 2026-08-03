@@ -112,7 +112,7 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 	defer func() { _ = resp.Body.Close() }()
 
 	acc := providerkit.NewToolAccumulator()
-	var usage *core.Usage
+	var usage core.ReportedUsage
 	var finishReason string
 	var citations []core.Citation
 	var images []core.ContentBlock
@@ -125,15 +125,17 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 		if json.Unmarshal(data, &evt) != nil {
 			return true
 		}
-		if evt.Usage != nil {
-			usage = &core.Usage{
-				PromptTokens:     evt.Usage.PromptTokens,
-				CompletionTokens: evt.Usage.CompletionTokens,
-				TotalTokens:      evt.Usage.TotalTokens,
-			}
-			if evt.Usage.PromptTokensDetails != nil {
-				usage.CachedPromptTokens = evt.Usage.PromptTokensDetails.CachedTokens
-			}
+		var u wireUsage
+		if len(evt.Usage) != 0 && json.Unmarshal(evt.Usage, &u) == nil {
+			providerkit.MergeUsage(&usage, core.ReportedUsage{
+				PromptTokens:     u.PromptTokens,
+				CompletionTokens: u.CompletionTokens,
+				TotalTokens:      u.TotalTokens,
+				CacheReadTokens:  u.PromptTokensDetails.CachedTokens,
+				CacheWriteTokens: u.PromptTokensDetails.CacheWriteTokens,
+				ReasoningTokens:  u.CompletionTokensDetails.ReasoningTokens,
+				Cost:             providerkit.ReportedCost(u.Cost, p.baseURL),
+			})
 		}
 		for _, choice := range evt.Choices {
 			if choice.FinishReason != "" {
@@ -181,15 +183,16 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 	if err == nil && ctx.Err() == nil && !done && finishReason == "" {
 		err = fmt.Errorf("%w before finish_reason or [DONE]", io.ErrUnexpectedEOF)
 	}
+	result := providerkit.UsageFromReport(usage)
 	if err != nil {
-		providerkit.Send(ctx, out, core.LLMChunk{Done: true, Err: fmt.Errorf("openai: stream read: %w", err)})
+		providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, Err: fmt.Errorf("openai: stream read: %w", err)})
 		return
 	}
 
 	// acc.Calls() is nil when no tool calls streamed, so assign directly (same
 	// shape as the anthropic/google adapters).
 	calls := acc.Calls()
-	providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: usage, ToolCalls: calls, Citations: citations, Images: images, FinishReason: finishReason})
+	providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, ToolCalls: calls, Citations: citations, Images: images, FinishReason: finishReason})
 }
 
 // reasoningEffort maps the neutral reasoning level to the Chat Completions

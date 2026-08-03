@@ -65,8 +65,10 @@ func TestStreamTermination(t *testing.T) {
 	for _, tc := range []struct {
 		name, ending, reason string
 		wantErr              error
+		wantTokens           *int
 	}{
 		{name: "premature EOF", wantErr: io.ErrUnexpectedEOF},
+		{name: "premature EOF after reported usage", ending: `{"usage":{"prompt_tokens":7}}`, wantErr: io.ErrUnexpectedEOF, wantTokens: new(7)},
 		{name: "sentinel only", ending: "[DONE]"},
 		{name: "finish reason only", ending: `{"choices":[{"finish_reason":"length"}]}`, reason: "length"},
 	} {
@@ -86,6 +88,9 @@ func TestStreamTermination(t *testing.T) {
 			last := <-ch
 			if !last.Done || last.FinishReason != tc.reason || !errors.Is(last.Err, tc.wantErr) {
 				t.Fatalf("unexpected terminal chunk: %+v", last)
+			}
+			if tc.wantTokens != nil && (last.Usage == nil || last.Usage.Reported == nil || last.Usage.Reported.PromptTokens == nil || *last.Usage.Reported.PromptTokens != *tc.wantTokens) {
+				t.Fatalf("terminal chunk lost reported usage: %+v", last.Usage)
 			}
 			if _, ok := <-ch; ok {
 				t.Fatal("unexpected chunk after terminal chunk")

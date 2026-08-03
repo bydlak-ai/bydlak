@@ -108,7 +108,24 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 	defer func() { _ = resp.Body.Close() }()
 
 	acc := providerkit.NewToolAccumulator()
-	var usage core.Usage
+	var usage core.ReportedUsage
+	merge := func(raw json.RawMessage, final bool) {
+		var u wireUsage
+		if len(raw) == 0 || json.Unmarshal(raw, &u) != nil {
+			return
+		}
+		r := core.ReportedUsage{
+			UncachedPromptTokens: u.InputTokens,
+			CacheReadTokens:      u.CacheReadTokens,
+			CacheWriteTokens:     u.CacheCreationTokens,
+		}
+		if final {
+			r.CompletionTokens = u.OutputTokens
+			r.ReasoningTokens = u.OutputTokensDetails.ThinkingTokens
+			r.Cost = providerkit.ReportedCost(u.Cost, p.baseURL)
+		}
+		providerkit.MergeUsage(&usage, r)
+	}
 
 	err := providerkit.ScanSSE(ctx, resp.Body, func(data []byte) bool {
 		var ev wireEvent
@@ -117,8 +134,8 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 		}
 		switch ev.Type {
 		case "message_start":
-			if ev.Message != nil && ev.Message.Usage != nil {
-				usage.PromptTokens = ev.Message.Usage.InputTokens
+			if ev.Message != nil {
+				merge(ev.Message.Usage, false)
 			}
 		case "content_block_start":
 			if ev.ContentBlock != nil && ev.ContentBlock.Type == "tool_use" {
@@ -147,18 +164,18 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 				}
 			}
 		case "message_delta":
-			if ev.Usage != nil {
-				usage.CompletionTokens = ev.Usage.OutputTokens
-			}
+			merge(ev.Usage, true)
 		}
 		return true
 	})
+	result := providerkit.UsageFromReport(usage)
+	if result != nil {
+		result.PromptTokens = providerkit.Value(usage.UncachedPromptTokens) + providerkit.Value(usage.CacheReadTokens) + providerkit.Value(usage.CacheWriteTokens)
+		result.TotalTokens = result.PromptTokens + result.CompletionTokens
+	}
 	if err != nil {
-		providerkit.Send(ctx, out, core.LLMChunk{Done: true, Err: fmt.Errorf("anthropic: stream read: %w", err)})
+		providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, Err: fmt.Errorf("anthropic: stream read: %w", err)})
 		return
 	}
-	usage.TotalTokens = usage.PromptTokens + usage.CompletionTokens
-	final := core.LLMChunk{Done: true, Usage: &usage}
-	final.ToolCalls = acc.Calls()
-	providerkit.Send(ctx, out, final)
+	providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, ToolCalls: acc.Calls()})
 }

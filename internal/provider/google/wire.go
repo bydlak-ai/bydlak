@@ -70,11 +70,16 @@ type wireResponse struct {
 	Candidates []struct {
 		Content wireContent `json:"content"`
 	} `json:"candidates"`
-	UsageMetadata *struct {
-		PromptTokenCount     int `json:"promptTokenCount"`
-		CandidatesTokenCount int `json:"candidatesTokenCount"`
-		TotalTokenCount      int `json:"totalTokenCount"`
-	} `json:"usageMetadata"`
+	UsageMetadata json.RawMessage `json:"usageMetadata"`
+}
+
+type wireUsage struct {
+	PromptTokenCount        *int `json:"promptTokenCount"`
+	CandidatesTokenCount    *int `json:"candidatesTokenCount"`
+	TotalTokenCount         *int `json:"totalTokenCount"`
+	CachedContentTokenCount *int `json:"cachedContentTokenCount"`
+	ThoughtsTokenCount      *int `json:"thoughtsTokenCount"`
+	ToolUsePromptTokenCount *int `json:"toolUsePromptTokenCount"`
 }
 
 // buildRequest converts the neutral request to a generateContent body. System

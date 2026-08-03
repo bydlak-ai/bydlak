@@ -95,7 +95,7 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 	defer func() { _ = resp.Body.Close() }()
 
 	acc := providerkit.NewToolAccumulator()
-	var usage core.Usage
+	var usage core.ReportedUsage
 	n := 0
 
 	err := providerkit.ScanSSE(ctx, resp.Body, func(data []byte) bool {
@@ -103,12 +103,16 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 		if json.Unmarshal(data, &ev) != nil {
 			return true
 		}
-		if ev.UsageMetadata != nil {
-			usage = core.Usage{
-				PromptTokens:     ev.UsageMetadata.PromptTokenCount,
-				CompletionTokens: ev.UsageMetadata.CandidatesTokenCount,
-				TotalTokens:      ev.UsageMetadata.TotalTokenCount,
-			}
+		var u wireUsage
+		if len(ev.UsageMetadata) != 0 && json.Unmarshal(ev.UsageMetadata, &u) == nil {
+			providerkit.MergeUsage(&usage, core.ReportedUsage{
+				PromptTokens:        u.PromptTokenCount,
+				CandidateTokens:     u.CandidatesTokenCount,
+				TotalTokens:         u.TotalTokenCount,
+				CacheReadTokens:     u.CachedContentTokenCount,
+				ReasoningTokens:     u.ThoughtsTokenCount,
+				ToolUsePromptTokens: u.ToolUsePromptTokenCount,
+			})
 		}
 		for _, cand := range ev.Candidates {
 			for _, part := range cand.Content.Parts {
@@ -126,14 +130,13 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 		}
 		return true
 	})
+	result := providerkit.UsageFromReport(usage)
+	if result != nil {
+		result.CompletionTokens = providerkit.Value(usage.CandidateTokens)
+	}
 	if err != nil {
-		providerkit.Send(ctx, out, core.LLMChunk{Done: true, Err: fmt.Errorf("google: stream read: %w", err)})
+		providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, Err: fmt.Errorf("google: stream read: %w", err)})
 		return
 	}
-	final := core.LLMChunk{Done: true}
-	if usage.TotalTokens != 0 || usage.PromptTokens != 0 {
-		final.Usage = &usage
-	}
-	final.ToolCalls = acc.Calls()
-	providerkit.Send(ctx, out, final)
+	providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, ToolCalls: acc.Calls()})
 }
