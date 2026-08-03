@@ -66,10 +66,7 @@ type wireEvent struct {
 	Type    string `json:"type"`
 	Index   int    `json:"index"`
 	Message *struct {
-		Usage *struct {
-			InputTokens  int `json:"input_tokens"`
-			OutputTokens int `json:"output_tokens"`
-		} `json:"usage"`
+		Usage json.RawMessage `json:"usage"`
 	} `json:"message"`
 	ContentBlock *struct {
 		Type string `json:"type"`
@@ -83,9 +80,18 @@ type wireEvent struct {
 		Thinking    string `json:"thinking"`
 		StopReason  string `json:"stop_reason"`
 	} `json:"delta"`
-	Usage *struct {
-		OutputTokens int `json:"output_tokens"`
-	} `json:"usage"`
+	Usage json.RawMessage `json:"usage"`
+}
+
+type wireUsage struct {
+	InputTokens         *int `json:"input_tokens"`
+	OutputTokens        *int `json:"output_tokens"`
+	CacheReadTokens     *int `json:"cache_read_input_tokens"`
+	CacheCreationTokens *int `json:"cache_creation_input_tokens"`
+	OutputTokensDetails struct {
+		ThinkingTokens *int `json:"thinking_tokens"`
+	} `json:"output_tokens_details"`
+	Cost json.RawMessage `json:"cost"`
 }
 
 // buildRequest converts the neutral request to the Messages body. The system

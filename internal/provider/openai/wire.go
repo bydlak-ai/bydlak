@@ -97,8 +97,8 @@ type wireToolFn struct {
 // Streaming response shapes.
 
 type wireChunk struct {
-	Choices []wireChoice `json:"choices"`
-	Usage   *wireUsage   `json:"usage"`
+	Choices []wireChoice    `json:"choices"`
+	Usage   json.RawMessage `json:"usage"`
 }
 
 type wireChoice struct {
@@ -149,16 +149,15 @@ type wireToolCallDelta struct {
 }
 
 type wireUsage struct {
-	PromptTokens     int `json:"prompt_tokens"`
-	CompletionTokens int `json:"completion_tokens"`
-	TotalTokens      int `json:"total_tokens"`
-	// PromptTokensDetails carries the breakdown of the prompt tokens; its
-	// CachedTokens field is how many were served from the prompt cache (a read
-	// hit). OpenAI and OpenRouter both report it here. Absent on endpoints that
-	// do not, leaving CachedTokens zero.
-	PromptTokensDetails *wirePromptTokensDetails `json:"prompt_tokens_details,omitempty"`
-}
-
-type wirePromptTokensDetails struct {
-	CachedTokens int `json:"cached_tokens"`
+	PromptTokens        *int `json:"prompt_tokens"`
+	CompletionTokens    *int `json:"completion_tokens"`
+	TotalTokens         *int `json:"total_tokens"`
+	PromptTokensDetails struct {
+		CachedTokens     *int `json:"cached_tokens"`
+		CacheWriteTokens *int `json:"cache_write_tokens"`
+	} `json:"prompt_tokens_details"`
+	CompletionTokensDetails struct {
+		ReasoningTokens *int `json:"reasoning_tokens"`
+	} `json:"completion_tokens_details"`
+	Cost json.RawMessage `json:"cost"`
 }
