@@ -188,8 +188,8 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		Voice: &hostVoice{},
 		// Cloud audio (OpenRouter bases only): the mic's cross-platform
 		// fallback + voice-memo transcription, and spoken responses.
-		Transcribe: cfg.Transcriber(),
-		Speak:      cfg.Speaker(),
+		Transcribe: host.Transcriber(cfg),
+		Speak:      host.Speaker(cfg),
 		// The Settings tab's secrets CRUD. nil when the vault failed to open.
 		Secrets: secretAdmin(secrets),
 		// The Settings tab's agent knobs (subagent model). nil when the

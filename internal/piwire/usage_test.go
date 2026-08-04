@@ -1,0 +1,96 @@
+package piwire
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/michalbe/bydlak/internal/agent"
+	"github.com/michalbe/bydlak/internal/agent/pi"
+	"github.com/michalbe/bydlak/internal/core"
+	"github.com/michalbe/bydlak/internal/fake"
+	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/michalbe/bydlak/internal/usageledger"
+)
+
+func TestGlobalUsageDelegateRetry(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	const secret = "fixture-secret-only"
+	const prompt = "fixture-private-prompt"
+	t.Setenv("TEST_USAGE_KEY", secret)
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+secret {
+			t.Error("missing fixture key")
+		}
+		if calls.Add(1) == 1 {
+			http.Error(w, secret, 503)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}],\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":2}}\n\ndata: [DONE]\n\n")
+	}))
+	defer server.Close()
+	cfg := Config{HasLLM: true, BaseURL: server.URL, KeyEnv: "TEST_USAGE_KEY", ProviderName: "openai", Model: "fixture"}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	a, b := t.TempDir(), t.TempDir()
+	capture := cfg.openUsage(nil)
+	if capture == nil {
+		t.Fatal("ledger unavailable")
+	}
+	func() {
+		defer capture.close()
+		child, err := pi.NewAgent(pi.Options{Provider: cfg.NewProvider(), ProviderForRoot: func(root string, p ports.LLMProvider) ports.LLMProvider { return capture.wrap(p, repoUsageID(root)) }, Model: cfg.Model, Cwd: a, Store: fake.NewStore(), Clock: fake.NewClock(), RetryAttempts: 2}, func() core.SessionID { return "child" })
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := child.Run(ctx, agent.Task{Instruction: prompt, Grant: agent.Grant{Env: agent.EnvironmentRef{Path: b}}}, nil)
+		if err != nil || res.Text != "ok" {
+			t.Fatalf("delegate: %+v %v", res, err)
+		}
+	}()
+	p, closeUsage := cfg.MeterProvider(a, nil)
+	chunks, err := p.Stream(ctx, core.LLMRequest{Model: cfg.Model, Messages: []core.Message{{Role: core.RoleUser, Content: prompt}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range chunks {
+	}
+	closeUsage()
+	l, err := usageledger.Open(AgentConfigDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	for repo, want := range map[string]int64{repoUsageID(a): 1, repoUsageID(b): 2, "": 3} {
+		rows, err := l.Report(ctx, usageledger.Query{Repo: repo})
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("report: %v %v", rows, err)
+		}
+		r := rows[0]
+		missing := int64(1)
+		if want == 1 {
+			missing = 0
+		}
+		if r.Attempts != want || r.MissingUsage != missing || r.Input != 7*(want-missing) || r.Output != 2*(want-missing) || r.UnknownCost != want || r.EstimatedMicroUSD != nil {
+			t.Fatal(r)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(AgentConfigDir(), "usage.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []string{secret, prompt} {
+		if bytes.Contains(data, []byte(v)) {
+			t.Fatal("private fixture text persisted")
+		}
+	}
+}

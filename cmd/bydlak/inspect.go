@@ -44,7 +44,9 @@ func runInspect(cli cliConfig, args []string) error {
 		cfg.Model = cli.model
 	}
 	cfg.WarnIfNoLLM(os.Stderr)
-	eng := engine.New(cfg.NewProvider(), tools, fake.NewStore(), inspectClock{}, engine.Config{Model: cfg.Model, Reasoning: cfg.Reasoning, SystemPrompt: "Inspect the workspace and report findings with file and line references. Only local read-only navigation tools are available. Workspace: " + root})
+	provider, closeUsage := cfg.MeterProvider(root, piwire.NewLogger())
+	defer closeUsage()
+	eng := engine.New(provider, tools, fake.NewStore(), inspectClock{}, engine.Config{Model: cfg.Model, Reasoning: cfg.Reasoning, SystemPrompt: "Inspect the workspace and report findings with file and line references. Only local read-only navigation tools are available. Workspace: " + root})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	task := strings.TrimSpace(firstNonEmpty(cli.query, cli.prompt) + " " + strings.Join(args, " "))

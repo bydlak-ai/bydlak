@@ -156,9 +156,12 @@ func (m *Mind) distill(ctx context.Context, delta []core.Event, existing []core.
 	var b strings.Builder
 	for ch := range chunks {
 		if ch.Err != nil {
-			return patch{}, ch.Err
+			err = ch.Err
 		}
 		b.WriteString(ch.ContentDelta)
+	}
+	if err != nil {
+		return patch{}, err
 	}
 	return parsePatch(b.String())
 }

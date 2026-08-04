@@ -2,6 +2,7 @@ package piwire
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -49,6 +50,7 @@ const openRouterImageModel = "google/gemini-2.5-flash-image"
 // or the vault.
 type Config struct {
 	ContextLimits map[string]map[string]int
+	UsageRates    map[string]map[string]UsageRate
 	ProviderName  string // "openai", "anthropic", or "google"
 	BaseURL       string
 	KeyEnv        string // name of the API key (env var, and vault entry)
@@ -229,8 +231,15 @@ func resolveConfig(stored settings.Settings, vault *secret.Store) Config {
 		base = spec.defaultBase
 	}
 
+	var usageRates map[string]map[string]UsageRate
+	if raw := os.Getenv("BYDLAK_USAGE_RATES"); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &usageRates); err != nil {
+			usageRates = nil
+		}
+	}
 	cfg := Config{
 		ContextLimits:  stored.ContextLimits,
+		UsageRates:     usageRates,
 		ProviderName:   name,
 		BaseURL:        base,
 		KeyEnv:         keyEnv,

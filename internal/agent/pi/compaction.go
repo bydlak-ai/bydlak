@@ -168,9 +168,12 @@ func (s Summarizer) Summarize(ctx context.Context, msgs []core.Message) (string,
 	var b strings.Builder
 	for ch := range chunks {
 		if ch.Err != nil {
-			return "", ch.Err
+			err = ch.Err
 		}
 		b.WriteString(ch.ContentDelta)
+	}
+	if err != nil {
+		return "", err
 	}
 	summary := b.String()
 	if summary == "" {
