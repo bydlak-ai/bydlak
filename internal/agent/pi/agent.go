@@ -23,6 +23,8 @@ import (
 // Cwd, and Model are required; the rest take sensible defaults.
 type Options struct {
 	Provider ports.LLMProvider
+	// ProviderForRoot optionally scopes the provider to the checkout of each engine.
+	ProviderForRoot func(root string, provider ports.LLMProvider) ports.LLMProvider
 	// Store is the session store every engine this assembly builds writes to —
 	// the top-level chat and each delegated child alike. It is one shared store,
 	// not a per-session factory: children are kept distinct by their Owner /
@@ -245,6 +247,9 @@ func jobsInjector(root string) func(context.Context, core.SessionID) ([]core.Seg
 // compaction policy and summarizer, reasoning and cache hints, and nil approval
 // (full-privileges; opt into gating via Options.Approval).
 func NewEngine(o Options) (*engine.Engine, error) {
+	if o.ProviderForRoot != nil {
+		o.Provider = o.ProviderForRoot(o.Cwd, o.Provider)
+	}
 	cfg, reg, err := o.buildForRoot(o.Cwd)
 	if err != nil {
 		return nil, err
@@ -283,7 +288,11 @@ func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error
 			}
 			root = abs
 		}
-		childCfg, childReg, err := o.buildForRoot(root)
+		child := o
+		if o.ProviderForRoot != nil {
+			child.Provider = o.ProviderForRoot(root, o.Provider)
+		}
+		childCfg, childReg, err := child.buildForRoot(root)
 		if err != nil {
 			return nil, err
 		}
@@ -313,7 +322,7 @@ func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error
 		// repo's background-job table injected, matching where its tools run.
 		// Per-model too: the compaction policy budgets against the child's
 		// actual model, which may differ from the parent's.
-		return engine.New(o.Provider, childReg, o.Store, o.Clock, childCfg, o.engineOptions(root, childCfg.Model)...), nil
+		return engine.New(child.Provider, childReg, child.Store, child.Clock, childCfg, child.engineOptions(root, childCfg.Model)...), nil
 	}
 	return agent.NewBydlakAgent(factory, newID), nil
 }

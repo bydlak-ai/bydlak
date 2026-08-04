@@ -1,0 +1,204 @@
+package piwire
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"fmt"
+	"log/slog"
+	"math"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/michalbe/bydlak/internal/core"
+	"github.com/michalbe/bydlak/internal/modelcatalog"
+	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/michalbe/bydlak/internal/usageledger"
+)
+
+const usageWriteTimeout = 2 * time.Second
+
+// MeterProvider equips the one-shot engine with the same capture as the host.
+func (c Config) MeterProvider(root string, logger *slog.Logger) (ports.LLMProvider, func()) {
+	p := c.NewProvider()
+	capture := c.openUsage(logger)
+	return capture.wrap(p, repoUsageID(root)), capture.close
+}
+
+type usageCapture struct {
+	ledger   *usageledger.Ledger
+	logger   *slog.Logger
+	endpoint string
+	rates    map[string]UsageRate
+}
+
+func (c Config) openUsage(logger *slog.Logger) *usageCapture {
+	if !c.HasLLM {
+		return nil
+	}
+	ledger, err := usageledger.Open(AgentConfigDir())
+	if err != nil {
+		if logger != nil {
+			logger.Warn("usage ledger unavailable")
+		}
+		return nil
+	}
+	return &usageCapture{ledger: ledger, logger: logger, endpoint: endpointUsageID(c.BaseURL), rates: c.UsageRates[modelcatalog.EndpointID(c.BaseURL)]}
+}
+
+func (c *usageCapture) close() {
+	if c != nil {
+		_ = c.ledger.Close()
+	}
+}
+
+func endpointUsageID(base string) string {
+	if id := modelcatalog.EndpointID(base); id != "" {
+		return fmt.Sprintf("endpoint:%x", sha256.Sum256([]byte(id)))
+	}
+	return "endpoint:unknown"
+}
+
+var usageLabel = regexp.MustCompile(`^[a-zA-Z0-9_./:+-]{1,512}$`)
+
+func modelUsageID(model string) string {
+	if model == "" {
+		return "model:unknown"
+	}
+	if usageLabel.MatchString(model) && !strings.Contains(model, "://") && !strings.HasPrefix(model, "model:") {
+		return model
+	}
+	return fmt.Sprintf("model:%x", sha256.Sum256([]byte(model)))
+}
+
+func repoUsageID(root string) string {
+	if root == "" {
+		return "repo:unknown"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if out, err := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--show-toplevel").Output(); err == nil {
+		root = strings.TrimSuffix(string(out), "\n")
+	}
+	if canonical, err := filepath.EvalSymlinks(root); err == nil {
+		root = canonical
+	}
+	if absolute, err := filepath.Abs(root); err == nil {
+		root = absolute
+	}
+	name := filepath.Base(root)
+	if !usageLabel.MatchString(name) || name == "." || name == "/" {
+		name = "workspace"
+	}
+	return fmt.Sprintf("%s:%x", name, sha256.Sum256([]byte(root)))
+}
+
+func (c *usageCapture) wrap(p ports.LLMProvider, repo string) ports.LLMProvider {
+	if c == nil {
+		return p
+	}
+	return meteredProvider{LLMProvider: p, capture: c, repo: repo}
+}
+
+func (c *usageCapture) attempt(repo, model string) usageledger.Event {
+	var id [16]byte
+	_, _ = rand.Read(id[:])
+	return usageledger.Event{ID: fmt.Sprintf("attempt:%x", id), At: time.Now(), Repo: repo, Model: modelUsageID(model), Endpoint: c.endpoint}
+}
+
+func (c *usageCapture) record(event usageledger.Event) {
+	ctx, cancel := context.WithTimeout(context.Background(), usageWriteTimeout)
+	defer cancel()
+	if _, err := c.ledger.Record(ctx, event); err != nil && c.logger != nil {
+		c.logger.Warn("usage ledger could not record provider attempt", "attempt", event.ID)
+	}
+}
+
+// UsageRate is an explicitly configured flat USD price per million inclusive tokens.
+type UsageRate struct {
+	Input  *float64 `json:"input_usd_per_million"`
+	Output *float64 `json:"output_usd_per_million"`
+}
+
+func (r UsageRate) estimate(t *usageledger.Tokens) *int64 {
+	if t.InputUnknown || t.OutputUnknown || r.Input == nil || r.Output == nil || *r.Input < 0 || *r.Output < 0 {
+		return nil
+	}
+	n := math.Round(float64(t.Input)**r.Input + float64(t.Output)**r.Output)
+	if math.IsNaN(n) || n < 0 || n >= math.MaxInt64 {
+		return nil
+	}
+	return new(int64(n))
+}
+
+func ledgerTokens(r *core.ReportedUsage) *usageledger.Tokens {
+	count := func(p *int) *int64 {
+		if p == nil || *p < 0 {
+			return nil
+		}
+		return new(int64(*p))
+	}
+	sum := func(base *int, extras ...*int) (int64, bool) {
+		if base == nil || *base < 0 {
+			return 0, true
+		}
+		n := int64(*base)
+		for _, p := range extras {
+			if p != nil {
+				if *p < 0 || int64(*p) > math.MaxInt64-n {
+					return 0, true
+				}
+				n += int64(*p)
+			}
+		}
+		return n, false
+	}
+	t := &usageledger.Tokens{CacheRead: count(r.CacheReadTokens), CacheWrite: count(r.CacheWriteTokens), Reasoning: count(r.ReasoningTokens)}
+	t.Input, t.InputUnknown = sum(r.PromptTokens, r.ToolUsePromptTokens)
+	if r.UncachedPromptTokens != nil {
+		t.Input, t.InputUnknown = sum(r.UncachedPromptTokens, r.CacheReadTokens, r.CacheWriteTokens)
+	}
+	t.Output, t.OutputUnknown = sum(r.CompletionTokens)
+	if r.CandidateTokens != nil {
+		t.Output, t.OutputUnknown = sum(r.CandidateTokens, r.ReasoningTokens)
+	}
+	return t
+}
+
+type meteredProvider struct {
+	ports.LLMProvider
+	capture *usageCapture
+	repo    string
+}
+
+func (p meteredProvider) Stream(ctx context.Context, req core.LLMRequest) (<-chan core.LLMChunk, error) {
+	event := p.capture.attempt(p.repo, req.Model)
+	chunks, err := p.LLMProvider.Stream(ctx, req)
+	if err != nil {
+		p.capture.record(event)
+		return chunks, err
+	}
+	out := make(chan core.LLMChunk)
+	go func() {
+		defer close(out)
+		for ch := range chunks {
+			if ch.Usage != nil && ch.Usage.Reported != nil {
+				event.Usage = ledgerTokens(ch.Usage.Reported)
+				if ch.Usage.Reported.Cost == nil {
+					event.EstimatedMicroUSD = p.capture.rates[req.Model].estimate(event.Usage)
+				} else {
+					event.EstimatedMicroUSD = nil
+				}
+			}
+			select {
+			case out <- ch:
+			case <-ctx.Done():
+			}
+		}
+		p.capture.record(event)
+	}()
+	return out, nil
+}

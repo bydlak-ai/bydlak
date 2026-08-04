@@ -62,6 +62,8 @@ type Host struct {
 	store   ports.SessionStore
 	logger  *slog.Logger
 	approve bool
+	usage   *usageCapture
+	repo    string
 }
 
 // ReclaimOrphanedRuns retires machine-spawned sessions (delegated children and
@@ -122,6 +124,17 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		prefs = st
 	}
 
+	capture := cfg.Config.openUsage(cfg.Logger)
+	assembled := false
+	defer func() {
+		if !assembled {
+			capture.close()
+		}
+	}()
+	var catalog setmodel.Catalog
+	if cfg.Config.ModelsURL() != "" {
+		catalog = cfg.Config.ModelCatalog
+	}
 	piOpts := pi.Options{
 		Provider: cfg.Config.NewProvider(),
 		// The top-level chat and every delegated child share the one durable
@@ -139,6 +152,16 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		FallbackModels: cfg.Config.FallbackModels,
 		RetryAttempts:  cfg.Config.RetryAttempts,
 		ExtraRuntimes:  extraRT,
+	}
+	var repo string
+	if capture != nil {
+		repo = repoUsageID(cwd)
+		piOpts.ProviderForRoot = func(root string, provider ports.LLMProvider) ports.LLMProvider {
+			if root == cwd {
+				return capture.wrap(provider, repo)
+			}
+			return capture.wrap(provider, repoUsageID(root))
+		}
 	}
 	if prefs != nil {
 		// A live hook, not a snapshot: each delegation reads the latest saved
@@ -179,7 +202,7 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	if as, ok := cfg.Store.(mind.Store); ok && cfg.Config.HasLLM {
 		// The curator runs on the same distill model as the compaction
 		// summarizer: one tier for everything the agent does in the background.
-		theMind = mind.New(as, piOpts.Provider, piOpts.DistillerModel(), cfg.Logger)
+		theMind = mind.New(as, capture.wrap(piOpts.Provider, repo), piOpts.DistillerModel(), cfg.Logger)
 	}
 
 	router := agent.NewRouter()
@@ -221,14 +244,6 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	var setDefault func(string) error
 	if prefs != nil {
 		setDefault = prefs.SetDefaultModel
-	}
-	// The provider's live catalog backs list_models and set_model's id check
-	// — the same listing the gateway proxies to the web picker, so the agent
-	// can name exactly the models the user sees there. Nil (no LLM, no
-	// catalog endpoint) keeps set_model blind and skips list_models.
-	var catalog setmodel.Catalog
-	if cfg.Config.ModelsURL() != "" {
-		catalog = cfg.Config.ModelCatalog
 	}
 	if err := setmodel.RegisterTool(topTools, deliver, setDefault, catalog); err != nil {
 		if theMind != nil {
@@ -299,10 +314,12 @@ func Assemble(cfg HostConfig) (*Host, error) {
 			theMind.Close()
 		}
 		mcpMgr.Close()
+		capture.close()
 	}
+	assembled = true
 	return &Host{
 		Engine: eng, Cleanup: cleanup, Settings: prefs,
-		store: cfg.Store, logger: cfg.Logger, approve: cfg.Approve,
+		store: cfg.Store, logger: cfg.Logger, approve: cfg.Approve, usage: capture, repo: repo,
 	}, nil
 }
 

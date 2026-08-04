@@ -69,6 +69,14 @@ type audioClient struct {
 	broker *secret.Broker
 	ref    core.SecretRef
 	http   *http.Client
+	usage  *usageCapture
+	repo   string
+}
+
+func (h *Host) audioClient(c Config) *audioClient {
+	a := c.audioClient()
+	a.usage, a.repo = h.usage, h.repo
+	return a
 }
 
 func (c Config) audioClient() *audioClient {
@@ -88,7 +96,7 @@ func (c Config) audioClient() *audioClient {
 	}
 }
 
-func (a *audioClient) post(ctx context.Context, path string, body any) (*http.Response, error) {
+func (a *audioClient) post(ctx context.Context, path, model string, body any) (*http.Response, error) {
 	payload, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
@@ -100,6 +108,9 @@ func (a *audioClient) post(ctx context.Context, path string, body any) (*http.Re
 	req.Header.Set("Content-Type", "application/json")
 	if err := a.broker.Apply(ctx, a.ref, req); err != nil {
 		return nil, err
+	}
+	if a.usage != nil {
+		defer a.usage.record(a.usage.attempt(a.repo, model))
 	}
 	resp, err := a.http.Do(req)
 	if err != nil {
@@ -117,14 +128,14 @@ func (a *audioClient) post(ctx context.Context, path string, body any) (*http.Re
 // when the configured base has no audio endpoints. Audio arrives as base64
 // (the endpoint's own wire shape, so the closure never re-encodes) plus the
 // container format (webm, m4a, wav, …).
-func (c Config) Transcriber() func(ctx context.Context, dataB64, format string) (string, error) {
+func (h *Host) Transcriber(c Config) func(ctx context.Context, dataB64, format string) (string, error) {
 	if !c.AudioEndpoints() {
 		return nil
 	}
-	a := c.audioClient()
+	a := h.audioClient(c)
 	model := envOr("BYDLAK_STT_MODEL", defaultSTTModel)
 	return func(ctx context.Context, dataB64, format string) (string, error) {
-		resp, err := a.post(ctx, "/audio/transcriptions", map[string]any{
+		resp, err := a.post(ctx, "/audio/transcriptions", model, map[string]any{
 			"model":       model,
 			"input_audio": map[string]string{"data": dataB64, "format": format},
 		})
@@ -144,11 +155,11 @@ func (c Config) Transcriber() func(ctx context.Context, dataB64, format string) 
 
 // Speaker returns the text-to-speech closure the gateway serves, or nil when
 // the configured base has no audio endpoints. The reader streams MP3 bytes.
-func (c Config) Speaker() func(ctx context.Context, text string) (io.ReadCloser, error) {
+func (h *Host) Speaker(c Config) func(ctx context.Context, text string) (io.ReadCloser, error) {
 	if !c.AudioEndpoints() {
 		return nil
 	}
-	a := c.audioClient()
+	a := h.audioClient(c)
 	model := envOr("BYDLAK_TTS_MODEL", defaultTTSModel)
 	voice := envOr("BYDLAK_TTS_VOICE", defaultTTSVoice)
 	return func(ctx context.Context, text string) (io.ReadCloser, error) {
@@ -159,7 +170,7 @@ func (c Config) Speaker() func(ctx context.Context, text string) (io.ReadCloser,
 		if r := []rune(text); len(r) > speakMaxChars {
 			text = string(r[:speakMaxChars])
 		}
-		resp, err := a.post(ctx, "/audio/speech", map[string]any{
+		resp, err := a.post(ctx, "/audio/speech", model, map[string]any{
 			"model":           model,
 			"input":           text,
 			"voice":           voice,

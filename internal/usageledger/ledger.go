@@ -24,13 +24,14 @@ type Event struct {
 	ID, Repo, Model, Endpoint string
 	At                        time.Time
 	Usage                     *Tokens
-	EstimatedMicroUSD         *int64
+	ReportedMicroUSD, EstimatedMicroUSD *int64
 }
 
 // Input and Output include cache and reasoning tokens, respectively.
 type Tokens struct {
 	Input, Output                    int64
 	CacheRead, CacheWrite, Reasoning *int64
+	InputUnknown, OutputUnknown     bool
 }
 
 func Open(configDir string) (*Ledger, error) {
@@ -48,18 +49,38 @@ func Open(configDir string) (*Ledger, error) {
 	if err = f.Close(); err != nil {
 		return nil, err
 	}
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "_pragma=busy_timeout(5000)"}
+	u := url.URL{Scheme: "file", Path: filepath.ToSlash(path), RawQuery: "_pragma=busy_timeout(5000)&_txlock=immediate"}
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
 		return nil, err
 	}
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY NOT NULL, day TEXT NOT NULL, repo TEXT NOT NULL, model TEXT NOT NULL, endpoint TEXT NOT NULL, input INTEGER, output INTEGER, cache_read INTEGER, cache_write INTEGER, reasoning INTEGER, micro_usd INTEGER); CREATE INDEX IF NOT EXISTS attempts_day ON attempts(day)`)
-	if err != nil {
+	if err := initSchema(db); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return &Ledger{db}, nil
 }
+func initSchema(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY NOT NULL, day TEXT NOT NULL, repo TEXT NOT NULL, model TEXT NOT NULL, endpoint TEXT NOT NULL, input INTEGER, output INTEGER, cache_read INTEGER, cache_write INTEGER, reasoning INTEGER, micro_usd INTEGER, reported_micro_usd INTEGER); CREATE INDEX IF NOT EXISTS attempts_day ON attempts(day)`); err != nil {
+		return err
+	}
+	var hasReported int
+	if err := tx.QueryRow(`SELECT count(*) FROM pragma_table_info('attempts') WHERE name = 'reported_micro_usd'`).Scan(&hasReported); err != nil {
+		return err
+	}
+	if hasReported == 0 {
+		if _, err := tx.Exec(`ALTER TABLE attempts ADD COLUMN reported_micro_usd INTEGER`); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func (l *Ledger) Close() error { return l.db.Close() }
 
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_./:+-]{1,512}$`)
@@ -73,19 +94,30 @@ func (l *Ledger) Record(ctx context.Context, e Event) (bool, error) {
 	if e.At.IsZero() {
 		return false, errors.New("missing attempt time")
 	}
-	if e.EstimatedMicroUSD != nil && *e.EstimatedMicroUSD < 0 {
-		return false, errors.New("negative estimated cost")
+	if e.ReportedMicroUSD != nil && e.EstimatedMicroUSD != nil {
+		return false, errors.New("attempt cost cannot be both reported and estimated")
+	}
+	for _, cost := range []*int64{e.ReportedMicroUSD, e.EstimatedMicroUSD} {
+		if cost != nil && *cost < 0 {
+			return false, errors.New("negative cost")
+		}
 	}
 	var input, output, cr, cw, r *int64
 	if t := e.Usage; t != nil {
-		input, output, cr, cw, r = &t.Input, &t.Output, t.CacheRead, t.CacheWrite, t.Reasoning
+		if !t.InputUnknown {
+			input = &t.Input
+		}
+		if !t.OutputUnknown {
+			output = &t.Output
+		}
+		cr, cw, r = t.CacheRead, t.CacheWrite, t.Reasoning
 		for _, n := range []*int64{input, output, cr, cw, r} {
 			if n != nil && *n < 0 {
 				return false, errors.New("negative token count")
 			}
 		}
 	}
-	res, err := l.db.ExecContext(ctx, `INSERT INTO attempts(id,day,repo,model,endpoint,input,output,cache_read,cache_write,reasoning,micro_usd) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, e.ID, e.At.UTC().Format(time.DateOnly), e.Repo, e.Model, e.Endpoint, input, output, cr, cw, r, e.EstimatedMicroUSD)
+	res, err := l.db.ExecContext(ctx, `INSERT INTO attempts(id,day,repo,model,endpoint,input,output,cache_read,cache_write,reasoning,micro_usd,reported_micro_usd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, e.ID, e.At.UTC().Format(time.DateOnly), e.Repo, e.Model, e.Endpoint, input, output, cr, cw, r, e.EstimatedMicroUSD, e.ReportedMicroUSD)
 	if err != nil {
 		return false, err
 	}
@@ -99,7 +131,7 @@ type Row struct {
 	Group                                 string
 	Attempts, MissingUsage, Input, Output int64
 	CacheRead, CacheWrite, Reasoning      *int64
-	EstimatedMicroUSD                     *int64
+	ReportedMicroUSD, EstimatedMicroUSD   *int64
 	UnknownCost                           int64
 }
 
@@ -122,7 +154,7 @@ func (l *Ledger) Report(ctx context.Context, q Query) ([]Row, error) {
 	default:
 		return nil, errors.New("by must be all, repo, model or endpoint")
 	}
-	stmt := "SELECT " + group + `,count(*),count(*)-count(input),coalesce(sum(input),0),coalesce(sum(output),0),sum(cache_read),sum(cache_write),sum(reasoning),sum(micro_usd),count(*)-count(micro_usd) FROM attempts WHERE 1=1`
+	stmt := "SELECT " + group + `,count(*),count(*)-count(CASE WHEN input IS NOT NULL AND output IS NOT NULL THEN 1 END),coalesce(sum(input),0),coalesce(sum(output),0),sum(cache_read),sum(cache_write),sum(reasoning),sum(reported_micro_usd),sum(micro_usd),count(*)-count(coalesce(reported_micro_usd,micro_usd)) FROM attempts WHERE 1=1`
 	var args []any
 	for _, f := range []struct{ predicate, value string }{{"day>=?", q.From}, {"day<=?", q.To}, {"repo=?", q.Repo}, {"model=?", q.Model}, {"endpoint=?", q.Endpoint}} {
 		if f.value != "" {
@@ -141,7 +173,7 @@ func (l *Ledger) Report(ctx context.Context, q Query) ([]Row, error) {
 	out := []Row{}
 	for rows.Next() {
 		var r Row
-		if err := rows.Scan(&r.Group, &r.Attempts, &r.MissingUsage, &r.Input, &r.Output, &r.CacheRead, &r.CacheWrite, &r.Reasoning, &r.EstimatedMicroUSD, &r.UnknownCost); err != nil {
+		if err := rows.Scan(&r.Group, &r.Attempts, &r.MissingUsage, &r.Input, &r.Output, &r.CacheRead, &r.CacheWrite, &r.Reasoning, &r.ReportedMicroUSD, &r.EstimatedMicroUSD, &r.UnknownCost); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
