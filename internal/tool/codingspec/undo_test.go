@@ -3,6 +3,7 @@ package codingspec
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,7 +14,7 @@ import (
 )
 
 func TestUndoDirtyWorktree(t *testing.T) {
-	for _, scenario := range []string{"apply", "human edit", "human stage", "symlink", "stale token", "missing journal"} {
+	for _, scenario := range []string{"apply", "human edit", "human stage", "symlink", "hard link", "stale token", "missing journal"} {
 		t.Run(scenario, func(t *testing.T) {
 			root := t.TempDir()
 			ctx := context.Background()
@@ -43,17 +44,39 @@ func TestUndoDirtyWorktree(t *testing.T) {
 					t.Fatalf("%q: got %q (%v), want %q", path, got, err, want)
 				}
 			}
-			invoke := func(spec tool.Spec, args any) string {
+			call := func(spec tool.Spec, args any) (string, error) {
 				t.Helper()
 				b, err := json.Marshal(args)
 				if err != nil {
 					t.Fatal(err)
 				}
 				r, err := spec.Invoke(ctx, b)
+				return r.Content, err
+			}
+			invoke := func(spec tool.Spec, args any) string {
+				t.Helper()
+				s, err := call(spec, args)
 				if err != nil {
 					t.Fatal(err)
 				}
-				return r.Content
+				return s
+			}
+			indexBytes := func() string {
+				t.Helper()
+				b, err := os.ReadFile(filepath.Join(root, ".git", "index"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return string(b)
+			}
+			gitState := func() [4]string {
+				t.Helper()
+				return [4]string{
+					git("rev-parse", "HEAD"),
+					git("--no-optional-locks", "diff", "--cached", "--binary"),
+					git("--no-optional-locks", "diff", "--binary"),
+					git("ls-files", "--others", "--exclude-standard", "-z"),
+				}
 			}
 			git("init", "-q")
 			put("tracked", "base")
@@ -63,29 +86,39 @@ func TestUndoDirtyWorktree(t *testing.T) {
 			git("add", "tracked")
 			put("tracked", "unstaged")
 			put("untracked", "before")
-			index := git("ls-files", "--stage", "-z")
+			put("other", "unrelated")
+			base := gitState()
+			index := indexBytes()
 			invoke(editSpec(root, ledger, cp), EditArgs{Path: "tracked", Edits: []Edit{{OldText: "unstaged", NewText: "agent"}}})
 			write := writeSpec(root, ledger, cp)
 			invoke(write, WriteArgs{Path: "untracked", Content: "one"})
 			invoke(write, WriteArgs{Path: "untracked", Content: "two"})
 			created := "a [new]\nfile"
 			invoke(write, WriteArgs{Path: created, Content: "created"})
-			put("other", "unrelated")
-			preview := invoke(undoSpec(cp), UndoArgs{})
-			_, token, ok := strings.Cut(preview, "Apply token: ")
-			if !ok || token == "" {
-				t.Fatal(preview)
+			undo := undoSpec(cp)
+			preview := invoke(undo, UndoArgs{})
+			plan, token, ok := strings.Cut(preview, "Apply token: ")
+			trackedPath := tool.ResourceKey(filepath.Join(root, "tracked"))
+			wantPlan := fmt.Sprintf("remove created file %q\nrestore previous bytes %q\nrestore previous bytes %q\n",
+				tool.ResourceKey(filepath.Join(root, created)), trackedPath, tool.ResourceKey(filepath.Join(root, "untracked")))
+			if !ok || token == "" || plan != wantPlan {
+				t.Fatalf("unexpected preview:\n%s", preview)
 			}
 			check("tracked", "agent")
 			check(created, "created")
 			check("untracked", "two")
+			if indexBytes() != index {
+				t.Fatal("index changed before apply")
+			}
 			failure := "CONFLICT"
+			tracked, untracked := "agent", "two"
 			switch scenario {
 			case "human edit":
-				put("tracked", "human")
+				tracked = "human"
+				put("tracked", tracked)
 			case "human stage":
 				git("add", "tracked")
-				index = git("ls-files", "--stage", "-z")
+				index = indexBytes()
 			case "symlink":
 				p := filepath.Join(root, "tracked")
 				if err := os.Remove(p); err != nil {
@@ -94,14 +127,28 @@ func TestUndoDirtyWorktree(t *testing.T) {
 				if err := os.Symlink(filepath.Join(root, "other"), p); err != nil {
 					t.Fatal(err)
 				}
+				tracked = "unrelated"
+			case "hard link":
+				if err := os.Link(filepath.Join(root, "tracked"), filepath.Join(root, "human-link")); err != nil {
+					t.Fatal(err)
+				}
 			case "stale token":
-				invoke(write, WriteArgs{Path: "untracked", Content: "three"})
+				untracked = "three"
+				invoke(write, WriteArgs{Path: "untracked", Content: untracked})
 				failure = "stale"
 			case "missing journal":
-				cp = newCheckpointer(root)
+				undo = undoSpec(newCheckpointer(root))
 				failure = "no attributed"
 			}
-			_, err := cp.restore(ctx, UndoArgs{Apply: token})
+			beforeApply := gitState()
+			if scenario != "apply" && failure == "CONFLICT" {
+				blocked, err := call(undo, UndoArgs{})
+				wantConflict := strings.Replace(wantPlan, fmt.Sprintf("restore previous bytes %q", trackedPath), fmt.Sprintf("CONFLICT %q", trackedPath), 1)
+				if err == nil || !strings.Contains(err.Error(), wantConflict) || strings.Contains(blocked+err.Error(), "Apply token:") {
+					t.Errorf("expected a blocked preview with no token and plan %q; got %q (%v)", wantConflict, blocked, err)
+				}
+			}
+			_, err := call(undo, UndoArgs{Apply: token})
 			if scenario == "apply" {
 				if err != nil {
 					t.Fatal(err)
@@ -111,18 +158,26 @@ func TestUndoDirtyWorktree(t *testing.T) {
 				if _, err := os.Lstat(filepath.Join(root, created)); !os.IsNotExist(err) {
 					t.Fatal("created file not removed", err)
 				}
+				if got := gitState(); got != base {
+					t.Fatalf("undo did not restore original git state: got %q, want %q", got, base)
+				}
 			} else {
 				if err == nil || !strings.Contains(err.Error(), failure) {
-					t.Fatalf("expected %q: %v", failure, err)
+					t.Errorf("expected %q: %v", failure, err)
 				}
+				if scenario == "hard link" {
+					check("human-link", "agent")
+				}
+				check("tracked", tracked)
+				check("untracked", untracked)
 				check(created, "created")
-				if scenario == "human edit" {
-					check("tracked", "human")
+				if got := gitState(); got != beforeApply {
+					t.Fatalf("blocked undo changed git state: got %q, want %q", got, beforeApply)
 				}
 			}
 			check("other", "unrelated")
-			if got := git("ls-files", "--stage", "-z"); got != index {
-				t.Fatalf("index changed: %q != %q", got, index)
+			if indexBytes() != index {
+				t.Fatal("undo changed index bytes")
 			}
 		})
 	}
