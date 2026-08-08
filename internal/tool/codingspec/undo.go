@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/michalbe/bydlak/internal/tool"
 )
@@ -182,6 +183,12 @@ func (c *checkpointer) checkUndoPath(ctx context.Context, repo, path string, e u
 	info, err = f.Stat()
 	if err != nil || !os.SameFile(e.info, info) || e.info.Mode() != info.Mode() {
 		return conflict
+	}
+	if !e.created {
+		stat, ok := info.Sys().(*syscall.Stat_t)
+		if !ok || stat.Nlink != 1 {
+			return conflict
+		}
 	}
 	h := sha256.New()
 	if _, err = io.Copy(h, f); err != nil {
