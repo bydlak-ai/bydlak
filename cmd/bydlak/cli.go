@@ -105,6 +105,8 @@ func dispatch(args []string) error {
 		case "help":
 			printCommandHelp(os.Stdout, rest[1:])
 			return nil
+		case "evidence":
+			return runEvidence(cfg.workspace, args[len(args)-len(rest)+1:], os.Stdout, os.Stderr)
 		case "ls":
 			return runListSessions(cfg, rest[1:])
 		case "usage":
@@ -191,7 +193,7 @@ func isDirArg(s string) bool {
 
 func isCommand(s string) bool {
 	switch s {
-	case "usage", "inspect", "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog":
+	case "evidence", "usage", "inspect", "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog":
 		return true
 	default:
 		return false
