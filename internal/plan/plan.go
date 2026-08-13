@@ -134,7 +134,8 @@ type Node struct {
 	WakeOnReady bool
 
 	After   time.Time     // not ready before this instant; zero = no deferral
-	Every   time.Duration // recurrence period; 0 = one-shot
+	Every   time.Duration // polling or recurrence period
+	Once    bool          // retire after the first held condition
 	NextDue time.Time     // next firing for recurring nodes; zero = none
 
 	UpdatedAt time.Time
@@ -223,14 +224,14 @@ func Terminal(s Status) bool {
 // fires this node" is answered in one place instead of re-derived from raw
 // fields at each call site.
 func (n Node) Armed() bool {
-	return n.Recurring() || !n.After.IsZero() || n.WakeOnReady
+	return n.Every != 0 || !n.After.IsZero() || n.WakeOnReady
 }
 
 // Recurring reports whether the node is a standing obligation rather than a
 // one-shot goal — derived from the recurrence itself (Every set), not a
 // separate "kind" field. A recurring node never terminates on success; it
 // re-arms and is ended only by cancellation.
-func (n Node) Recurring() bool { return n.Every != 0 }
+func (n Node) Recurring() bool { return n.Every != 0 && !n.Once }
 
 // Gated reports whether the node carries a shell predicate that must hold
 // before its Do fires. A gated node is evaluated on its cadence like any
@@ -341,7 +342,7 @@ func Ready(n Node, gatedBySibling bool, now time.Time) bool {
 	if !n.After.IsZero() && now.Before(n.After) {
 		return false
 	}
-	if n.Recurring() {
+	if n.Every != 0 {
 		return !n.NextDue.IsZero() && !now.Before(n.NextDue)
 	}
 	return true

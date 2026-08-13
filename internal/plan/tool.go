@@ -42,6 +42,7 @@ type When struct {
 	After  string `json:"after,omitempty" desc:"Defer readiness by this duration from now (e.g. \"30m\"). One-shot."`
 	Every  string `json:"every,omitempty" desc:"Recur on this period (e.g. \"1h\"). A standing obligation that never terminates — no separate 'kind'."`
 	OnDeps bool   `json:"onDeps,omitempty" desc:"Fire a model turn the moment earlier siblings finish — the callback (\"tell me when the pipeline is done\"). Without it a ready agent task waits to be picked up by a working turn; only meaningful for agent tasks."`
+	Once   bool   `json:"once,omitempty" desc:"With condition, every and do.notify, notify once when the predicate first holds, then retire without a model turn."`
 	// Condition is a gate, not a trigger: it pairs with every (the poll
 	// cadence) and fires the node's Do only when the predicate holds.
 	Condition string `json:"condition,omitempty" desc:"A shell predicate (exit 0 = holds) the kernel checks every poll period; the node's do fires only when it holds. Pair with every (the poll cadence) and an agent or notify do. The cheap \"watch then act\" trigger — only the predicate runs each period, never the model, until it holds: when:{condition:\"test $(curl -s …) -lt 60000\", every:\"1m\"} with an agent do (wake and act) or a notify do (alert, no model turn). Also the shape for a recurring pipeline ending in judgment: the mechanical prep (pull && build && changes-exist) is the predicate, the judgment finish (compose the commit, weigh the result) is the agent do."`
@@ -198,6 +199,12 @@ func buildNode(in NewNode, now time.Time) (Node, error) {
 			return Node{}, fmt.Errorf("when.condition fires an agent or notify do, not a %s node", n.Executor())
 		}
 		n.Cond = c
+	}
+	if w.Once {
+		if !n.Gated() || n.Executor() != ExecNotify {
+			return Node{}, fmt.Errorf("when.once requires condition, every and do.notify")
+		}
+		n.Once = true
 	}
 	return n, nil
 }

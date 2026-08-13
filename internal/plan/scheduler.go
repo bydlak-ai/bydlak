@@ -321,6 +321,14 @@ func (s *Scheduler) runCondition(n Node) {
 	}
 	ctx := context.Background()
 	held := err == nil && code == 0
+	if n.Once && held {
+		current, err := s.store.PlanNode(ctx, n.ID)
+		if err != nil || current.Status != StatusActive || current.Owner != n.Owner {
+			return
+		}
+		s.runNotify(n)
+		return
+	}
 
 	// Recurring gated nodes keep watching; a one-shot ends once it has fired.
 	status := StatusPending
@@ -504,7 +512,7 @@ func (s *Scheduler) collect(ctx context.Context) (mech, conds []Node, wakes []Wa
 	// and, if it holds, the Do it discharges. Skipped when no CmdRunner is
 	// wired (approval mode); the node stays [ready] to evaluate later.
 	for _, n := range condsAll {
-		if s.run == nil {
+		if s.run == nil || (n.Once && s.notify == nil) {
 			continue
 		}
 		if !s.acquire() {
@@ -577,7 +585,7 @@ func (s *Scheduler) disarm(ctx context.Context, n *Node, now time.Time) bool {
 		return true
 	}
 	after, nextDue := time.Time{}, n.NextDue
-	if n.Recurring() {
+	if n.Every != 0 {
 		nextDue = now.Add(n.Every)
 	}
 	won, err := s.store.DisarmPlanNode(ctx, *n, after, nextDue, false)
@@ -681,6 +689,8 @@ func (s *Scheduler) runNotify(n Node) {
 	status := StatusDone
 	if n.Recurring() {
 		status = StatusPending
+	} else if n.Once && verdict == VerdictFail {
+		status = StatusFailed
 	}
 	if err := s.store.SetPlanNodeStatus(ctx, n.ID, status, outcome, n.Owner); err != nil {
 		s.log.Warn("plan scheduler: record notify", "node", n.ID, "err", err)

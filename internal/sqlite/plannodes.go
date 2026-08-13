@@ -89,11 +89,10 @@ func (s *Store) AddPlanNodes(ctx context.Context, parent plan.NodeID, nodes []pl
 }
 
 func insertPlanNode(ctx context.Context, tx *sql.Tx, planID, parent plan.NodeID, seq int, n plan.Node, now int64) (plan.NodeID, error) {
-	// kind is a vestigial NOT-NULL column (the domain dropped the field —
-	// recurrence is derived from every_ns). Write a derived label for DB
-	// readability; nothing reads it back.
 	kind := "achieve"
-	if n.Recurring() {
+	if n.Once {
+		kind = "watch"
+	} else if n.Recurring() {
 		kind = "maintain"
 	}
 	res, err := tx.ExecContext(ctx,
@@ -431,14 +430,14 @@ func scanPlanNode(r rowScanner) (plan.Node, error) {
 	var (
 		n                        plan.Node
 		id, planID, parent       int64
-		kind, status             string // kind is vestigial; recurrence derives from every_ns
+		kind, status             string
 		after, every, due, updat int64
 	)
 	if err := r.Scan(&id, &planID, &parent, &n.Seq, &kind, &n.Goal, &n.Check, &n.Cmd, &n.Cond, &n.Notify, &n.WakeOnReady, &status, &n.Outcome,
 		&n.Assignee, &n.Owner, &n.Origin, &after, &every, &due, &updat); err != nil {
 		return plan.Node{}, fmt.Errorf("scan plan node: %w", err)
 	}
-	_ = kind
+	n.Once = kind == "watch"
 	n.ID, n.Plan, n.Parent = plan.NodeID(id), plan.NodeID(planID), plan.NodeID(parent)
 	n.Status = plan.Status(status)
 	n.After, n.NextDue = fromNanos(after), fromNanos(due)
