@@ -17,12 +17,13 @@ import (
 func printSkillsHelp(w io.Writer) {
 	fmt.Fprintln(w, `Usage:
   bydlak [--workspace dir] skills list
-  bydlak [--workspace dir] skills install [--global] --branch <branch> <name> <local-checkout>
+  bydlak [--workspace dir] skills install [--global] --branch <branch> <name> <checkout-or-https-url>
   bydlak [--workspace dir] skills {pin|unpin|rollback} [--global] <name>
 
 Without --global, changes apply only to the current Git checkout. Source
-paths are relative to the invocation directory. Only the selected branch's
-committed root SKILL.md is read; no network, checkout changes or hooks.
+paths are relative to the invocation directory. Public HTTPS Git URLs are
+also supported. Only the selected branch's committed root SKILL.md is read;
+no checkout changes, submodules, or hooks.
 List shows cached managed revisions, including shadowed global installs.
 Rollback restores the previous revision and pins it. Set
 BYDLAK_SKILLS_AUTO_UPDATE=false to skip startup checks.`)
@@ -64,15 +65,19 @@ func runSkills(ctx context.Context, workspace, agentDir string, args []string, o
 		}
 	case "install":
 		if branch == "" || len(rest) != 2 || rest[1] == "" {
-			return errors.New("skills install: expected --branch <branch> <name> <local-checkout>")
+			return errors.New("skills install: expected --branch <branch> <name> <checkout-or-https-url>")
 		}
-		if strings.Contains(rest[1], "://") {
-			return errors.New("skills install: expected a local checkout, not a URL")
-		}
-		var err error
-		source, err = filepath.Abs(rest[1])
-		if err != nil {
-			return err
+		if managedskills.IsRemoteSource(rest[1]) {
+			source = rest[1]
+		} else {
+			if strings.Contains(rest[1], "://") {
+				return errors.New("skills install: expected a checkout path or public HTTPS URL without credentials, query, or fragment")
+			}
+			var err error
+			source, err = filepath.Abs(rest[1])
+			if err != nil {
+				return err
+			}
 		}
 	default:
 		if len(rest) != 1 {
