@@ -137,7 +137,8 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		catalog = cachedCatalog(cfg.Config.ModelCatalog)
 	}
 	piOpts := pi.Options{
-		Provider: cfg.Config.NewProvider(),
+		Provider:      cfg.Config.NewProvider(),
+		ManagedSkills: startupSkills(cwd, agentDir, cfg.Store, cfg.Logger),
 		// The top-level chat and every delegated child share the one durable
 		// store, so a sub-agent's transcript replays like any other session
 		// (see Options.Store).

@@ -116,7 +116,7 @@ func parseFrontmatter(content string) map[string]string {
 	if end == -1 {
 		return map[string]string{}
 	}
-	block := content[4 : 3+end]
+	block := content[3 : 3+end]
 	out := map[string]string{}
 	for _, line := range strings.Split(block, "\n") {
 		i := strings.Index(line, ":")

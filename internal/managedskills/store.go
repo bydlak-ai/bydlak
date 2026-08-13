@@ -26,6 +26,10 @@ type Entry struct {
 	Pinned                                                                bool
 }
 
+type Update struct {
+	Scope, Name, OldRevision, Revision, Updated string
+}
+
 func Open(path string) (*Store, error) {
 	if !filepath.IsAbs(path) {
 		return nil, errors.New("expected absolute private database path")
@@ -60,7 +64,7 @@ func snapshot(ctx context.Context, src, branch string) (string, string, error) {
 	}
 	git := func(args ...string) (string, error) {
 		c := exec.CommandContext(ctx, "git", append([]string{"--no-replace-objects", "-c", "core.hooksPath=/dev/null", "--git-dir", filepath.Join(src, ".git")}, args...)...)
-		c.Env = []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ALLOW_PROTOCOL=", "GIT_TERMINAL_PROMPT=0", "GIT_NO_LAZY_FETCH=1"}
+		c.Env = localGitEnv
 		b, e := c.Output()
 		return string(b), e
 	}
@@ -117,7 +121,16 @@ func (s *Store) Install(ctx context.Context, scope, name, source, branch string)
 
 // List reads cached snapshots only. Checkout entries precede global entries of the same name.
 func (s *Store) List(ctx context.Context, scope string) ([]Entry, error) {
-	rows, e := s.db.QueryContext(ctx, `SELECT scope,name,source,branch,revision,instructions,checked,updated,pinned FROM managed_skills WHERE scope='' OR scope=? ORDER BY name,scope DESC`, scope)
+	return s.list(ctx, `WHERE scope='' OR scope=?`, scope)
+}
+
+// Cached returns the snapshots for all scopes without consulting any sources.
+func (s *Store) Cached(ctx context.Context) ([]Entry, error) {
+	return s.list(ctx, "")
+}
+
+func (s *Store) list(ctx context.Context, where string, args ...any) ([]Entry, error) {
+	rows, e := s.db.QueryContext(ctx, `SELECT scope,name,source,branch,revision,instructions,checked,updated,pinned FROM managed_skills `+where+` ORDER BY name,scope DESC`, args...)
 	if e != nil {
 		return nil, e
 	}
@@ -152,10 +165,17 @@ func (s *Store) Rollback(ctx context.Context, scope, name string) error {
 // Startup checks explicit installs only. Failures are diagnostics, not grounds
 // to discard the cached skill or abort checks of the remaining entries.
 func (s *Store) Startup(ctx context.Context, scope string) error {
+	_, err := s.CheckStartup(ctx, scope)
+	return err
+}
+
+// CheckStartup reports only revisions actually written by this startup.
+func (s *Store) CheckStartup(ctx context.Context, scope string) ([]Update, error) {
 	entries, e := s.List(ctx, scope)
 	if e != nil {
-		return e
+		return nil, e
 	}
+	var updates []Update
 	var failures []error
 	for _, v := range entries {
 		if v.Pinned {
@@ -166,11 +186,19 @@ func (s *Store) Startup(ctx context.Context, scope string) error {
 		if fetch != nil || r == v.Revision {
 			_, e = s.db.ExecContext(ctx, `UPDATE managed_skills SET checked=? WHERE scope=? AND name=? AND revision=? AND pinned=0`, t, v.Scope, v.Name, v.Revision)
 		} else {
-			_, e = s.db.ExecContext(ctx, `UPDATE managed_skills SET prev=revision,prev_body=instructions,revision=?,instructions=?,checked=?,updated=? WHERE scope=? AND name=? AND revision=? AND pinned=0`, r, b, t, t, v.Scope, v.Name, v.Revision)
+			var result sql.Result
+			result, e = s.db.ExecContext(ctx, `UPDATE managed_skills SET prev=revision,prev_body=instructions,revision=?,instructions=?,checked=?,updated=? WHERE scope=? AND name=? AND revision=? AND pinned=0`, r, b, t, t, v.Scope, v.Name, v.Revision)
+			if e == nil {
+				var n int64
+				n, e = result.RowsAffected()
+				if n == 1 {
+					updates = append(updates, Update{Scope: v.Scope, Name: v.Name, OldRevision: v.Revision, Revision: r, Updated: t})
+				}
+			}
 		}
 		if err := errors.Join(fetch, e); err != nil {
 			failures = append(failures, fmt.Errorf("%s (%s): %w", v.Name, v.Scope, err))
 		}
 	}
-	return errors.Join(failures...)
+	return updates, errors.Join(failures...)
 }

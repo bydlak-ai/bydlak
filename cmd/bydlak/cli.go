@@ -111,6 +111,8 @@ func dispatch(args []string) error {
 			return runListSessions(cfg, rest[1:])
 		case "usage":
 			return runUsage(os.Stdout, piwire.AgentConfigDir(), rest[1:])
+		case "skills":
+			return runSkills(context.Background(), cfg.workspace, piwire.AgentConfigDir(), rest[1:], os.Stdout)
 		case "inspect":
 			return runInspect(cfg, rest[1:])
 		case "resume":
@@ -193,7 +195,7 @@ func isDirArg(s string) bool {
 
 func isCommand(s string) bool {
 	switch s {
-	case "evidence", "usage", "inspect", "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog":
+	case "evidence", "usage", "inspect", "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog", "skills":
 		return true
 	default:
 		return false
@@ -325,6 +327,8 @@ func printCommandHelp(w io.Writer, args []string) {
 		return
 	}
 	switch args[0] {
+	case "skills":
+		printSkillsHelp(w)
 	case "usage":
 		printSection(w, "Usage:", usageSyntax)
 	case "inspect":
@@ -404,6 +408,7 @@ func printUsage(w io.Writer) {
 		{"changelog", "Show a release's notes (latest or a given version)"},
 		{"ls", "List resumable chat sessions"},
 		{"usage [options]", "Report global usage across workspaces (JSON)"},
+		{"skills [command]", "Manage explicitly installed local Git skills"},
 		{"resume [id]", "Resume a session (latest when id is omitted)"},
 		{"export [id...]", "Export session trajectories as JSONL (--all, --messages)"},
 		{"help [command]", "Display help for command"},

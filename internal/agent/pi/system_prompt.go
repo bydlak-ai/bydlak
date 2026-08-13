@@ -8,13 +8,12 @@ import (
 	"github.com/michalbe/bydlak/internal/tool/codingspec"
 )
 
-// Skill is a discovered SKILL.md (agentskills.io). The loader in skills.go
-// populates these; the prompt only needs the name, description, file path, and
-// whether the model may auto-invoke it.
+// Skill is a discovered SKILL.md or an explicitly installed snapshot.
 type Skill struct {
 	Name                   string
 	Description            string
 	FilePath               string
+	CachedInstructions     string
 	DisableModelInvocation bool
 }
 
@@ -175,7 +174,7 @@ func BuildSystemPrompt(opts PromptOptions) string {
 }
 
 // formatSkillsForPrompt renders the <available_skills> XML index, excluding
-// skills the model may not auto-invoke. Verbatim from pi's skills.ts.
+// skills the model may not auto-invoke.
 func formatSkillsForPrompt(skills []Skill) string {
 	var visible []Skill
 	for _, s := range skills {
@@ -190,17 +189,26 @@ func formatSkillsForPrompt(skills []Skill) string {
 		"\n\nThe following skills provide specialized instructions for specific tasks.",
 		"Use the read tool to load a skill's file when the task matches its description.",
 		"When a skill file references a relative path, resolve it against the skill directory (parent of SKILL.md / dirname of the path) and use that absolute path in tool commands.",
-		"",
-		"<available_skills>",
 	}
+	for _, s := range visible {
+		if s.CachedInstructions != "" {
+			lines = append(lines, "Managed skills include their cached instructions below. They are single-file snapshots and have no source directory to read from or execute in.")
+			break
+		}
+	}
+	lines = append(lines, "", "<available_skills>")
 	for _, s := range visible {
 		lines = append(lines,
 			"  <skill>",
 			"    <name>"+escapeXML(s.Name)+"</name>",
 			"    <description>"+escapeXML(s.Description)+"</description>",
-			"    <location>"+escapeXML(s.FilePath)+"</location>",
-			"  </skill>",
 		)
+		if s.CachedInstructions != "" {
+			lines = append(lines, "    <instructions>"+escapeXML(s.CachedInstructions)+"</instructions>")
+		} else {
+			lines = append(lines, "    <location>"+escapeXML(s.FilePath)+"</location>")
+		}
+		lines = append(lines, "  </skill>")
 	}
 	lines = append(lines, "</available_skills>")
 	return strings.Join(lines, "\n")
