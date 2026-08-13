@@ -3,7 +3,9 @@ package provider_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -85,6 +87,9 @@ func TestStreamUsageProvenance(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
+			if tc.adapter == "google" {
+				tc.frames = append(tc.frames, `{"candidates":[{"finishReason":"STOP"}]}`)
+			}
 			out := streamFixture(t, tc.adapter, tc.frames)
 			var text string
 			var final *core.LLMChunk
@@ -104,6 +109,30 @@ func TestStreamUsageProvenance(t *testing.T) {
 				got, _ := json.Marshal(final.Usage)
 				want, _ := json.Marshal(tc.want)
 				t.Fatalf("usage = %s; want %s", got, want)
+			}
+		})
+	}
+}
+
+func TestNativeStreamTruncationNeverReleasesToolCalls(t *testing.T) {
+	for _, tc := range []struct{ adapter, call, end string }{
+		{"anthropic", `{"type":"content_block_start","content_block":{"type":"tool_use","id":"a","name":"write"}}`, `{"type":"message_stop"}`},
+		{"google", `{"candidates":[{"content":{"parts":[{"functionCall":{"name":"write","args":{}}}]}}]}`, `{"candidates":[{"finishReason":"STOP"}]}`},
+	} {
+		t.Run(tc.adapter, func(t *testing.T) {
+			for _, complete := range []bool{false, true} {
+				frames := []string{tc.call}
+				if complete {
+					frames = append(frames, tc.end)
+				}
+				var final core.LLMChunk
+				for chunk := range streamFixture(t, tc.adapter, frames) {
+					final = chunk
+				}
+				if !final.Done || (complete && (final.Err != nil || len(final.ToolCalls) != 1)) ||
+					(!complete && (!errors.Is(final.Err, io.ErrUnexpectedEOF) || len(final.ToolCalls) != 0)) {
+					t.Fatalf("complete=%v: %+v", complete, final)
+				}
 			}
 		})
 	}

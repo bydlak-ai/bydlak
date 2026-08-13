@@ -71,9 +71,9 @@ type Engine struct {
 	store        ports.SessionStore
 	clock        ports.Clock
 	approval     ports.ApprovalPolicy // optional; nil = nothing requires approval
-	ctxPol       ports.ContextPolicy  // optional; nil = never compress
-	summ         ports.Summarizer     // optional; nil = marker-only summaries
-	observer     ports.Observer       // optional; nil = no observation
+	ctxPolicy    func(context.Context, string) ports.ContextPolicy
+	summ         ports.Summarizer // optional; nil = marker-only summaries
+	observer     ports.Observer   // optional; nil = no observation
 	ctxInjectors []func(context.Context, core.SessionID) ([]core.Segment, error)
 	onTurnEnd    func(context.Context, core.SessionID)
 	cfg          Config
@@ -134,7 +134,11 @@ func WithApproval(p ports.ApprovalPolicy) Option { return func(e *Engine) { e.ap
 // (a nil summarizer yields a trivial marker). When the policy is unset, the
 // conversation is never compressed.
 func WithContextPolicy(p ports.ContextPolicy, s ports.Summarizer) Option {
-	return func(e *Engine) { e.ctxPol = p; e.summ = s }
+	return WithModelContextPolicy(func(context.Context, string) ports.ContextPolicy { return p }, s)
+}
+
+func WithModelContextPolicy(policy func(context.Context, string) ports.ContextPolicy, s ports.Summarizer) Option {
+	return func(e *Engine) { e.ctxPolicy = policy; e.summ = s }
 }
 
 // WithObserver attaches an operational observer (structured logs/metrics/traces)
@@ -680,6 +684,7 @@ func (e *Engine) runActor(parent context.Context, c *Conversation) {
 					continue
 				}
 				c.model = it.Model
+				e.refreshContextEstimate(parent, c)
 			case core.SetWebSearchIntent:
 				// Same idle-only, persist-then-cache discipline as SetModelIntent:
 				// Session.WebSearch is the durable authority, so a resumed session
@@ -796,6 +801,9 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 			return
 		}
 		c.model = pendingModel
+		if parent.Err() == nil {
+			e.refreshContextEstimate(parent, c)
+		}
 	}()
 
 	// queued collects prompts that arrive while this turn runs; the actor runs
@@ -806,6 +814,12 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 	// by this goroutine (the actor) — the turn only ever sends registrations and
 	// reads its own resp channel — so it needs no synchronization.
 	pending := map[core.RequestID]chan core.Intent{}
+	interruption := func() string {
+		if errors.Is(parent.Err(), context.DeadlineExceeded) {
+			return context.Cause(parent).Error()
+		}
+		return "shutdown"
+	}
 	for {
 		select {
 		case <-done:
@@ -815,7 +829,7 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 			// turn (completedNormally == false) is skipped; the next turn's curation
 			// picks up the delta via the checkpoint, so nothing is lost.
 			if !completedNormally && parent.Err() != nil {
-				l.record(cctx, core.TurnStopped, "shutdown")
+				l.record(cctx, core.TurnInterrupted, interruption())
 			}
 			if completedNormally && e.onTurnEnd != nil {
 				e.onTurnEnd(cctx, c.id)
@@ -825,7 +839,7 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 			cancel()
 			<-done
 			if !l.terminal() {
-				l.record(cctx, core.TurnStopped, "shutdown")
+				l.record(cctx, core.TurnInterrupted, interruption())
 			}
 			return queued
 		case reg := <-c.awaits:
@@ -837,7 +851,7 @@ func (e *Engine) processPrompt(parent context.Context, c *Conversation, text str
 				cancel()
 				<-done
 				if !l.terminal() {
-					l.record(cctx, core.TurnStopped, "closed")
+					l.record(cctx, core.TurnInterrupted, "closed")
 				}
 				return queued
 			}
@@ -943,7 +957,7 @@ func (e *Engine) project(events []core.Event) []core.Message {
 	if e.cfg.SystemPrompt != "" {
 		msgs = append(msgs, core.Message{Role: core.RoleSystem, Content: e.cfg.SystemPrompt})
 	}
-	msgs = append(msgs, core.ProjectConversation(events)...)
+	msgs = appendRecoveredConversation(msgs, core.ProjectConversation(events))
 	if f := e.cfg.ExpandUser; f != nil {
 		for i := range msgs {
 			if msgs[i].Role == core.RoleUser {
@@ -1055,10 +1069,7 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 
 	// Resolve the model once per turn: c.model is only mutated while the
 	// session is idle, so it is stable for the turn's duration.
-	model := e.cfg.Model
-	if c.model != "" {
-		model = c.model
-	}
+	model := e.effectiveModel(c.model)
 
 	// Log the effective turn config (model, system prompt, toolset) when it
 	// differs from the last logged one, so the log alone reconstructs exactly
@@ -1071,6 +1082,13 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		}
 	}
 
+	policy := e.contextPolicy(ctx, model)
+	fixedTokens := estimateTokens(contextMsgs) + estimateToolTokens(tools)
+	complete := func(response string, reason core.StopReason) {
+		c.emit(ctx, contextEstimate(model, fixedTokens+estimateTokens(msgs)))
+		c.emit(ctx, core.TurnComplete{FinalResponse: response, StopReason: reason, Usage: turnUsage})
+	}
+	canResendPrompt := true
 	for iter := 0; iter < e.cfg.MaxIterations; iter++ {
 		if ctx.Err() != nil {
 			return false
@@ -1081,11 +1099,14 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		// in-place log append (ADR-0014); on success we re-project so this turn
 		// sees the compacted conversation. A persist failure here is turn-fatal,
 		// same as any other source-of-truth write.
-		if newMsgs, abort, did := e.maybeCompress(ctx, c, msgs); abort {
+		projectedTokens := fixedTokens + estimateTokens(msgs)
+		if newMsgs, abort, did := e.maybeCompress(ctx, c, policy, msgs, projectedTokens); abort {
 			return true
 		} else if did {
 			msgs = newMsgs
+			projectedTokens = fixedTokens + estimateTokens(msgs)
 		}
+		c.emit(ctx, contextEstimate(model, projectedTokens))
 
 		// Compose the request messages as conversation prefix + context suffix.
 		// msgs grows with each iteration's assistant/tool messages (the cacheable
@@ -1117,7 +1138,7 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		// is overloaded. Re-issuing is safe: nothing is appended to the log
 		// until a complete response lands below, so a failed attempt never
 		// double-runs a tool or forks the conversation.
-		sr, outcome := e.streamWithRetry(ctx, c, req)
+		sr, outcome := e.streamWithRetry(ctx, c, req, canResendPrompt)
 		switch outcome {
 		case streamCancelled:
 			// An interrupt/steer cancelled the in-flight request; not a provider
@@ -1174,7 +1195,7 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		}
 
 		if len(sr.toolCalls) == 0 {
-			c.emit(ctx, core.TurnComplete{FinalResponse: sr.content, StopReason: stopReasonFor(sr.finishReason), Usage: turnUsage})
+			complete(sr.content, stopReasonFor(sr.finishReason))
 			return true
 		}
 
@@ -1186,6 +1207,7 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		// pause is inherently interactive). Either way results are appended in
 		// call order, so the persisted Seq — and therefore replay — stays
 		// deterministic regardless of execution order.
+		canResendPrompt = false
 		var dr dispatchResult
 		if e.canSchedule(sr.toolCalls) {
 			dr = e.dispatchScheduled(ctx, c, sr.toolCalls)
@@ -1199,7 +1221,7 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		// A batch whose results all asked to terminate ends the turn gracefully
 		// without another LLM call (pi's terminate hint).
 		if dr.terminate {
-			c.emit(ctx, core.TurnComplete{StopReason: core.StopTerminated, Usage: turnUsage})
+			complete("", core.StopTerminated)
 			return true
 		}
 	}
@@ -1208,7 +1230,7 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 	// turn produced real work and simply stopped at the guardrail. Surface it as
 	// a completion with a distinct StopReason so the frontend shows partial
 	// progress instead of a red error.
-	c.emit(ctx, core.TurnComplete{StopReason: core.StopMaxSteps, Usage: turnUsage})
+	complete("", core.StopMaxSteps)
 	return true
 }
 

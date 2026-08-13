@@ -20,6 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 
@@ -109,6 +110,8 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 
 	acc := providerkit.NewToolAccumulator()
 	var usage core.ReportedUsage
+	var finishReason string
+	stopped := false
 	merge := func(raw json.RawMessage, final bool) {
 		var u wireUsage
 		if len(raw) == 0 || json.Unmarshal(raw, &u) != nil {
@@ -165,9 +168,18 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 			}
 		case "message_delta":
 			merge(ev.Usage, true)
+			if ev.Delta != nil {
+				finishReason = ev.Delta.StopReason
+			}
+		case "message_stop":
+			stopped = true
+			return false
 		}
 		return true
 	})
+	if err == nil && ctx.Err() == nil && !stopped {
+		err = fmt.Errorf("%w before message_stop", io.ErrUnexpectedEOF)
+	}
 	result := providerkit.UsageFromReport(usage)
 	if result != nil {
 		result.PromptTokens = providerkit.Value(usage.UncachedPromptTokens) + providerkit.Value(usage.CacheReadTokens) + providerkit.Value(usage.CacheWriteTokens)
@@ -177,5 +189,5 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 		providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, Err: fmt.Errorf("anthropic: stream read: %w", err)})
 		return
 	}
-	providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, ToolCalls: acc.Calls()})
+	providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, ToolCalls: acc.Calls(), FinishReason: finishReason})
 }

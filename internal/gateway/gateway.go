@@ -835,10 +835,11 @@ type replayJSON struct {
 // controls from (the model chip and the provider toggles). Without it the
 // composer would show host defaults for a session whose record says otherwise.
 type sessionMetaJSON struct {
-	Model     string `json:"model,omitempty"`
-	WebSearch bool   `json:"web_search"`
-	WebFetch  bool   `json:"web_fetch"`
-	ImageGen  bool   `json:"image_gen"`
+	Model                  string `json:"model,omitempty"`
+	ProjectedContextTokens *int   `json:"projected_context_tokens,omitempty"`
+	WebSearch              bool   `json:"web_search"`
+	WebFetch               bool   `json:"web_fetch"`
+	ImageGen               bool   `json:"image_gen"`
 	// BranchFragment is set when this session is a discussion branch: the
 	// highlighted fragment it is scoped to, so the branch tab can render a
 	// "Discussing: «fragment»" header. Empty for a normal chat.
@@ -877,6 +878,11 @@ func (s *Server) sessionReplay(ctx context.Context, id core.SessionID) (map[stri
 			WebSearch: sess.WebSearch,
 			WebFetch:  sess.WebFetch,
 			ImageGen:  sess.ImageGen,
+		}
+		if s.Engine != nil {
+			estimate := s.Engine.ProjectContextEstimate(sess.Model, events)
+			meta.Model = estimate.Model
+			meta.ProjectedContextTokens = estimate.ProjectedContextTokens
 		}
 		// A discussion branch carries a self-anchor (Branch == its own id) whose
 		// Quote is the highlighted fragment it was opened to discuss; surface it

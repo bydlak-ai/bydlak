@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math/rand"
 	"strings"
 	"time"
@@ -38,9 +39,11 @@ const (
 // appends, so a second attempt's text would concatenate onto the first's. So a
 // failure that has already shown visible output (emitted) is terminal — only
 // failures with nothing on screen yet (pre-stream errors, or a truncation
-// before the first delta) are re-issued. The dominant outage modes (rate
-// limits and 5xx) fail before any byte streams, so they still retry fully.
-func (e *Engine) streamWithRetry(ctx context.Context, c *Conversation, req core.LLMRequest) (streamResult, streamOutcome) {
+// before the first delta) are re-issued, unless provider-hosted tools may
+// already have acted.
+func (e *Engine) streamWithRetry(ctx context.Context, c *Conversation, req core.LLMRequest, canResendPrompt bool) (streamResult, streamOutcome) {
+	providerTools := req.WebSearch || req.WebFetch || req.ImageGen
+	canResendPrompt = canResendPrompt && !providerTools
 	models := append([]string{req.Model}, e.cfg.FallbackModels...)
 	var lastErr error
 	for mi := 0; mi < len(models); mi++ {
@@ -65,14 +68,10 @@ func (e *Engine) streamWithRetry(ctx context.Context, c *Conversation, req core.
 			// than burning the turn's deadline.
 			var pe *ports.ProviderError
 			if errors.As(err, &pe) && !pe.Retryable() {
-				return e.failStream(ctx, c, err), streamFailed
+				return e.failStream(ctx, c, err, canResendPrompt), streamFailed
 			}
-			// A mid-stream failure that already streamed visible text cannot be
-			// retried without the re-attempt's deltas concatenating onto what
-			// the frontend already rendered. End the turn instead; the user
-			// re-runs via the error card's Retry button if they want.
-			if emitted {
-				return e.failStream(ctx, c, err), streamFailed
+			if emitted || providerTools {
+				return e.failStream(ctx, c, err, canResendPrompt), streamFailed
 			}
 			// Out of attempts for this model: stop retrying and fall back.
 			if attempt+1 >= e.cfg.Retry.MaxAttempts {
@@ -87,7 +86,7 @@ func (e *Engine) streamWithRetry(ctx context.Context, c *Conversation, req core.
 			e.observeProvider(ctx, c, fmt.Sprintf("falling back from model %s to %s after: %v", req.Model, models[mi+1], lastErr))
 		}
 	}
-	return e.failStream(ctx, c, lastErr), streamFailed
+	return e.failStream(ctx, c, lastErr, canResendPrompt), streamFailed
 }
 
 // streamOnce performs a single provider round-trip, folding a mid-stream
@@ -101,24 +100,15 @@ func (e *Engine) streamOnce(ctx context.Context, c *Conversation, req core.LLMRe
 		return streamResult{}, false, err
 	}
 	sr := e.streamResponse(ctx, c, chunks)
-	// Content/reasoning deltas append on the frontend; tool-progress is a
-	// replace-by-id composing card, so it does not corrupt on re-issue and is
-	// not counted here.
-	emitted := sr.content != "" || sr.reasoning != ""
+	emitted := sr.content != "" || sr.reasoning != "" || sr.toolProgress
 	if sr.err != nil {
 		return sr, emitted, sr.err
 	}
 	return sr, emitted, nil
 }
 
-// failStream emits the terminal provider ErrorEvent and returns an empty
-// result — the one place the turn-ending error is shaped, reached after the
-// retry/fallback chain is exhausted or on a non-retryable failure. Retryable
-// mirrors the classification: a transient/exhausted failure stays retryable (a
-// frontend can offer "try again", a scheduler wake re-fires next period), while
-// a permanent one (bad request, dead key) is marked non-retryable so the UI
-// does not dangle a futile retry.
-func (e *Engine) failStream(ctx context.Context, c *Conversation, err error) streamResult {
+// The frontend's Retry resends the whole prompt, not just this provider step.
+func (e *Engine) failStream(ctx context.Context, c *Conversation, err error, canResendPrompt bool) streamResult {
 	msg := "provider error"
 	retryable := true
 	if err != nil {
@@ -128,7 +118,10 @@ func (e *Engine) failStream(ctx context.Context, c *Conversation, err error) str
 			retryable = pe.Retryable()
 		}
 	}
-	c.emit(ctx, core.ErrorEvent{Category: core.ErrProvider, Retryable: retryable, Err: msg})
+	if !canResendPrompt {
+		msg += " — check any prior tool effects before sending a new instruction"
+	}
+	c.emit(ctx, core.ErrorEvent{Category: core.ErrProvider, Retryable: retryable && canResendPrompt, Err: msg})
 	return streamResult{}
 }
 
@@ -199,6 +192,7 @@ type streamResult struct {
 	content      string
 	reasoning    string
 	toolCalls    []core.ToolCall
+	toolProgress bool
 	citations    []core.Citation
 	images       []core.ContentBlock
 	usage        *core.Usage
@@ -209,22 +203,34 @@ type streamResult struct {
 func (e *Engine) streamResponse(ctx context.Context, c *Conversation, chunks <-chan core.LLMChunk) streamResult {
 	var content, reasoning strings.Builder
 	var res streamResult
-	for ch := range chunks {
+	done := false
+stream:
+	for {
+		var ch core.LLMChunk
+		select {
+		case <-ctx.Done():
+			break stream
+		case next, ok := <-chunks:
+			if !ok || ctx.Err() != nil {
+				break stream
+			}
+			ch = next
+		}
+		done = done || ch.Done
 		if ch.ContentDelta != "" {
 			content.WriteString(ch.ContentDelta)
 			if !c.emit(ctx, core.MessageDelta{Text: ch.ContentDelta}) {
-				drainChunks(chunks)
-				break
+				continue
 			}
 		}
 		if ch.ReasoningDelta != "" {
 			reasoning.WriteString(ch.ReasoningDelta)
 			if !c.emit(ctx, core.ReasoningDelta{Text: ch.ReasoningDelta}) {
-				drainChunks(chunks)
-				break
+				continue
 			}
 		}
 		if ch.ToolProgress != nil {
+			res.toolProgress = true
 			// A tool call's arguments accumulating mid-stream: forward it as a
 			// live progress event (never logged) so the frontend can show a
 			// composing card in the gap before the finished call lands.
@@ -234,8 +240,7 @@ func (e *Engine) streamResponse(ctx context.Context, c *Conversation, chunks <-c
 				Bytes:     ch.ToolProgress.Bytes,
 				ArgsDelta: ch.ToolProgress.ArgsDelta,
 			}) {
-				drainChunks(chunks)
-				break
+				continue
 			}
 		}
 		if len(ch.ToolCalls) > 0 {
@@ -257,20 +262,12 @@ func (e *Engine) streamResponse(ctx context.Context, c *Conversation, chunks <-c
 			res.err = ch.Err
 		}
 	}
+	if !done && res.err == nil && ctx.Err() == nil {
+		res.err = io.ErrUnexpectedEOF
+	}
 	res.content = content.String()
 	res.reasoning = reasoning.String()
 	return res
-}
-
-// drainChunks consumes any remaining chunks in the background so a cancelled
-// turn doesn't leak a provider goroutine blocked on a send. Providers must honor
-// ctx (they will stop and close), so this drains quickly; it's a safety net for
-// the window between cancellation and the provider noticing.
-func drainChunks(chunks <-chan core.LLMChunk) {
-	go func() {
-		for range chunks {
-		}
-	}()
 }
 
 func stopReasonFor(finishReason string) core.StopReason {

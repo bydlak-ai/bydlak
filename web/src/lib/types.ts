@@ -96,7 +96,13 @@ export interface QuestionAnswer {
   other_text?: string;
 }
 
+export interface ContextEstimateData {
+  model: string;
+  projected_context_tokens?: number;
+}
+
 export type KernelEvent =
+  | { kind: "context_estimate"; data: ContextEstimateData }
   | { kind: "message_delta"; data: { text: string } }
   | { kind: "reasoning_delta"; data: { text: string } }
   | { kind: "citations"; data: { citations: Citation[] } }

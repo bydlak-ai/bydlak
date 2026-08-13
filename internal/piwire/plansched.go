@@ -23,14 +23,14 @@ import (
 // firing legitimately needs longer — the retry/fallback chain inside a turn
 // must fit under this bound, so a host that fronts a flaky provider may want
 // more headroom.
-const wakeTurnTimeout = 15 * time.Minute
+const wakeTurnTimeout = 6 * time.Hour
 
 // wakeTimeout resolves the per-firing turn bound from the environment, falling
 // back to wakeTurnTimeout. A non-positive or unparseable value keeps the
 // default rather than disabling the bound (an unbounded wake could wedge a
 // concurrency slot forever).
 func wakeTimeout() time.Duration {
-	if sec, err := strconv.Atoi(os.Getenv("BYDLAK_WAKE_TIMEOUT")); err == nil && sec > 0 {
+	if sec, err := strconv.ParseInt(os.Getenv("BYDLAK_WAKE_TIMEOUT"), 10, 64); err == nil && sec > 0 && sec <= int64((time.Duration(1<<63-1)-wakeReclaimMargin)/time.Second) {
 		return time.Duration(sec) * time.Second
 	}
 	return wakeTurnTimeout
@@ -124,9 +124,15 @@ func cmdRunner(cwd string) plan.CmdRunner {
 // human-driven sessions only, with no window or silent-failure path.
 func selfWake(self agent.Agent, lookup func(context.Context, plan.NodeID) (plan.Node, error)) plan.WakeFunc {
 	timeout := wakeTimeout()
-	return func(ctx context.Context, w plan.WakeEvent) error {
-		ctx, cancel := context.WithTimeout(ctx, timeout)
+	return func(ctx context.Context, w plan.WakeEvent) (err error) {
+		deadline := fmt.Errorf("scheduled run #%d exceeded its %s time limit: %w", w.Node.ID, timeout, context.DeadlineExceeded)
+		ctx, cancel := context.WithTimeoutCause(ctx, timeout, deadline)
 		defer cancel()
+		defer func() {
+			if err != nil && context.Cause(ctx) == deadline {
+				err = deadline
+			}
+		}()
 		// Owner ties the wake to the conversation whose node fired: its
 		// notifications route back there (sqlite.Store.Notify resolves the
 		// owner), and the gateway lists the chat's runs so its UI can open
@@ -166,7 +172,7 @@ func selfWake(self agent.Agent, lookup func(context.Context, plan.NodeID) (plan.
 					if e.StopReason == core.StopAnswered && strings.TrimSpace(e.FinalResponse) != "" {
 						answered = env.SessionID
 					}
-				case core.MessageDelta, core.ReasoningDelta:
+				case core.MessageDelta, core.ReasoningDelta, core.ContextEstimate:
 				default:
 					uncertain = true
 				}

@@ -120,16 +120,25 @@ func TestControlOpenPromptComplete(t *testing.T) {
 
 	h.send(t, clientFrame{Type: "intent", Intent: encIntent(t, core.PromptIntent{Text: "hello"})})
 
-	// Read event frames until the turn completes.
+	var first, latest int
 	for {
 		ev := h.readUntil(t, "event")
 		env, err := core.DecodeEnvelope(ev.Envelope)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if tc, ok := env.Event.(core.TurnComplete); ok {
-			if tc.FinalResponse == "" {
-				t.Fatal("expected a final response over the seam")
+		switch event := env.Event.(type) {
+		case core.ContextEstimate:
+			if env.SessionID != opened.SessionID || env.Depth != 0 || event.Model != "fake" || event.ProjectedContextTokens == nil {
+				t.Fatalf("invalid context estimate envelope: %+v", env)
+			}
+			latest = *event.ProjectedContextTokens
+			if first == 0 {
+				first = latest
+			}
+		case core.TurnComplete:
+			if event.FinalResponse == "" || first == 0 || latest <= first || latest == event.Usage.TotalTokens {
+				t.Fatalf("completion %+v; projected context %d -> %d", event, first, latest)
 			}
 			return
 		}

@@ -158,7 +158,7 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		NewSessionID: piwire.NewSessionID,
 		Drain:        cfg.ServeDrainTimeout,
 		Model:        cfg.Model,
-		ModelCatalog: cfg.ModelCatalog,
+		ModelCatalog: host.ModelCatalog,
 		Commands:     func() []gateway.CommandInfo { return slashCommands(cwd) },
 		// The surface panels (show's canvases, code, docs) read workspace
 		// files back through the gateway, rooted where the tools run.

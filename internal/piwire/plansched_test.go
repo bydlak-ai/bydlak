@@ -24,7 +24,7 @@ func TestSelfWakeContinuation(t *testing.T) {
 		calls int
 		fail  bool
 	}{
-		{"continued", 2, false}, {"exhausted", 2, true}, {"tool started", 1, true}, {"descendant", 1, true}, {"missing completion", 1, true}, {"length limit", 1, true}, {"disconnect", 1, true}, {"cancelled", 1, true}, {"lookup failed", 1, true}, {"changed", 1, true}, {"claimed by wake", 1, true}, {"completed elsewhere", 1, false}, {"claimed elsewhere", 1, false},
+		{"continued", 2, false}, {"exhausted", 2, true}, {"tool started", 1, true}, {"descendant", 1, true}, {"missing completion", 1, true}, {"length limit", 1, true}, {"step budget", 1, true}, {"explicit stop", 1, true}, {"disconnect", 1, true}, {"cancelled", 1, true}, {"lookup failed", 1, true}, {"changed", 1, true}, {"claimed by wake", 1, true}, {"completed elsewhere", 1, false}, {"claimed elsewhere", 1, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			n := plan.Node{ID: 7, Goal: "report", Origin: "chat", Status: plan.StatusPending, Assignee: plan.AssigneeAgent}
@@ -45,6 +45,7 @@ func TestSelfWakeContinuation(t *testing.T) {
 				}
 				result := agent.Result{ChildSession: "wake"}
 				end := core.TurnComplete{FinalResponse: "I will act", StopReason: core.StopAnswered}
+				emit(core.Envelope{SessionID: "wake", Event: core.ContextEstimate{}})
 				switch tc.name {
 				case "continued":
 					if calls == 2 {
@@ -59,6 +60,11 @@ func TestSelfWakeContinuation(t *testing.T) {
 					return result, nil
 				case "length limit":
 					end.StopReason = core.StopLengthLimit
+				case "step budget":
+					end.StopReason = core.StopMaxSteps
+				case "explicit stop":
+					emit(core.Envelope{SessionID: "wake", Event: core.Interrupted{}})
+					return result, context.Canceled
 				case "disconnect":
 					return result, errors.New("disconnect")
 				case "cancelled":
@@ -85,6 +91,40 @@ func TestSelfWakeContinuation(t *testing.T) {
 				t.Fatalf("got %d calls, err=%v; want %d calls, failure=%v", calls, err, tc.calls, tc.fail)
 			}
 		})
+	}
+}
+
+func TestWakeTimeoutSupportsLongRuns(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  time.Duration
+	}{
+		{"", 6 * time.Hour},
+		{"10800", 3 * time.Hour},
+		{"9223372036854775807", 6 * time.Hour},
+	} {
+		t.Setenv("BYDLAK_WAKE_TIMEOUT", tc.value)
+		if got := wakeTimeout(); got != tc.want {
+			t.Fatalf("wake timeout for %q = %s, want %s", tc.value, got, tc.want)
+		}
+	}
+}
+
+func TestSelfWakeReportsItsOwnDeadline(t *testing.T) {
+	t.Setenv("BYDLAK_WAKE_TIMEOUT", "1")
+	wake := selfWake(wakeAgentFunc(func(ctx context.Context, _ agent.Task, _ func(core.Envelope)) (agent.Result, error) {
+		<-ctx.Done()
+		return agent.Result{}, ctx.Err()
+	}), nil)
+	w := plan.WakeEvent{Reason: plan.WakeCondition, Node: plan.Node{ID: 31}}
+	err := wake(t.Context(), w)
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "scheduled run #31 exceeded its 1s time limit") {
+		t.Fatalf("wake returned %v", err)
+	}
+	parent, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
+	defer cancel()
+	if err := wake(parent, w); err != context.DeadlineExceeded {
+		t.Fatalf("parent deadline mislabeled: %v", err)
 	}
 }
 

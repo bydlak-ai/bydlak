@@ -110,12 +110,8 @@ const staleClaimAge = 45 * time.Minute
 
 // staleWakeAge is the DEFAULT for how long an agent node claimed by a
 // scheduler wake may sit active before it is reclaimed as an orphan from a host
-// that died mid-wake. A wake turn is bounded (piwire.wakeTurnTimeout, 15m), so
-// anything still active well past that is dead; the wide margin keeps a
-// slow-but-live wake safe. The host raises it via WithReclaimAfter when it
-// raises the wake timeout (BYDLAK_WAKE_TIMEOUT), so the reclaim margin always
-// exceeds the longest a live wake can run — otherwise the reclaim would block a
-// node out from under a running agent.
+// that died mid-wake. The production host supplies the actual wake timeout
+// plus a margin via WithReclaimAfter, so slow live wakes are not reclaimed.
 const staleWakeAge = 60 * time.Minute
 
 // failNoteInterval coalesces the "a scheduled run is failing" notice per node:

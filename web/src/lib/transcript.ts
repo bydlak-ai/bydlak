@@ -223,11 +223,14 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       // Seed a resumed session's past transcript; live events append after.
       // Re-run background tracking over the replayed tool results so the
       // jobs/scheduled bar survives a resume the same way the transcript does.
+      const turnActive = action.items.some(it => it.kind === "notice" && it.liveTurn);
       let s: ChatState = {
         ...initialChatState,
         items: action.items,
-        turnActive: action.items.some(it => it.kind === "notice" && it.liveTurn),
-        nextId: action.items.length + 1,
+        turnActive,
+        pendingApproval: turnActive ? state.pendingApproval : null,
+        pendingQuestions: turnActive ? state.pendingQuestions : null,
+        nextId: Math.max(state.nextId, action.items.length + 1),
       };
       for (const it of action.items) {
         if (it.kind === "tool" && it.result) {
@@ -320,13 +323,20 @@ function applyChildEnvelope(state: ChatState, env: Envelope): ChatState {
   return { ...s, children: { ...s.children, [sid]: updated } };
 }
 
+function budgetNotice(reason: "max_steps" | "length_limit"): string {
+  const limit = reason === "max_steps" ? "step budget" : "response length limit";
+  return `Turn stopped at the ${limit}. Review the work so far before giving a new instruction.`;
+}
+
 function applyEnvelope(state: ChatState, env: Envelope): ChatState {
+  const ev = env.event;
+  if (ev.kind === "context_estimate") return state;
+
   // A relayed child event renders inside its own sub-agent tab, never inline:
   // the parent transcript shows the delegation row (the tab), the child's
   // transcript shows the work.
   if (env.depth > 0) return applyChildEnvelope(state, env);
 
-  const ev = env.event;
   const tail = state.items.at(-1);
   if (tail?.kind === "notice" && tail.liveTurn && ev.kind !== "queued") {
     state = { ...state, items: state.items.slice(0, -1) };
@@ -492,6 +502,9 @@ function applyEnvelope(state: ChatState, env: Envelope): ChatState {
           stopReason: ev.data.stop_reason,
           usage: ev.data.usage,
         });
+      }
+      if (ev.data.stop_reason === "max_steps" || ev.data.stop_reason === "length_limit") {
+        s = push(s, { kind: "notice", id: s.nextId, text: budgetNotice(ev.data.stop_reason) });
       }
       return s;
     }
@@ -765,6 +778,7 @@ export function replayToItems(events: ReplayEvent[]): TranscriptItem[] {
           running: "Turn in progress", waiting_input: "Waiting for your input",
           waiting_job: "Waiting for a background job", complete: "Turn complete",
           error: "Turn failed", stopped: "Turn stopped",
+          interrupted: "Turn interrupted",
           crash: "Turn ended without a recorded outcome before restart",
         };
         const detail = ev.reason?.replaceAll("_", " ");
@@ -776,7 +790,13 @@ export function replayToItems(events: ReplayEvent[]): TranscriptItem[] {
             if (item.kind === "tool" && !item.result) items[i] = { ...item, interrupted: true };
           }
         }
-        items.push({ kind: "notice", id: id++, liveTurn, text: labels[ev.state] + (detail ? ` (${detail})` : "") });
+        let text = labels[ev.state] + (detail ? ` (${detail})` : "");
+        if (ev.state === "complete" && (ev.reason === "max_steps" || ev.reason === "length_limit")) {
+          text = budgetNotice(ev.reason);
+        } else if (ev.state === "crash" || ev.state === "interrupted" || ev.state === "error") {
+          text += ". Check any prior tool or job effects before giving a new instruction.";
+        }
+        items.push({ kind: "notice", id: id++, liveTurn, text });
         break;
       }
       case "interrupted":

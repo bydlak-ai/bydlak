@@ -62,6 +62,27 @@ func TestEventCodecRoundTrip(t *testing.T) {
 	}
 }
 
+func TestContextEstimateWireDistinguishesZeroFromUnknown(t *testing.T) {
+	zero := 0
+	for _, tc := range []struct {
+		count *int
+		json  string
+	}{
+		{nil, `{"kind":"context_estimate","data":{"model":"m"}}`},
+		{&zero, `{"kind":"context_estimate","data":{"model":"m","projected_context_tokens":0}}`},
+	} {
+		want := core.ContextEstimate{Model: "m", ProjectedContextTokens: tc.count}
+		b, err := core.EncodeEvent(want)
+		if err != nil || string(b) != tc.json {
+			t.Fatalf("encode: %s (%v), want %s", b, err, tc.json)
+		}
+		got, err := core.DecodeEvent(b)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("decode: %#v (%v), want %#v", got, err, want)
+		}
+	}
+}
+
 func TestEnvelopeCodecRoundTrip(t *testing.T) {
 	env := core.Envelope{
 		SessionID: "s9",

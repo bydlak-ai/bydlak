@@ -57,7 +57,8 @@ type Host struct {
 	// agent-behavior knobs, e.g. the subagent model). Nil when the agent
 	// config dir is unavailable or the file is unreadable — the host runs on
 	// defaults and the gateway's settings routes stay disabled.
-	Settings *settings.Store
+	Settings     *settings.Store
+	ModelCatalog setmodel.Catalog
 
 	store   ports.SessionStore
 	logger  *slog.Logger
@@ -133,7 +134,7 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	}()
 	var catalog setmodel.Catalog
 	if cfg.Config.ModelsURL() != "" {
-		catalog = cfg.Config.ModelCatalog
+		catalog = cachedCatalog(cfg.Config.ModelCatalog)
 	}
 	piOpts := pi.Options{
 		Provider: cfg.Config.NewProvider(),
@@ -146,6 +147,7 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		AgentDir:       agentDir,
 		Model:          cfg.Config.Model,
 		Models:         pi.SeededModelRegistry(),
+		ContextWindow:  cfg.Config.contextWindow(catalog),
 		DistillModel:   cfg.Config.DistillModel,
 		Reasoning:      cfg.Config.Reasoning,
 		CacheRetention: core.CacheShort,
@@ -318,7 +320,7 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	}
 	assembled = true
 	return &Host{
-		Engine: eng, Cleanup: cleanup, Settings: prefs,
+		Engine: eng, Cleanup: cleanup, Settings: prefs, ModelCatalog: catalog,
 		store: cfg.Store, logger: cfg.Logger, approve: cfg.Approve, usage: capture, repo: repo,
 	}, nil
 }

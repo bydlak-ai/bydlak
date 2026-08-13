@@ -68,7 +68,8 @@ type wireFunctionDecl struct {
 
 type wireResponse struct {
 	Candidates []struct {
-		Content wireContent `json:"content"`
+		Content      wireContent `json:"content"`
+		FinishReason string      `json:"finishReason"`
 	} `json:"candidates"`
 	UsageMetadata json.RawMessage `json:"usageMetadata"`
 }

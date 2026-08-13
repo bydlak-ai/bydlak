@@ -97,6 +97,8 @@ func DecodeEvent(b []byte) (KernelEvent, error) {
 		return unmarshalEvent[ToolFinished](f)
 	case KernelEventTurnComplete:
 		return unmarshalEvent[TurnComplete](f)
+	case KernelEventContextEstimate:
+		return unmarshalEvent[ContextEstimate](f)
 	case KernelEventInterrupted:
 		return unmarshalEvent[Interrupted](f)
 	case KernelEventError:

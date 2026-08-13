@@ -19,6 +19,7 @@ const (
 	KernelEventToolStarted     KernelEventKind = "tool_started"
 	KernelEventToolFinished    KernelEventKind = "tool_finished"
 	KernelEventTurnComplete    KernelEventKind = "turn_complete"
+	KernelEventContextEstimate KernelEventKind = "context_estimate"
 	KernelEventInterrupted     KernelEventKind = "interrupted"
 	KernelEventError           KernelEventKind = "error"
 	KernelEventQueued          KernelEventKind = "queued"
@@ -125,6 +126,13 @@ type TurnComplete struct {
 	Usage         Usage      `json:"usage"`
 }
 
+// ContextEstimate describes the engine's projected input, not provider usage.
+// A missing count means the projection was unavailable; zero is a valid count.
+type ContextEstimate struct {
+	Model                  string `json:"model"`
+	ProjectedContextTokens *int   `json:"projected_context_tokens,omitempty"`
+}
+
 // Interrupted signals the turn was cancelled before completing.
 type Interrupted struct{}
 
@@ -228,6 +236,7 @@ func (ToolDetails) Kind() KernelEventKind     { return KernelEventToolDetails }
 func (ToolStarted) Kind() KernelEventKind     { return KernelEventToolStarted }
 func (ToolFinished) Kind() KernelEventKind    { return KernelEventToolFinished }
 func (TurnComplete) Kind() KernelEventKind    { return KernelEventTurnComplete }
+func (ContextEstimate) Kind() KernelEventKind { return KernelEventContextEstimate }
 func (Interrupted) Kind() KernelEventKind     { return KernelEventInterrupted }
 func (ErrorEvent) Kind() KernelEventKind      { return KernelEventError }
 func (Queued) Kind() KernelEventKind          { return KernelEventQueued }

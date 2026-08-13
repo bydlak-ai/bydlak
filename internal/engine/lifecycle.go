@@ -73,6 +73,31 @@ func waitState(ctx context.Context, c *Conversation, state core.TurnState) func(
 	change(1)
 	return func() { change(-1) }
 }
+// Repair provider history without writing a tool result to the durable log.
+// A missing result proves neither that the call ran nor that it was skipped.
+func appendRecoveredConversation(dst, history []core.Message) []core.Message {
+	for i := 0; i < len(history); {
+		m := history[i]
+		dst = append(dst, m)
+		i++
+		if m.Role != core.RoleAssistant || len(m.ToolCalls) == 0 {
+			continue
+		}
+		results := map[string]bool{}
+		for i < len(history) && history[i].Role == core.RoleTool {
+			results[history[i].ToolCallID] = true
+			dst = append(dst, history[i])
+			i++
+		}
+		for _, call := range m.ToolCalls {
+			if !results[call.ID] {
+				dst = append(dst, core.Message{Role: core.RoleTool, ToolCallID: call.ID, Content: "No result was recorded. This call may have acted. Do not repeat it without verifying its effects."})
+			}
+		}
+	}
+	return dst
+}
+
 func (e *Engine) dispatchCall(ctx context.Context, c *Conversation, call core.ToolCall) core.ToolResult {
 	if call.Name == "await" {
 		defer waitState(ctx, c, core.TurnWaitingJob)()

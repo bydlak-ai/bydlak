@@ -69,7 +69,7 @@ export interface TranscriptHooks {
    * Retry: re-send the most recent user prompt after a turn ended in error —
    * the error card's Retry button. Absent in read-only panels (sub-agents).
    */
-  onRetry?: () => void;
+  onRetry?: (errorId: number) => void;
   /** Whether a retry can be issued now (seam connected and no turn running). */
   canRetry?: boolean;
   /** Open the Provider settings panel — the error card's shortcut when a turn
@@ -403,7 +403,7 @@ const Item = memo(function Item({
           message={item.message}
           category={item.category}
           retryable={item.retryable}
-          onRetry={hooks?.onRetry}
+          onRetry={hooks?.onRetry ? () => hooks.onRetry?.(item.id) : undefined}
           canRetry={hooks?.canRetry}
           onConfigureProvider={hooks?.onConfigureProvider}
         />

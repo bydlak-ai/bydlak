@@ -20,8 +20,8 @@ import (
 var ErrSessionNotFound = errors.New("session not found")
 
 // LLMProvider turns a provider-neutral request into a stream of chunks. The
-// returned channel is closed when the response completes; implementations must
-// honor ctx cancellation (an interrupt cancels the turn's context).
+// returned channel closes after a Done chunk or an error. Implementations
+// must honor ctx cancellation (an interrupt cancels the turn's context).
 type LLMProvider interface {
 	Name() string
 	Capabilities() Capabilities
