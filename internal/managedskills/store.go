@@ -52,8 +52,12 @@ var nameRE = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
 var oidRE = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
 
 func snapshot(ctx context.Context, src, branch string) (string, string, error) {
+	ref := "refs/heads/" + branch
+	if IsRemoteSource(src) {
+		return remoteSnapshot(ctx, src, ref)
+	}
 	if !filepath.IsAbs(src) {
-		return "", "", errors.New("expected absolute local Git source")
+		return "", "", errors.New("expected an absolute checkout or an HTTPS Git URL without credentials")
 	}
 	info, e := os.Stat(filepath.Join(src, ".git"))
 	if e != nil {
@@ -62,13 +66,19 @@ func snapshot(ctx context.Context, src, branch string) (string, string, error) {
 	if !info.IsDir() {
 		return "", "", errors.New("expected standalone local checkout")
 	}
-	git := func(args ...string) (string, error) {
-		c := exec.CommandContext(ctx, "git", append([]string{"--no-replace-objects", "-c", "core.hooksPath=/dev/null", "--git-dir", filepath.Join(src, ".git")}, args...)...)
-		c.Env = localGitEnv
-		b, e := c.Output()
-		return string(b), e
+	return readSnapshot(gitRunner(ctx, filepath.Join(src, ".git"), localGitEnv), ref)
+}
+
+func gitRunner(ctx context.Context, dir string, env []string) func(...string) (string, error) {
+	return func(args ...string) (string, error) {
+		c := exec.CommandContext(ctx, "git", append([]string{"--no-replace-objects", "-c", "core.hooksPath=/dev/null", "--git-dir", dir}, args...)...)
+		c.Env = env
+		b, err := c.Output()
+		return string(b), err
 	}
-	ref := "refs/heads/" + branch
+}
+
+func readSnapshot(git func(...string) (string, error), ref string) (string, string, error) {
 	if _, e := git("check-ref-format", ref); e != nil {
 		return "", "", e
 	}
