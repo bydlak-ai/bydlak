@@ -746,12 +746,13 @@ export default function App({ workspace }: { workspace: Workspace }) {
   // Provider settings instead of a dead composer. A missing /api/llm (no
   // config dir, so nothing to configure here) is left alone.
   useEffect(() => {
+    if (restored) return;
     fetchLLM()
       .then((info) => {
         if (!info.key_set) openProviderSetup();
       })
       .catch(() => {});
-  }, [openProviderSetup]);
+  }, [openProviderSetup, restored]);
 
   /** A job terminal's "shell here": continue the job's work by hand, in its
    * directory, in a live shell beside it. */
