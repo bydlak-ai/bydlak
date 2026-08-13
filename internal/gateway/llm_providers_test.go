@@ -87,6 +87,31 @@ func TestAddProviderRejectsBadEndpoint(t *testing.T) {
 	}
 }
 
+func TestModelCatalogQueryHandlers(t *testing.T) {
+	a := &fakeAdmin{}
+	s := newFakeServer(a)
+	const path = "/api/llm/providers"
+	const body = `{"provider_name":"openai","model_catalog_query":" ?client_version=cpa&tag=a%2Bb "}`
+	if rec := do(t, s.handleProvidersPost, "POST", path, body); rec.Code != http.StatusNoContent || len(a.added) != 1 || a.added[0].ModelCatalogQuery != "client_version=cpa&tag=a%2Bb" {
+		t.Fatalf("add: status=%d entries=%+v", rec.Code, a.added)
+	}
+	req := httptest.NewRequest("PUT", path+"/id", strings.NewReader(`{"provider_name":"openai","model_catalog_query":""}`))
+	req.SetPathValue("id", "id")
+	rec := httptest.NewRecorder()
+	s.handleProviderPut(rec, req)
+	if p, ok := a.updated["id"]; rec.Code != http.StatusNoContent || !ok || p.ModelCatalogQuery != "" {
+		t.Fatalf("clear: status=%d entry=%+v", rec.Code, p)
+	}
+	for _, query := range []string{"client_version=%XX", "https://other.invalid/models", "client_version=cpa#fragment"} {
+		if rec := do(t, s.handleProvidersPost, "POST", path, `{"provider_name":"openai","model_catalog_query":"`+query+`"}`); rec.Code != http.StatusBadRequest {
+			t.Errorf("query %q: status=%d", query, rec.Code)
+		}
+	}
+	if a.applied != 2 {
+		t.Fatalf("apply count=%d, want 2", a.applied)
+	}
+}
+
 func TestActivateAndDeleteHandlers(t *testing.T) {
 	a := &fakeAdmin{}
 	s := newFakeServer(a)

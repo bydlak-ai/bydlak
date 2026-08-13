@@ -109,7 +109,7 @@ export function ProviderSettings({ query }: { query: string }) {
 
   const q = query.trim().toLowerCase();
   const matches =
-    !q || "model provider endpoint api key credits openrouter".includes(q);
+    !q || "model provider endpoint catalog query api key credits openrouter".includes(q);
   if (!matches) return null;
 
   // One panel for everyone (ADR-0040 Option A): the host always reports at
@@ -226,6 +226,7 @@ function ProviderList({
                     label: name,
                     provider_name: p.provider_name,
                     endpoint: p.endpoint,
+                    model_catalog_query: p.model_catalog_query,
                     default_model: "",
                     key: null,
                   }),
@@ -237,6 +238,7 @@ function ProviderList({
                     label: p.label,
                     provider_name: d.providerName,
                     endpoint: d.endpoint,
+                    model_catalog_query: d.modelCatalogQuery,
                     default_model: "",
                     key: d.key,
                   }),
@@ -279,6 +281,8 @@ function ProviderList({
  * read-only entries): double-click the name to rename it inline, or click the
  * pencil to expand the full edit form (request shape, endpoint, key). The name
  * is the entry's free-text label — defaulted to the provider's name on add. */
+type ProviderDetails = { providerName: string; endpoint: string; modelCatalogQuery: string; key: string | null };
+
 function ProviderRow({
   p,
   active,
@@ -294,7 +298,7 @@ function ProviderRow({
   onActivate: () => void;
   onRemove: () => void;
   onRename: (name: string) => void;
-  onSaveDetails: (d: { providerName: string; endpoint: string; key: string | null }) => void;
+  onSaveDetails: (d: ProviderDetails) => void;
 }) {
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState(p.label);
@@ -368,7 +372,7 @@ function ProviderRow({
           <button
             type="button"
             aria-label={`Edit ${p.label}`}
-            title="Edit endpoint & key"
+            title="Edit provider settings"
             disabled={busy}
             onClick={() => setExpanded((v) => !v)}
             className={`flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md hover:bg-hover hover:text-bright disabled:opacity-40 ${
@@ -418,10 +422,11 @@ function ProviderEditForm({
   p: ProviderView;
   busy: boolean;
   onCancel: () => void;
-  onSave: (d: { providerName: string; endpoint: string; key: string | null }) => void;
+  onSave: (d: ProviderDetails) => void;
 }) {
   const [providerName, setProviderName] = useState(p.provider_name);
   const [endpoint, setEndpoint] = useState(p.endpoint);
+  const [modelCatalogQuery, setModelCatalogQuery] = useState(p.model_catalog_query ?? "");
   const [key, setKey] = useState("");
   const canSave = !busy && endpoint.trim() !== "";
 
@@ -447,6 +452,7 @@ function ProviderEditForm({
         spellCheck={false}
         className={inputCls}
       />
+      <ModelCatalogQueryInput value={modelCatalogQuery} onChange={setModelCatalogQuery} className={inputCls} />
       <input
         type="password"
         value={key}
@@ -471,6 +477,7 @@ function ProviderEditForm({
             onSave({
               providerName,
               endpoint: endpoint.trim(),
+              modelCatalogQuery: modelCatalogQuery.trim(),
               key: key.trim() === "" ? null : key.trim(),
             })
           }
@@ -506,6 +513,7 @@ function AddProviderForm({
   // "untouched, mirror the preset"; once the user edits it we keep their text.
   const [endpointEdit, setEndpointEdit] = useState<string | null>(null);
   const endpoint = endpointEdit ?? preset.endpoint;
+  const [modelCatalogQuery, setModelCatalogQuery] = useState("");
   const [key, setKey] = useState("");
   const canAdd = !busy && endpoint.trim() !== "";
 
@@ -518,6 +526,7 @@ function AddProviderForm({
         onChange={(e) => {
           setPresetId(e.target.value);
           setEndpointEdit(null);
+          setModelCatalogQuery("");
         }}
         className="w-full cursor-pointer rounded-md border border-line bg-panel px-2 py-1 text-[12px] text-bright outline-none"
       >
@@ -534,6 +543,7 @@ function AddProviderForm({
         spellCheck={false}
         className={inputCls}
       />
+      <ModelCatalogQueryInput value={modelCatalogQuery} onChange={setModelCatalogQuery} className={inputCls} />
       <input
         type="password"
         value={key}
@@ -559,6 +569,7 @@ function AddProviderForm({
               label: preset.name,
               provider_name: preset.adapter,
               endpoint: endpoint.trim(),
+              model_catalog_query: modelCatalogQuery.trim(),
               default_model: "",
               key: key.trim() === "" ? null : key.trim(),
             })
@@ -569,6 +580,22 @@ function AddProviderForm({
         </button>
       </div>
     </div>
+  );
+}
+
+function ModelCatalogQueryInput({ value, onChange, className }: { value: string; onChange: (value: string) => void; className: string }) {
+  return (
+    <label className="flex flex-col gap-1 text-[11.5px] text-muted">
+      Model catalog query (optional)
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="client_version=cpa"
+        spellCheck={false}
+        className={className}
+      />
+      <span className="text-faint">Applies only to /models. Do not enter API keys here.</span>
+    </label>
   );
 }
 
