@@ -15,6 +15,7 @@ import { ApprovalCard } from "./ApprovalCard";
 import { BackgroundBar } from "./BackgroundBar";
 import { QuestionCard, type QuestionCardHandle } from "./QuestionCard";
 import { ChatView } from "./ChatView";
+import { CheckEvidencePanel } from "./CheckEvidencePanel";
 import { CommandMenu } from "./CommandMenu";
 import { ContextCircle } from "./ContextCircle";
 import { ModelPicker, ProviderPicker } from "./ModelPicker";
@@ -1504,6 +1505,7 @@ export function ChatTab({
           )}
         </div>
       )}
+      {!fresh && <CheckEvidencePanel active={active} running={chat.turnActive} />}
       {!fresh && (
         <ChatView items={chat.items} working={working} hooks={transcriptHooks} />
       )}

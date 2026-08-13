@@ -29,6 +29,12 @@ import (
 	"github.com/michalbe/bydlak/web"
 )
 
+func webCheckEvidence(root string) func(context.Context) gateway.CheckEvidence {
+	return func(ctx context.Context) gateway.CheckEvidence {
+		return gateway.CheckEvidence(readCheckEvidence(ctx, root))
+	}
+}
+
 func webWorkspaceRoot(dir string) string {
 	out, err := exec.Command("git", "-C", dir, "rev-parse", "--show-toplevel").Output()
 	if err == nil {
@@ -162,7 +168,8 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		Commands:     func() []gateway.CommandInfo { return slashCommands(cwd) },
 		// The surface panels (show's canvases, code, docs) read workspace
 		// files back through the gateway, rooted where the tools run.
-		Root: cwd,
+		Root:          cwd,
+		CheckEvidence: webCheckEvidence(cwd),
 		KillJob: func(id string) error {
 			_, err := codingspec.KillJob(cwd, id)
 			return err
