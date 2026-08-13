@@ -18,4 +18,4 @@ To build from source, use the Go version in `go.mod` and the Node version in `we
 
 Run `make web` and `go test ./...` before pushing a version tag with `make release`. CI builds and publishes the versioned macOS and Linux downloads. You can run the same workflow from a remote development machine without exposing its coding UI: run Bydlak on loopback and forward the printed port over SSH (for example, `ssh -N -L 8420:127.0.0.1:8420 your-dev-host`).
 
-See the [product roadmap](docs/plans/2026-12-04-2357-feat-bydlak-plan.md).
+See the [product roadmap](docs/plans/2026-12-04-2357-feat-bydlak-plan.md) and [maintainer handoff](docs/plans/bydlak-handoff.md) for the current development state.
