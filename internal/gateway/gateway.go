@@ -76,7 +76,8 @@ type Server struct {
 	// the session's tools use), so a surface the agent presented with show
 	// is fetchable back by the panel that renders it. Empty disables the
 	// file routes.
-	Root string
+	Root          string
+	CheckEvidence func(context.Context) CheckEvidence
 	// Secrets is the managed-secret vault behind the Settings tab's CRUD
 	// routes (list/upsert/delete). Wired by the host to internal/secret's
 	// Store; nil disables the routes.
@@ -231,6 +232,9 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("DELETE /api/browser/tabs/{id}", sameOrigin(s.handleBrowserTabClose))
 	}
 	mux.HandleFunc("GET /api/models", s.handleModels)
+	if s.CheckEvidence != nil {
+		mux.HandleFunc("GET /api/evidence", sameOrigin(s.handleCheckEvidence))
+	}
 	if s.Commands != nil {
 		mux.HandleFunc("GET /api/commands", s.handleCommands)
 	}

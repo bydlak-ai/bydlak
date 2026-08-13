@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Orbit } from "lucide-react";
 
 import { TranscriptList } from "./ChatView";
+import { CheckEvidencePanel } from "./CheckEvidencePanel";
 import { fetchReplay } from "@/lib/api";
 import { subscribeActivity } from "@/lib/activity";
 import { replayToItems, type TranscriptItem } from "@/lib/transcript";
@@ -109,6 +110,7 @@ export function RunView({
           <Loader2 size={13} className="shrink-0 animate-spin text-faint" />
         )}
       </div>
+      <CheckEvidencePanel active={active} running={running} />
       <div
         ref={scrollRef}
         onScroll={onScroll}

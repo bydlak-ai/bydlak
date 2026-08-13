@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -20,9 +21,10 @@ type checkEvidence struct {
 	Reason  string   `json:"reason,omitempty"`
 }
 
-func evidenceGit(dir string, args ...string) ([]byte, error) {
-	c := exec.Command("git", args...)
+func evidenceGit(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	c := exec.CommandContext(ctx, "git", append([]string{"-c", "core.fsmonitor=false"}, args...)...)
 	c.Dir = dir
+	c.Env = append(c.Environ(), "GIT_OPTIONAL_LOCKS=0")
 	out, err := c.Output()
 	if err != nil {
 		return nil, fmt.Errorf("git %s: %w", args[0], err)
@@ -30,23 +32,26 @@ func evidenceGit(dir string, args ...string) ([]byte, error) {
 	return out, nil
 }
 
-func evidenceTree(root string) (string, error) {
+func evidenceTree(ctx context.Context, root string) (string, error) {
 	h := sha256.New()
 	for _, args := range [][]string{{"rev-parse", "--verify", "HEAD"}, {"ls-files", "--stage", "-z"}} {
-		b, e := evidenceGit(root, args...)
+		b, e := evidenceGit(ctx, root, args...)
 		if e != nil {
 			return "", e
 		}
 		fmt.Fprintf(h, "%d:", len(b))
 		h.Write(b)
 	}
-	names, e := evidenceGit(root, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+	names, e := evidenceGit(ctx, root, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
 	if e != nil {
 		return "", e
 	}
 	for _, name := range bytes.Split(names, []byte{0}) {
 		if len(name) == 0 {
 			continue
+		}
+		if e := ctx.Err(); e != nil {
+			return "", e
 		}
 		path := filepath.Join(root, string(name))
 		info, e := os.Lstat(path)
@@ -76,47 +81,69 @@ func evidenceTree(root string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
-func evidenceResult(dir string, argv []string, log io.Writer) (r checkEvidence, err error) {
-	gitpath, e := evidenceGit(dir, "rev-parse", "--absolute-git-dir")
+type evidenceSnapshot struct {
+	root, location, tree string
+}
+
+func snapshotEvidence(ctx context.Context, dir string) (evidenceSnapshot, error) {
+	gitpath, e := evidenceGit(ctx, dir, "rev-parse", "--absolute-git-dir")
+	if e != nil {
+		return evidenceSnapshot{}, e
+	}
+	root, e := evidenceGit(ctx, dir, "rev-parse", "--show-toplevel")
+	if e != nil {
+		return evidenceSnapshot{}, e
+	}
+	s := evidenceSnapshot{
+		root:     strings.TrimSuffix(string(root), "\n"),
+		location: filepath.Join(strings.TrimSuffix(string(gitpath), "\n"), "bydlak-check-v1.json"),
+	}
+	s.tree, e = evidenceTree(ctx, s.root)
+	return s, e
+}
+
+func readCheckEvidence(ctx context.Context, dir string) checkEvidence {
+	s, e := snapshotEvidence(ctx, dir)
+	if e != nil {
+		return blockedEvidence(e)
+	}
+	r := checkEvidence{Status: "not checked", Tree: s.tree}
+	b, e := os.ReadFile(s.location)
+	if errors.Is(e, os.ErrNotExist) {
+		return r
+	}
+	if e != nil {
+		return blockedEvidence(e)
+	}
+	var prev checkEvidence
+	if e := json.Unmarshal(b, &prev); e != nil {
+		return blockedEvidence(e)
+	}
+	if prev.Tree != s.tree {
+		r.Reason = "tree changed since check"
+		return r
+	}
+	switch prev.Status {
+	case "passed", "failed", "blocked", "not checked":
+		return prev
+	default:
+		return blockedEvidence(errors.New("invalid evidence status"))
+	}
+}
+
+func blockedEvidence(err error) checkEvidence {
+	return checkEvidence{Status: "blocked", Reason: err.Error()}
+}
+
+func recordCheckEvidence(dir string, argv []string, log io.Writer) (r checkEvidence, err error) {
+	ctx := context.Background()
+	s, e := snapshotEvidence(ctx, dir)
 	if e != nil {
 		return r, e
 	}
-	loc := filepath.Join(strings.TrimSuffix(string(gitpath), "\n"), "bydlak-check-v1.json")
-	root, e := evidenceGit(dir, "rev-parse", "--show-toplevel")
-	if e != nil {
-		return r, e
-	}
-	dir = strings.TrimSuffix(string(root), "\n")
-	tree, e := evidenceTree(dir)
-	if e != nil {
-		return r, e
-	}
-	r = checkEvidence{Status: "not checked", Tree: tree}
-	if len(argv) == 0 {
-		b, e := os.ReadFile(loc)
-		if errors.Is(e, os.ErrNotExist) {
-			return r, nil
-		}
-		if e != nil {
-			return r, e
-		}
-		var prev checkEvidence
-		if e = json.Unmarshal(b, &prev); e != nil {
-			return r, e
-		}
-		if prev.Tree != tree {
-			r.Reason = "tree changed since check"
-			return r, nil
-		}
-		switch prev.Status {
-		case "passed", "failed", "blocked", "not checked":
-			return prev, nil
-		}
-		return r, fmt.Errorf("invalid evidence status")
-	}
-	r.Command = argv
+	r = checkEvidence{Tree: s.tree, Command: argv}
 	c := exec.Command(argv[0], argv[1:]...)
-	c.Dir = dir
+	c.Dir = s.root
 	c.Stdout = log
 	c.Stderr = log
 	e = c.Run()
@@ -131,16 +158,16 @@ func evidenceResult(dir string, argv []string, log io.Writer) (r checkEvidence, 
 		r.Status = "blocked"
 		r.Reason = e.Error()
 	}
-	after, e := evidenceTree(dir)
+	after, e := evidenceTree(ctx, s.root)
 	if e != nil {
 		return r, e
 	}
-	if after != tree {
+	if after != s.tree {
 		r.Tree = after
 		r.Status = "not checked"
 		r.Reason = "tree changed during check"
 	}
-	f, e := os.CreateTemp(filepath.Dir(loc), ".bydlak-check-*")
+	f, e := os.CreateTemp(filepath.Dir(s.location), ".bydlak-check-*")
 	if e != nil {
 		return r, e
 	}
@@ -153,7 +180,7 @@ func evidenceResult(dir string, argv []string, log io.Writer) (r checkEvidence, 
 	if ce != nil {
 		return r, ce
 	}
-	return r, os.Rename(f.Name(), loc)
+	return r, os.Rename(f.Name(), s.location)
 }
 
 func runEvidence(dir string, args []string, out, log io.Writer) error {
@@ -167,9 +194,15 @@ func runEvidence(dir string, args []string, out, log io.Writer) error {
 		}
 		args = args[1:]
 	}
-	r, e := evidenceResult(dir, args, log)
-	if e != nil {
-		r = checkEvidence{Status: "blocked", Reason: e.Error()}
+	var r checkEvidence
+	var e error
+	if len(args) == 0 {
+		r = readCheckEvidence(context.Background(), dir)
+	} else {
+		r, e = recordCheckEvidence(dir, args, log)
+		if e != nil {
+			r = blockedEvidence(e)
+		}
 	}
 	if machine {
 		e = json.NewEncoder(out).Encode(r)
