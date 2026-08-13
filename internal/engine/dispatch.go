@@ -218,15 +218,13 @@ func (e *Engine) dispatchSequential(ctx context.Context, c *Conversation, calls 
 			}
 		}
 
-		if !c.emit(ctx, core.ToolStarted{Call: call}) {
+		if !c.emit(ctx, core.ToolStarted{Call: call}) || ctx.Err() != nil {
 			e.backfillInterruptedTools(ctx, c, calls[i:])
 			return dr.interrupted()
 		}
 		res := e.dispatchCall(ctx, c, call)
 		if !e.recordResult(ctx, c, &dr, res) {
-			// Include i: its own result failed to persist, so backfill it too
-			// (best-effort) to avoid orphaning its tool_call.
-			e.backfillInterruptedTools(ctx, c, calls[i:])
+			e.backfillInterruptedTools(ctx, c, calls[i+1:])
 			return dr.persistFailed()
 		}
 		allTerm = allTerm && res.Terminate
@@ -280,9 +278,13 @@ func (e *Engine) dispatchScheduled(ctx context.Context, c *Conversation, calls [
 					return
 				}
 				defer func() { <-sem }()
+				if ctx.Err() != nil {
+					results[i] = core.ToolResult{CallID: calls[i].ID, IsError: true, Content: "interrupted before tool execution"}
+					return
+				}
 				defer func() {
 					if r := recover(); r != nil {
-						results[i] = core.ToolResult{CallID: calls[i].ID, IsError: true, Content: fmt.Sprintf("panic in tool %q: %v", calls[i].Name, r)}
+						results[i] = core.ToolResult{CallID: calls[i].ID, IsError: true, Content: fmt.Sprintf("panic in tool %q: %v; effects may have occurred: reconcile before retrying", calls[i].Name, r)}
 					}
 				}()
 				results[i] = e.dispatchCall(ctx, c, calls[i])
@@ -292,16 +294,13 @@ func (e *Engine) dispatchScheduled(ctx context.Context, c *Conversation, calls [
 		ran += len(wave)
 	}
 
-	// Persist the results that ran, in call order, through the shared recorder
-	// (which itself persists cancellation-free). On a persist failure, backfill
-	// from the failed index (inclusive) so a failure partway through can't leave
-	// dangling tool_calls — including call i, whose own result just failed to
-	// persist.
+	// Persist results in call order. After a persist failure, only backfill
+	// calls that definitely did not run.
 	var dr dispatchResult
 	allTerm := len(calls) > 0
 	for i := 0; i < ran; i++ {
 		if !e.recordResult(ctx, c, &dr, results[i]) {
-			e.backfillInterruptedTools(ctx, c, calls[i:])
+			e.backfillInterruptedTools(ctx, c, calls[ran:])
 			return dr.persistFailed()
 		}
 		allTerm = allTerm && results[i].Terminate

@@ -11,7 +11,10 @@ const EstimatedImageChars = 4800
 // single home for the heuristic both the engine's compression trigger and pi's
 // compaction policy rely on; exact token accounting comes from usage events.
 func EstimateTokens(m Message) int {
-	chars := len(m.Content) + len(m.Reasoning)
+	chars := len(m.Content) + len(m.Reasoning) + len(m.ToolCallID)
+	for _, call := range m.ToolCalls {
+		chars += len(call.ID) + len(call.Name) + len(call.ArgsOrEmpty())
+	}
 	for _, p := range m.Parts {
 		switch p.Type {
 		case BlockImage:

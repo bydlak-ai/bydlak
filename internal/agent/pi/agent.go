@@ -36,6 +36,7 @@ type Options struct {
 	AgentDir       string // user-scope config dir for skills/prompts; "" disables user scope
 	Model          string
 	Models         *ModelRegistry
+	ContextWindow  func(context.Context, string) int
 	Reasoning      core.ReasoningLevel
 	CacheRetention core.CacheRetention
 	// FallbackModels are tried in order, within a turn, after Model exhausts
@@ -184,18 +185,24 @@ func (o Options) buildForRoot(root string) (engine.Config, ports.ToolRuntime, er
 	return cfg, rt, nil
 }
 
-// engineOptions returns the engine options for sessions rooted at root and
-// running model (the compaction policy budgets against that model's window):
+// engineOptions returns the engine options for sessions rooted at root:
 // compaction policy, summarizer, approval, observer, and the turn-start
 // context injectors — memory recall when a Mind is attached, the plan forest
 // when a plan store is attached, and the workspace's background-job table
 // always (jobs are part of the coding toolset, so every session that can
 // start one can see them).
-func (o Options) engineOptions(root, model string) []engine.Option {
-	mi := o.models().Get(model)
-	policy := CompactionPolicy{ContextWindow: mi.ContextWindow}
+func (o Options) engineOptions(root string) []engine.Option {
+	models := o.models()
+	policy := func(ctx context.Context, model string) ports.ContextPolicy {
+		if o.ContextWindow != nil {
+			if window := o.ContextWindow(ctx, model); window > 0 {
+				return CompactionPolicy{ContextWindow: window}
+			}
+		}
+		return CompactionPolicy{ContextWindow: models.Get(model).ContextWindow}
+	}
 	summ := Summarizer{Provider: o.Provider, Model: o.DistillerModel()}
-	opts := []engine.Option{engine.WithContextPolicy(policy, summ)}
+	opts := []engine.Option{engine.WithModelContextPolicy(policy, summ)}
 	if o.Mind != nil {
 		// Recall at turn start, curate at turn end — the self's memory loop.
 		// o.Mind is set only on the self (top engine + the wakes that reuse
@@ -263,7 +270,7 @@ func NewEngine(o Options) (*engine.Engine, error) {
 		// Compose delegation tools onto the coding (+ MCP/extension) toolset.
 		rt = tool.Multi(rt, o.ExtraTools)
 	}
-	return engine.New(o.Provider, rt, o.Store, o.Clock, cfg, o.engineOptions(o.Cwd, cfg.Model)...), nil
+	return engine.New(o.Provider, rt, o.Store, o.Clock, cfg, o.engineOptions(o.Cwd)...), nil
 }
 
 // NewAgent builds the pi coding agent as an BydlakAgent. Each delegation gets its
@@ -322,7 +329,7 @@ func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error
 		// repo's background-job table injected, matching where its tools run.
 		// Per-model too: the compaction policy budgets against the child's
 		// actual model, which may differ from the parent's.
-		return engine.New(child.Provider, childReg, child.Store, child.Clock, childCfg, child.engineOptions(root, childCfg.Model)...), nil
+		return engine.New(child.Provider, childReg, child.Store, child.Clock, childCfg, child.engineOptions(root)...), nil
 	}
 	return agent.NewBydlakAgent(factory, newID), nil
 }

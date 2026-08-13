@@ -43,6 +43,7 @@ import {
   type ModelOption,
   type ProviderView,
 } from "@/lib/api";
+import { liveContext, replayContext, type ProjectedContext } from "@/lib/contextLabel";
 import { notifyRunComplete } from "@/lib/notify";
 import {
   blobBase64,
@@ -62,7 +63,7 @@ import {
   type UICommand,
 } from "@/lib/surface";
 import type { TermRef } from "@/lib/term";
-import type { ContentBlock, QuestionAnswer, ToolCall, ToolResult } from "@/lib/types";
+import type { ContentBlock, QuestionAnswer } from "@/lib/types";
 import { useAutosize } from "@/lib/useAutosize";
 import {
   anchorsFromReplay,
@@ -92,17 +93,6 @@ function backoffMs(attempt: number, base: number, max: number): number {
   return exp / 2 + Math.random() * (exp / 2);
 }
 
-/** Model id from a successful set_model tool call — nil when rejected or failed. */
-function modelFromSetModelTool(call: ToolCall, result: ToolResult): string | null {
-  if (call.Name !== "set_model" || result.IsError) return null;
-  if (result.Content.startsWith("Did not switch")) return null;
-  const args =
-    typeof call.Args === "object" && call.Args !== null
-      ? (call.Args as Record<string, unknown>)
-      : {};
-  const model = typeof args.model === "string" ? args.model.trim() : "";
-  return model || null;
-}
 const COMPOSER_MAX_PX = 200;
 const RUNS_POLL_MS = 5000;
 // An edit mid-turn: the interrupt needs a beat to wind the engine down before
@@ -330,9 +320,8 @@ export function ChatTab({
   const attachmentsRef = useRef(attachments);
   attachmentsRef.current = attachments;
   const aidRef = useRef(1);
-  // The active model, shown in the composer's picker. Seeds from the host's
-  // configured default; a pick sends set_model on the live seam and re-labels.
-  const [model, setModel] = useState("");
+  const [context, setContext] = useState<ProjectedContext>({ model: "" });
+  const { model, tokens: projectedTokens } = context;
   // Latest model for the reconnect reseed (the seam callback reads it after a
   // host restart to decide whether we're still on the offline "fake" double).
   const modelRef = useRef(model);
@@ -396,10 +385,11 @@ export function ChatTab({
     // log instead of trusting the on-screen transcript.
     let gap = false;
     // A gap landed mid-turn: heal the transcript from the log once the turn
-    // reaches a terminal event (replaying earlier would drop a pending
-    // approval/question panel, and the in-flight prose isn't persisted yet).
+    // reaches a terminal event (in-flight prose is not persisted yet).
     let healAtTurnEnd = false;
     let closed = false;
+    let liveContextVersion = 0;
+    let replayRequest = 0;
 
     /** Replace the transcript with the persisted session log — the source of
      *  truth after a connection gap. Failure leaves the screen as-is; the
@@ -407,10 +397,16 @@ export function ChatTab({
     const reconcile = () => {
       const sid = sessionRef.current;
       if (!sid) return;
-      fetchReplay(sid)
-        .then((events) => {
-          if (!closed && sessionRef.current === sid) {
+      const version = liveContextVersion;
+      const request = ++replayRequest;
+      fetchReplayFull(sid)
+        .then(({ events, session }) => {
+          if (!closed && sessionRef.current === sid && request === replayRequest) {
             dispatch({ type: "replay", items: replayToItems(events) });
+            if (version === liveContextVersion) {
+              const estimate = replayContext(session);
+              setContext((current) => estimate ?? { model: current.model });
+            }
           }
         })
         .catch(() => {});
@@ -440,10 +436,7 @@ export function ChatTab({
         return;
       }
       healAtTurnEnd = true;
-      // Mid-turn with no panel parked on the user: reconcile now too, so a
-      // turn that actually FINISHED during the gap (its terminal event was
-      // missed) doesn't leave the tab stuck "working" forever.
-      if (!c.pendingApproval && !c.pendingQuestions) reconcile();
+      reconcile();
     };
 
     const seam = new SeamClient({
@@ -474,9 +467,11 @@ export function ChatTab({
       onSession: (id) => {
         rebinds = 0;
         setRebinding(false);
-        const rebound = gap && id === sessionRef.current;
+        const previous = sessionRef.current;
+        const rebound = gap && id === previous;
         gap = false;
         sessionRef.current = id;
+        if (previous && previous !== id) setContext(({ model }) => ({ model }));
         setBoundSession(id);
         // Seed the parent's branch anchors on first bind / rebind.
         reconcileAnchors();
@@ -496,7 +491,6 @@ export function ChatTab({
               hostDefaultRef.current = c.current;
               const cur = modelRef.current;
               if ((cur === "" || cur === "fake") && c.current && c.current !== "fake") {
-                setModel(c.current);
                 seam.setModel(c.current);
               }
             })
@@ -541,6 +535,14 @@ export function ChatTab({
         reconcileAnchors();
       },
       onEnvelope: (env) => {
+        if (env.event.kind === "context_estimate") {
+          const estimate = liveContext(env, sessionRef.current);
+          if (!closed && estimate) {
+            liveContextVersion++;
+            setContext(estimate);
+          }
+          return;
+        }
         // The agent presenting a file (the show tool) opens its panel the
         // moment the result streams in — live only, top-level only: a
         // resumed transcript renders chips to re-open, and a delegated
@@ -551,17 +553,6 @@ export function ChatTab({
           if (surface) handleRef.current.onOpenSurface?.(surface);
           const ui = detailsUI(result);
           if (ui) handleRef.current.onControlUI?.(ui);
-          // The agent's set_model tool stages a switch the engine applies at
-          // the turn boundary — mirror a manual picker change so the chip
-          // doesn't keep showing the old model.
-          for (let i = chatRef.current.items.length - 1; i >= 0; i--) {
-            const it = chatRef.current.items[i];
-            if (it.kind === "tool" && it.call.ID === result.CallID) {
-              const m = modelFromSetModelTool(it.call, result);
-              if (m) setModel(m);
-              break;
-            }
-          }
         }
         dispatch({ type: "envelope", env });
         // A gap landed mid-turn: now that the turn has settled, the persisted
@@ -635,8 +626,10 @@ export function ChatTab({
       // state, not the host defaults.
       fetchReplayFull(resumeId)
         .then(({ events, session }) => {
+          if (closed) return;
           dispatch({ type: "replay", items: replayToItems(events) });
-          if (session?.model) setModel(session.model);
+          const estimate = replayContext(session);
+          if (estimate) setContext(estimate);
           // A discussion branch carries the fragment it is scoped to; show it
           // as a header so the branch chat displays ONLY the highlighted part.
           if (session?.branch_fragment) setBranchFragment(session.branch_fragment);
@@ -645,7 +638,7 @@ export function ChatTab({
           setBranchParent(session?.branch_parent ?? null);
         })
         .catch(() => {})
-        .finally(() => seam.connect());
+        .finally(() => { if (!closed) seam.connect(); });
     } else {
       seam.connect();
     }
@@ -923,7 +916,7 @@ export function ChatTab({
   useEffect(() => {
     fetchModels()
       .then((c) => {
-        setModel((m) => m || c.current);
+        setContext((current) => current.model ? current : { model: c.current });
         setCatalog(c.models);
         hostDefaultRef.current = c.current;
       })
@@ -947,46 +940,11 @@ export function ChatTab({
     () => catalog.find((m) => m.id === model),
     [catalog, model],
   );
-  const usedTokens = useMemo(() => {
-    for (let i = chat.items.length - 1; i >= 0; i--) {
-      const it = chat.items[i];
-      if (it.kind === "user") break;
-      if (it.kind === "assistant") {
-        const count = it.usage && (it.usage.TotalTokens || it.usage.PromptTokens + it.usage.CompletionTokens);
-        return count && count > 0 ? count : undefined;
-      }
-    }
-    return undefined;
-  }, [chat.items]);
 
-  // The engine applies set_model only between turns (idle-only contract); a
-  // frame sent mid-turn is dropped server-side while the chip has already
-  // flipped. The contract says the frontend resends once idle — this dirty
-  // flag plus the effect below is that resend, so a mid-turn click still
-  // means what it shows.
-  const controlsDirtyRef = useRef(false);
-  const controlsRef = useRef({ model: "" });
-  controlsRef.current = { model };
-  const markDirtyIfBusy = useCallback(() => {
-    if (turnActiveRef.current) controlsDirtyRef.current = true;
-  }, []);
-  useEffect(() => {
-    if (chat.turnActive || !controlsDirtyRef.current) return;
-    controlsDirtyRef.current = false;
-    const seam = seamRef.current;
-    const c = controlsRef.current;
-    if (!seam) return;
-    if (c.model) seam.setModel(c.model);
-  }, [chat.turnActive]);
-
-  // Switch the model on the live session; only re-label once the seam accepts
-  // the frame, so a dropped connection doesn't lie about what's running.
+  // The engine confirms the active model in context_estimate after any deferred switch.
   const selectModel = useCallback((id: string) => {
-    if (seamRef.current?.setModel(id)) {
-      setModel(id);
-      markDirtyIfBusy();
-    }
-  }, [markDirtyIfBusy]);
+    seamRef.current?.setModel(id);
+  }, []);
 
   // Graceful fallback when the session's model isn't valid for the active
   // provider. A model id is provider-specific (an OpenRouter slug like
@@ -996,9 +954,8 @@ export function ChatTab({
   // the very next turn with "unknown model". When the live catalog is loaded
   // and doesn't list the current model, switch to the host default (which is
   // the active provider's own default, so it's in the catalog) and tell the
-  // user once. set_model is idle-only, so this lands before the next turn —
-  // self-healing after any provider switch. Re-fires on catalog/provider
-  // change; settles immediately because the fallback id is in the catalog.
+  // user once. Refires on catalog/provider changes and settles when the engine
+  // reports the fallback model.
   useEffect(() => {
     if (catalog.length === 0) return;
     if (!model || model === "fake") return;
@@ -1010,13 +967,11 @@ export function ChatTab({
     // trade one unknown model for another.
     if (!catalog.some((m) => m.id === fallback)) return;
     if (!seamRef.current?.setModel(fallback)) return;
-    setModel(fallback);
-    markDirtyIfBusy();
     dispatch({
       type: "notice",
       text: `Model “${model}” isn't available on ${providerLabel || "the active provider"} — switched to “${fallback}”.`,
     });
-  }, [catalog, model, boundSession, providerLabel, markDirtyIfBusy]);
+  }, [catalog, model, boundSession, providerLabel]);
 
   // Switch the active provider from the chip. Unlike a model pick (a live seam
   // frame), this restarts the host gracefully to rebuild the provider; the chip
@@ -1344,9 +1299,11 @@ export function ChatTab({
   // Retry: re-send the most recent user prompt as a fresh turn — the error
   // card's button. Idle + connected only, so it cannot collide with a live
   // turn; the resent message echoes as a new user row, the same as typing it.
-  const onRetry = useCallback(() => {
+  const onRetry = useCallback((errorId: number) => {
     const seam = seamRef.current;
     if (!seam || !usableRef.current || turnActiveRef.current) return;
+    const last = itemsRef.current.at(-1);
+    if (last?.kind !== "error" || last.id !== errorId || !last.retryable) return;
     const lastUser = [...itemsRef.current]
       .reverse()
       .find((it) => it.kind === "user");
@@ -1729,7 +1686,7 @@ export function ChatTab({
                     onSelect={selectProvider}
                   />
                 )}
-                <ContextCircle id={model} model={selectedModel} used={usedTokens} />
+                <ContextCircle id={model} model={selectedModel} projected={projectedTokens} />
               </span>
               <span className="flex items-center gap-1.5">
                 <Tooltip side="top" label="Attach files">

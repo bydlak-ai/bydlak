@@ -27,7 +27,7 @@ export type ReplayEvent =
       is_error?: boolean;
       details?: unknown;
     }
-  | { type: "turn_state"; seq: number; state: "running" | "waiting_input" | "waiting_job" | "complete" | "error" | "stopped" | "crash"; reason?: string }
+  | { type: "turn_state"; seq: number; state: "running" | "waiting_input" | "waiting_job" | "complete" | "error" | "stopped" | "interrupted" | "crash"; reason?: string }
   | { type: "interrupted"; seq: number }
   | {
       type: "branch_anchor";
@@ -125,6 +125,7 @@ export async function fetchSessions(): Promise<SessionSummary[]> {
 /** Durable per-session control state a resumed tab seeds its composer from. */
 export interface SessionMeta {
   model?: string;
+  projected_context_tokens?: number;
   web_search: boolean;
   web_fetch: boolean;
   image_gen: boolean;

@@ -26,6 +26,7 @@ const (
 	TurnCompleteState TurnState = "complete"
 	TurnError         TurnState = "error"
 	TurnStopped       TurnState = "stopped"
+	TurnInterrupted   TurnState = "interrupted"
 	TurnCrash         TurnState = "crash"
 )
 

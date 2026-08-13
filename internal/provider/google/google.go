@@ -15,6 +15,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 
@@ -96,6 +97,7 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 
 	acc := providerkit.NewToolAccumulator()
 	var usage core.ReportedUsage
+	var finishReason string
 	n := 0
 
 	err := providerkit.ScanSSE(ctx, resp.Body, func(data []byte) bool {
@@ -115,6 +117,9 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 			})
 		}
 		for _, cand := range ev.Candidates {
+			if cand.FinishReason != "" && cand.FinishReason != "FINISH_REASON_UNSPECIFIED" {
+				finishReason = cand.FinishReason
+			}
 			for _, part := range cand.Content.Parts {
 				if part.Text != "" && !providerkit.Send(ctx, out, core.LLMChunk{ContentDelta: part.Text}) {
 					return false
@@ -130,6 +135,12 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 		}
 		return true
 	})
+	if err == nil && ctx.Err() == nil && finishReason == "" {
+		err = fmt.Errorf("%w before finishReason", io.ErrUnexpectedEOF)
+	}
+	if finishReason == "MAX_TOKENS" {
+		finishReason = "max_tokens"
+	}
 	result := providerkit.UsageFromReport(usage)
 	if result != nil {
 		result.CompletionTokens = providerkit.Value(usage.CandidateTokens)
@@ -138,5 +149,5 @@ func (p *Provider) consume(ctx context.Context, resp *http.Response, out chan<- 
 		providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, Err: fmt.Errorf("google: stream read: %w", err)})
 		return
 	}
-	providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, ToolCalls: acc.Calls()})
+	providerkit.Send(ctx, out, core.LLMChunk{Done: true, Usage: result, ToolCalls: acc.Calls(), FinishReason: finishReason})
 }
