@@ -34,6 +34,7 @@ type Options struct {
 	Clock          ports.Clock
 	Cwd            string
 	AgentDir       string // user-scope config dir for skills/prompts; "" disables user scope
+	ManagedSkills  func(root string) []Skill
 	Model          string
 	Models         *ModelRegistry
 	ContextWindow  func(context.Context, string) int
@@ -163,7 +164,7 @@ func (o Options) buildForRoot(root string) (engine.Config, ports.ToolRuntime, er
 		Cwd:          root,
 		Tools:        infos,
 		ContextFiles: loadContextFiles(root),
-		Skills:       LoadSkills(root, o.AgentDir),
+		Skills:       o.skillsForRoot(root),
 	})
 	maxIter := o.MaxIterations
 	if maxIter == 0 {
