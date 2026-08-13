@@ -374,12 +374,13 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 	// ProviderEntry, so a legacy/unconfigured host presents one editable row.
 	syntheticEntry := func() settings.ProviderEntry {
 		return settings.ProviderEntry{
-			ID:           legacySyntheticID,
-			Label:        cfg.ProviderName,
-			ProviderName: cfg.ProviderName,
-			Endpoint:     effectiveEndpoint(),
-			KeyVaultName: llmKeyName,
-			DefaultModel: host.Settings.Get().DefaultModel,
+			ID:                legacySyntheticID,
+			Label:             cfg.ProviderName,
+			ProviderName:      cfg.ProviderName,
+			Endpoint:          effectiveEndpoint(),
+			ModelCatalogQuery: cfg.ModelCatalogQuery,
+			KeyVaultName:      llmKeyName,
+			DefaultModel:      host.Settings.Get().DefaultModel,
 		}
 	}
 	// providerViews renders the stored providers for the panel. When none are
@@ -406,7 +407,7 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 			}
 			views = append(views, gateway.ProviderView{
 				ID: p.ID, Label: label, ProviderName: p.ProviderName,
-				Endpoint: p.Endpoint, KeySet: keySet,
+				Endpoint: p.Endpoint, ModelCatalogQuery: p.ModelCatalogQuery, KeySet: keySet,
 			})
 		}
 		activeID, activeLabel := st.ActiveProviderID, ""
@@ -496,12 +497,13 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 			}
 		}
 		return host.Settings.AddProvider(settings.ProviderEntry{
-			ID:           id,
-			Label:        in.Label,
-			ProviderName: in.ProviderName,
-			Endpoint:     strings.TrimSpace(in.Endpoint),
-			KeyVaultName: keyName,
-			DefaultModel: strings.TrimSpace(in.DefaultModel),
+			ID:                id,
+			Label:             in.Label,
+			ProviderName:      in.ProviderName,
+			Endpoint:          strings.TrimSpace(in.Endpoint),
+			ModelCatalogQuery: in.ModelCatalogQuery,
+			KeyVaultName:      keyName,
+			DefaultModel:      strings.TrimSpace(in.DefaultModel),
 		})
 	}
 	admin.UpdateProvider = func(id string, in gateway.ProviderInput) error {
@@ -521,12 +523,13 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 			}
 		}
 		return host.Settings.UpdateProvider(settings.ProviderEntry{
-			ID:           id,
-			Label:        in.Label,
-			ProviderName: in.ProviderName,
-			Endpoint:     strings.TrimSpace(in.Endpoint),
-			KeyVaultName: keyName,
-			DefaultModel: strings.TrimSpace(in.DefaultModel),
+			ID:                id,
+			Label:             in.Label,
+			ProviderName:      in.ProviderName,
+			Endpoint:          strings.TrimSpace(in.Endpoint),
+			ModelCatalogQuery: in.ModelCatalogQuery,
+			KeyVaultName:      keyName,
+			DefaultModel:      strings.TrimSpace(in.DefaultModel),
 		})
 	}
 	admin.RemoveProvider = func(id string) error {

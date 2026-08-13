@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -45,12 +46,13 @@ type LLMInfo struct {
 // routing, plus whether its key resolves and whether it is owned by the
 // environment (read-only — env config the UI must not delete or edit).
 type ProviderView struct {
-	ID           string `json:"id"`
-	Label        string `json:"label"`
-	ProviderName string `json:"provider_name"`
-	Endpoint     string `json:"endpoint"`
-	KeySet       bool   `json:"key_set"`
-	EnvSourced   bool   `json:"env_sourced"`
+	ID                string `json:"id"`
+	Label             string `json:"label"`
+	ProviderName      string `json:"provider_name"`
+	Endpoint          string `json:"endpoint"`
+	ModelCatalogQuery string `json:"model_catalog_query,omitempty"`
+	KeySet            bool   `json:"key_set"`
+	EnvSourced        bool   `json:"env_sourced"`
 }
 
 // bootID is minted once per process. Configuration applies by re-exec, so a
@@ -96,11 +98,12 @@ type LLMAdmin struct {
 // pointer so an edit can leave the stored credential untouched (nil) versus
 // replacing it (non-nil); it is write-only and never returned.
 type ProviderInput struct {
-	Label        string  `json:"label"`
-	ProviderName string  `json:"provider_name"`
-	Endpoint     string  `json:"endpoint"`
-	DefaultModel string  `json:"default_model"`
-	Key          *string `json:"key"`
+	Label             string  `json:"label"`
+	ProviderName      string  `json:"provider_name"`
+	Endpoint          string  `json:"endpoint"`
+	ModelCatalogQuery string  `json:"model_catalog_query"`
+	DefaultModel      string  `json:"default_model"`
+	Key               *string `json:"key"`
 }
 
 // LLMCredits is the account's lifetime totals in USD;
@@ -177,6 +180,10 @@ func (s *Server) handleProvidersPost(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "endpoint must be an http(s) URL", http.StatusBadRequest)
 		return
 	}
+	if !normalizeModelCatalogQuery(&in) {
+		http.Error(w, "model catalog query must contain valid URL query parameters", http.StatusBadRequest)
+		return
+	}
 	if err := s.LLM.AddProvider(in); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -204,6 +211,10 @@ func (s *Server) handleProviderPut(w http.ResponseWriter, r *http.Request) {
 	}
 	if !endpointOK(in.Endpoint) {
 		http.Error(w, "endpoint must be an http(s) URL", http.StatusBadRequest)
+		return
+	}
+	if !normalizeModelCatalogQuery(&in) {
+		http.Error(w, "model catalog query must contain valid URL query parameters", http.StatusBadRequest)
 		return
 	}
 	if err := s.LLM.UpdateProvider(id, in); err != nil {
@@ -257,6 +268,19 @@ func providerNameOK(name string) (string, bool) {
 func endpointOK(ep string) bool {
 	ep = strings.TrimSpace(ep)
 	return ep == "" || strings.HasPrefix(ep, "https://") || strings.HasPrefix(ep, "http://")
+}
+
+func normalizeModelCatalogQuery(in *ProviderInput) bool {
+	query := strings.TrimPrefix(strings.TrimSpace(in.ModelCatalogQuery), "?")
+	if strings.ContainsAny(query, "#\r\n") || strings.Contains(query, "://") {
+		return false
+	}
+	values, err := url.ParseQuery(query)
+	if err != nil || values.Has("") {
+		return false
+	}
+	in.ModelCatalogQuery = values.Encode()
+	return true
 }
 
 // handleLLMCredits proxies the provider's credit totals. 404 when the

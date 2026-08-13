@@ -566,6 +566,7 @@ export interface ProviderView {
   label: string;
   provider_name: string;
   endpoint: string;
+  model_catalog_query?: string;
   key_set: boolean;
   env_sourced: boolean;
 }
@@ -576,6 +577,7 @@ export interface ProviderInput {
   label: string;
   provider_name: string;
   endpoint: string;
+  model_catalog_query?: string;
   default_model: string;
   key?: string | null;
 }

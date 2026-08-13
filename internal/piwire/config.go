@@ -49,14 +49,15 @@ const openRouterImageModel = "google/gemini-2.5-flash-image"
 // Config — only the key's name; the broker resolves it per request from env
 // or the vault.
 type Config struct {
-	ContextLimits map[string]map[string]int
-	UsageRates    map[string]map[string]UsageRate
-	ProviderName  string // "openai", "anthropic", or "google"
-	BaseURL       string
-	KeyEnv        string // name of the API key (env var, and vault entry)
-	HasLLM        bool   // a key is present; false selects the deterministic fake
-	Model         string
-	DistillModel  string
+	ContextLimits     map[string]map[string]int
+	UsageRates        map[string]map[string]UsageRate
+	ProviderName      string // "openai", "anthropic", or "google"
+	BaseURL           string
+	ModelCatalogQuery string
+	KeyEnv            string // name of the API key (env var, and vault entry)
+	HasLLM            bool   // a key is present; false selects the deterministic fake
+	Model             string
+	DistillModel      string
 	// FallbackModels are tried in order, within a turn, after Model exhausts
 	// its retries against a transient provider failure (BYDLAK_FALLBACK_MODELS,
 	// comma-separated). Same provider/endpoint — model ids the configured
@@ -230,6 +231,7 @@ func resolveConfig(stored settings.Settings, vault *secret.Store) Config {
 	if base == "" {
 		base = spec.defaultBase
 	}
+	catalogQuery := providerCatalogQuery(stored, name, base, spec.defaultBase, envProvider)
 
 	var usageRates map[string]map[string]UsageRate
 	if raw := os.Getenv("BYDLAK_USAGE_RATES"); raw != "" {
@@ -238,19 +240,20 @@ func resolveConfig(stored settings.Settings, vault *secret.Store) Config {
 		}
 	}
 	cfg := Config{
-		ContextLimits:  stored.ContextLimits,
-		UsageRates:     usageRates,
-		ProviderName:   name,
-		BaseURL:        base,
-		KeyEnv:         keyEnv,
-		HasLLM:         hasKey(keyEnv),
-		Vault:          vault,
-		Model:          os.Getenv("BYDLAK_MODEL"),
-		DistillModel:   os.Getenv("BYDLAK_DISTILL_MODEL"),
-		ImageModel:     imageModel,
-		Reasoning:      core.ReasoningLevel(os.Getenv("BYDLAK_REASONING")),
-		MCPConfigJSON:  os.Getenv("BYDLAK_MCP_CONFIG"),
-		FallbackModels: splitModels(os.Getenv("BYDLAK_FALLBACK_MODELS")),
+		ContextLimits:     stored.ContextLimits,
+		UsageRates:        usageRates,
+		ProviderName:      name,
+		BaseURL:           base,
+		ModelCatalogQuery: catalogQuery,
+		KeyEnv:            keyEnv,
+		HasLLM:            hasKey(keyEnv),
+		Vault:             vault,
+		Model:             os.Getenv("BYDLAK_MODEL"),
+		DistillModel:      os.Getenv("BYDLAK_DISTILL_MODEL"),
+		ImageModel:        imageModel,
+		Reasoning:         core.ReasoningLevel(os.Getenv("BYDLAK_REASONING")),
+		MCPConfigJSON:     os.Getenv("BYDLAK_MCP_CONFIG"),
+		FallbackModels:    splitModels(os.Getenv("BYDLAK_FALLBACK_MODELS")),
 	}
 	if n, err := strconv.Atoi(os.Getenv("BYDLAK_LLM_RETRIES")); err == nil && n > 0 {
 		cfg.RetryAttempts = n
@@ -348,6 +351,27 @@ func (c Config) keyProvider() ports.SecretProvider {
 	return secret.EnvProvider{}
 }
 
+func providerCatalogQuery(stored settings.Settings, name, base, defaultBase string, envPinned bool) string {
+	matches := func(p settings.ProviderEntry) bool {
+		endpoint := p.Endpoint
+		if endpoint == "" {
+			endpoint = defaultBase
+		}
+		return p.ProviderName == name && strings.TrimRight(endpoint, "/") == strings.TrimRight(base, "/")
+	}
+	if active, ok := stored.Active(); ok && matches(active) {
+		return active.ModelCatalogQuery
+	}
+	if envPinned {
+		for _, p := range stored.Providers {
+			if matches(p) {
+				return p.ModelCatalogQuery
+			}
+		}
+	}
+	return ""
+}
+
 // ModelsURL is the provider's model-catalog endpoint, derived from the base
 // URL the same way the chat endpoint is. OpenRouter and OpenAI-compatible
 // bases serve the listing at {base}/models. Empty when no LLM is configured
@@ -357,7 +381,22 @@ func (c Config) ModelsURL() string {
 	if !c.HasLLM || c.BaseURL == "" {
 		return ""
 	}
-	return strings.TrimRight(c.BaseURL, "/") + "/models"
+	u, err := url.Parse(c.BaseURL)
+	if err != nil {
+		return ""
+	}
+	query, err := url.ParseQuery(strings.TrimPrefix(c.ModelCatalogQuery, "?"))
+	if err != nil {
+		return ""
+	}
+	baseQuery := u.Query()
+	for key, values := range query {
+		baseQuery[key] = values
+	}
+	u = u.JoinPath("models")
+	u.RawQuery = baseQuery.Encode()
+	u.Fragment = ""
+	return u.String()
 }
 
 // catalogDecorate returns the request decorator that attaches the active

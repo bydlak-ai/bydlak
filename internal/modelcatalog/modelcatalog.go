@@ -115,10 +115,24 @@ func FetchAuth(ctx context.Context, url string, decorate Decorate) ([]Model, err
 		return nil, fmt.Errorf("models catalog: %s", resp.Status)
 	}
 	var body struct {
-		Data []Model `json:"data"`
+		Data   []Model `json:"data"`
+		Models []struct {
+			Slug          string `json:"slug"`
+			DisplayName   string `json:"display_name"`
+			ContextWindow int    `json:"context_window"`
+		} `json:"models"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		return nil, err
 	}
-	return body.Data, nil
+	if body.Data != nil {
+		return body.Data, nil
+	}
+	models := make([]Model, 0, len(body.Models))
+	for _, m := range body.Models {
+		if m.Slug != "" {
+			models = append(models, Model{ID: m.Slug, Name: m.DisplayName, ContextLength: m.ContextWindow})
+		}
+	}
+	return models, nil
 }

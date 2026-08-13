@@ -70,7 +70,8 @@ type ProviderEntry struct {
 	// "google" (the providerSpecs keys; ADR-0028).
 	ProviderName string `json:"provider_name"`
 	// Endpoint is the base URL; empty uses the adapter's default base.
-	Endpoint string `json:"endpoint,omitempty"`
+	Endpoint          string `json:"endpoint,omitempty"`
+	ModelCatalogQuery string `json:"model_catalog_query,omitempty"`
 	// KeyVaultName is the vault entry holding this provider's API key, so
 	// multiple providers' keys coexist under distinct names (ADR-0040). Empty
 	// means no key configured for this entry yet.
