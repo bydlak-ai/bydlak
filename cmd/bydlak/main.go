@@ -123,11 +123,12 @@ func assemble(cfg piwire.Config, dbPath string, approve, quiet bool) (*piwire.Ho
 		logger = piwire.NewQuietLogger()
 	}
 	host, err := piwire.Assemble(piwire.HostConfig{
-		Config:   cfg,
-		Store:    store,
-		Observer: obs.NewSlogObserver(logger),
-		Approve:  approve,
-		Logger:   logger,
+		Config:             cfg,
+		CompletionEvidence: completionCapture(os.Getenv("BYDLAK_COMPLETION_CHECK")),
+		Store:              store,
+		Observer:           obs.NewSlogObserver(logger),
+		Approve:            approve,
+		Logger:             logger,
 	})
 	if err != nil {
 		_ = store.Close()
@@ -279,6 +280,9 @@ func handleSessionEvent(ctx context.Context, conv *engine.Conversation, r uiRend
 			return false, nil
 		}
 		r.turnComplete(e.StopReason)
+		if e.Check != nil {
+			r.notice([]string{"Check: " + e.Check.Status})
+		}
 		announceStanding(true)
 		deliver()
 		if turnActive != nil {

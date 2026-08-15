@@ -37,10 +37,11 @@ import (
 // transcripts persist and replay like any session; only memory (Mind) stays
 // the self's.
 type HostConfig struct {
-	Config   Config
-	Store    ports.SessionStore
-	Observer ports.Observer
-	Approve  bool
+	CompletionEvidence func(context.Context, string) *core.CheckEvidence
+	Config             Config
+	Store              ports.SessionStore
+	Observer           ports.Observer
+	Approve            bool
 	// Logger receives background diagnostics (e.g. memory curation failures). It
 	// MUST write to a sink that won't corrupt the frontend — leave nil when
 	// stderr is the transcript to discard them.
@@ -137,8 +138,9 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		catalog = cachedCatalog(cfg.Config.ModelCatalog)
 	}
 	piOpts := pi.Options{
-		Provider:      cfg.Config.NewProvider(),
-		ManagedSkills: startupSkills(cwd, agentDir, cfg.Store, cfg.Logger),
+		CompletionEvidence: cfg.CompletionEvidence,
+		Provider:           cfg.Config.NewProvider(),
+		ManagedSkills:      startupSkills(cwd, agentDir, cfg.Store, cfg.Logger),
 		// The top-level chat and every delegated child share the one durable
 		// store, so a sub-agent's transcript replays like any other session
 		// (see Options.Store).

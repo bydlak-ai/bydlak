@@ -25,9 +25,10 @@ import (
 
 // Config tunes the engine. Defaults are applied by New.
 type Config struct {
-	Model         string
-	SystemPrompt  string
-	MaxIterations int
+	CompletionEvidence func(context.Context) *core.CheckEvidence
+	Model              string
+	SystemPrompt       string
+	MaxIterations      int
 	// Reasoning is the requested reasoning effort for every turn; "" = provider
 	// default. CacheRetention is the prompt-cache hint; "" = provider default.
 	// Both flow onto each LLMRequest unchanged (the provider adapter maps them).
@@ -1086,7 +1087,11 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 	fixedTokens := estimateTokens(contextMsgs) + estimateToolTokens(tools)
 	complete := func(response string, reason core.StopReason) {
 		c.emit(ctx, contextEstimate(model, fixedTokens+estimateTokens(msgs)))
-		c.emit(ctx, core.TurnComplete{FinalResponse: response, StopReason: reason, Usage: turnUsage})
+		result := core.TurnComplete{FinalResponse: response, StopReason: reason, Usage: turnUsage}
+		if reason == core.StopAnswered && e.cfg.CompletionEvidence != nil {
+			result.Check = e.cfg.CompletionEvidence(ctx)
+		}
+		c.emit(ctx, result)
 	}
 	canResendPrompt := true
 	for iter := 0; iter < e.cfg.MaxIterations; iter++ {
