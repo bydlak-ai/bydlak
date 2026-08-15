@@ -22,7 +22,8 @@ import (
 // Options configures the pi coding agent assembly. Provider, Store, Clock,
 // Cwd, and Model are required; the rest take sensible defaults.
 type Options struct {
-	Provider ports.LLMProvider
+	CompletionEvidence func(context.Context, string) *core.CheckEvidence
+	Provider           ports.LLMProvider
 	// ProviderForRoot optionally scopes the provider to the checkout of each engine.
 	ProviderForRoot func(root string, provider ports.LLMProvider) ports.LLMProvider
 	// Store is the session store every engine this assembly builds writes to —
@@ -261,6 +262,9 @@ func NewEngine(o Options) (*engine.Engine, error) {
 	cfg, reg, err := o.buildForRoot(o.Cwd)
 	if err != nil {
 		return nil, err
+	}
+	if o.CompletionEvidence != nil {
+		cfg.CompletionEvidence = func(ctx context.Context) *core.CheckEvidence { return o.CompletionEvidence(ctx, o.Cwd) }
 	}
 	rt := ports.ToolRuntime(reg)
 	if len(o.ExtraRuntimes) > 0 {

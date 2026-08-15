@@ -13,6 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/michalbe/bydlak/internal/core"
+	"github.com/michalbe/bydlak/internal/engine"
+	"github.com/michalbe/bydlak/internal/fake"
 	"github.com/michalbe/bydlak/internal/gateway"
 )
 
@@ -68,6 +71,40 @@ func TestEvidenceTerminalAndJSON(t *testing.T) {
 	check("not checked")
 }
 
+func TestAnsweredTurnCapturesCheck(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	for _, args := range [][]string{{"init", "-q"}, {"-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "base"}} {
+		if _, err := evidenceGit(ctx, dir, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	capture := completionCapture(`["test","-f","source"]`)
+	eng := engine.New(fake.Provider{}, fake.Tools{}, fake.NewStore(), fake.NewClock(), engine.Config{CompletionEvidence: func(ctx context.Context) *core.CheckEvidence { return capture(ctx, dir) }})
+	conv, err := eng.StartSession(ctx, "fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"failed", "passed"} {
+		if want == "passed" {
+			if err := os.WriteFile(filepath.Join(dir, "source"), []byte("ok"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if r := readCheckEvidence(ctx, dir); r.Status != "not checked" {
+				t.Fatal(r)
+			}
+		}
+		conv.Send(core.PromptIntent{Text: "hello"})
+		done, err := engine.Drive(ctx, conv, nil)
+		if err != nil || done.Check == nil || done.Check.Status != want || done.Check.Tree == "" || readCheckEvidence(ctx, dir).Tree != done.Check.Tree {
+			t.Fatalf("completion: %+v %v", done, err)
+		}
+	}
+}
+
 func TestWebCheckEvidenceCurrentWorktree(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
@@ -88,7 +125,7 @@ func TestWebCheckEvidenceCurrentWorktree(t *testing.T) {
 	git(main, "init", "-q")
 	git(main, "-c", "user.name=Fixture", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-qm", "base")
 	git(main, "worktree", "add", "--detach", worktree)
-	if _, err := recordCheckEvidence(main, []string{"true"}, io.Discard); err != nil {
+	if _, err := recordCheckEvidence(context.Background(), main, []string{"true"}, io.Discard); err != nil {
 		t.Fatal(err)
 	}
 	s := &gateway.Server{Root: worktree, CheckEvidence: webCheckEvidence(worktree)}
@@ -113,7 +150,7 @@ func TestWebCheckEvidenceCurrentWorktree(t *testing.T) {
 	for _, fixture := range []struct{ status, command string }{
 		{"failed", "false"}, {"blocked", "bydlak-nonexistent-fixture-cmd"}, {"passed", "true"},
 	} {
-		r, err := recordCheckEvidence(worktree, []string{fixture.command}, io.Discard)
+		r, err := recordCheckEvidence(context.Background(), worktree, []string{fixture.command}, io.Discard)
 		if err != nil || r.Status != fixture.status {
 			t.Fatalf("record: %+v %v", r, err)
 		}
@@ -124,7 +161,7 @@ func TestWebCheckEvidenceCurrentWorktree(t *testing.T) {
 	}
 	// If GET reruns the recorded argv this sentinel appears even on an unchanged tree.
 	sentinel := filepath.Join(dir, "ran")
-	r, err := recordCheckEvidence(worktree, []string{"sh", "-c", "touch \"$1\"", "sh", sentinel}, io.Discard)
+	r, err := recordCheckEvidence(context.Background(), worktree, []string{"sh", "-c", "touch \"$1\"", "sh", sentinel}, io.Discard)
 	if err != nil || r.Status != "passed" {
 		t.Fatalf("record: %+v %v", r, err)
 	}

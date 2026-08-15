@@ -10,6 +10,12 @@ Companion to [the product roadmap](2026-12-04-2357-feat-bydlak-plan.md), R2/R3/R
 | Editing experiment | Existing ambiguity- and overlap-aware multi-edit as control vs content-hash line anchors on repeated blocks, long edits and stale reads. | Compare retries, token use, correctness and stale-target rejection by model. No winner assumed. |
 | Only after safe integration | Read-only parallel investigation; isolate writers per worktree, integrate deliberately, recheck combined patch. | Neither child can clobber the developer or its sibling. Worktree separation is not shell confinement. Compare against one agent on latency, review burden and total cost. |
 
+### Task completion evidence
+
+On an answered top-level coding turn, Bydlak snapshots the current worktree’s check status before emitting completion. To run a trusted check automatically, set `BYDLAK_COMPLETION_CHECK` in the host environment to a JSON argument array, for example `["go","test","./..."]`. It runs from the Git root with a two-minute deadline. Without a configured command no check is launched. The terminal prints the status; `bydlak evidence --json` reports the latest stored check for the current tree. An interrupted or step-limited turn is not an answered turn.
+
+A passed command is not an independently accepted patch: the agent can edit in-tree tests. The pinned external grader, controlled repeated comparison runs, and scorecard below remain unverified. Completion evidence also does not provide overwrite diffs.
+
 ### Scorecard
 
 Report first-attempt independent pass rate, cost per accepted patch including failures, median/p90 elapsed time, human review time and unnecessary changes. False verification claims, lost user work and inspect-mode writes are release blockers. Compare current and proposed behavior on a held-out set before a default change. Public [SWE-bench Multilingual](https://www.swebench.com/multilingual.html) can supplement, not substitute for, the local recovery and review cases.

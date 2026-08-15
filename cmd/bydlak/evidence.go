@@ -7,18 +7,38 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/michalbe/bydlak/internal/core"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
-type checkEvidence struct {
-	Status  string   `json:"status"`
-	Tree    string   `json:"tree,omitempty"`
-	Command []string `json:"command,omitempty"`
-	Reason  string   `json:"reason,omitempty"`
+type checkEvidence = core.CheckEvidence
+
+func completionCapture(command string) func(context.Context, string) *core.CheckEvidence {
+	var argv []string
+	invalid := command != "" && (json.Unmarshal([]byte(command), &argv) != nil || len(argv) == 0 || argv[0] == "")
+	return func(ctx context.Context, dir string) *core.CheckEvidence {
+		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		var r checkEvidence
+		switch {
+		case invalid:
+			r = blockedEvidence(errors.New("BYDLAK_COMPLETION_CHECK must be a non-empty JSON argument array"))
+		case len(argv) == 0:
+			r = readCheckEvidence(ctx, dir)
+		default:
+			var err error
+			r, err = recordCheckEvidence(ctx, dir, argv, io.Discard)
+			if err != nil {
+				r = blockedEvidence(err)
+			}
+		}
+		return &r
+	}
 }
 
 func evidenceGit(ctx context.Context, dir string, args ...string) ([]byte, error) {
@@ -135,14 +155,14 @@ func blockedEvidence(err error) checkEvidence {
 	return checkEvidence{Status: "blocked", Reason: err.Error()}
 }
 
-func recordCheckEvidence(dir string, argv []string, log io.Writer) (r checkEvidence, err error) {
-	ctx := context.Background()
+func recordCheckEvidence(ctx context.Context, dir string, argv []string, log io.Writer) (r checkEvidence, err error) {
 	s, e := snapshotEvidence(ctx, dir)
 	if e != nil {
 		return r, e
 	}
 	r = checkEvidence{Tree: s.tree, Command: argv}
-	c := exec.Command(argv[0], argv[1:]...)
+	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	c.WaitDelay = time.Second
 	c.Dir = s.root
 	c.Stdout = log
 	c.Stderr = log
@@ -199,7 +219,7 @@ func runEvidence(dir string, args []string, out, log io.Writer) error {
 	if len(args) == 0 {
 		r = readCheckEvidence(context.Background(), dir)
 	} else {
-		r, e = recordCheckEvidence(dir, args, log)
+		r, e = recordCheckEvidence(context.Background(), dir, args, log)
 		if e != nil {
 			r = blockedEvidence(e)
 		}

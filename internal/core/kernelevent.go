@@ -120,10 +120,18 @@ const (
 // TurnComplete signals the turn ended normally. StopReason distinguishes a real
 // answer from hitting the step limit; Usage carries the turn's aggregate token
 // accounting so a frontend can show cost without querying the log.
+type CheckEvidence struct {
+	Status  string   `json:"status"`
+	Tree    string   `json:"tree,omitempty"`
+	Command []string `json:"command,omitempty"`
+	Reason  string   `json:"reason,omitempty"`
+}
+
 type TurnComplete struct {
-	FinalResponse string     `json:"final_response"`
-	StopReason    StopReason `json:"stop_reason"`
-	Usage         Usage      `json:"usage"`
+	Check         *CheckEvidence `json:"check,omitempty"`
+	FinalResponse string         `json:"final_response"`
+	StopReason    StopReason     `json:"stop_reason"`
+	Usage         Usage          `json:"usage"`
 }
 
 // ContextEstimate describes the engine's projected input, not provider usage.
