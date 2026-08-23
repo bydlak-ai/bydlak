@@ -26,6 +26,7 @@ import { CopyButton, Highlight, Markdown } from "./Markdown";
 import { PartImages } from "./PartImages";
 import { fetchJobTail, HttpError } from "@/lib/api";
 import { argsPreview } from "@/lib/format";
+import { additionLines, settledDiffLines, type DiffLine } from "@/lib/patchEvidence";
 import { detailsSurface, dirSurface, fileSurface, type Surface } from "@/lib/surface";
 import { detailsJob, jobFromDetails, type TermRef } from "@/lib/term";
 import type { ChatState, TranscriptItem } from "@/lib/transcript";
@@ -1933,24 +1934,7 @@ function PlanAddCard({
   );
 }
 
-type DiffLine = { kind: "add" | "del" | "ctx" | "gap"; text: string };
-
 const DIFF_MAX_LINES = 40;
-
-/**
- * Parse the edit tool's diff (Details.diff): `+NN text` / `-NN text` /
- * ` NN text` rows with `...` markers for collapsed context. Line numbers are
- * the tool's framing for the model; the card shows bare code like Cursor.
- */
-function parseEditDiff(diff: string): DiffLine[] {
-  return diff.split("\n").map((line): DiffLine => {
-    if (line.trim() === "...") return { kind: "gap", text: "" };
-    const m = line.match(/^([+\- ])\s*\d+(?: (.*))?$/);
-    if (!m) return { kind: "ctx", text: line };
-    const kind = m[1] === "+" ? "add" : m[1] === "-" ? "del" : "ctx";
-    return { kind, text: m[2] ?? "" };
-  });
-}
 
 const JSON_ESCAPES: Record<string, string> = {
   n: "\n",
@@ -2018,20 +2002,12 @@ function diffLines(item: ToolTranscriptItem): DiffLine[] {
   if (item.composing && !item.result) {
     const key = item.call.Name === "edit" ? "new_string" : "content";
     const body = partialJsonString(item.composing.args, key);
-    return body ? body.split("\n").map((text) => ({ kind: "add" as const, text })) : [];
+    return additionLines(body);
   }
-  if (item.call.Name === "write") {
-    // A write is all additions; preview the head of the new content.
-    return str(args(item.call).content)
-      .split("\n")
-      .map((text) => ({ kind: "add" as const, text }));
-  }
-  const details = item.result?.Details;
-  if (typeof details === "object" && details !== null && "diff" in details) {
-    const d = (details as { diff?: unknown }).diff;
-    if (typeof d === "string" && d) return parseEditDiff(d);
-  }
-  return [];
+  const content = str(args(item.call).content);
+  if (!item.result) return item.call.Name === "write" ? additionLines(content) : [];
+  if (item.result.IsError) return [];
+  return settledDiffLines(item.call.Name, item.result.Details, content);
 }
 
 const DIFF_LINE_BG: Record<DiffLine["kind"], string> = {
@@ -2047,6 +2023,7 @@ const DIFF_LINE_BG: Record<DiffLine["kind"], string> = {
  * the diff. */
 function DiffCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: TranscriptHooks }) {
   const [open, setOpen] = useState(true);
+  const [showAll, setShowAll] = useState(false);
   const running = !item.result;
   const failed = item.result?.IsError ?? false;
   const path = diffPath(item);
@@ -2070,10 +2047,9 @@ function DiffCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: Transcrip
         }
       : undefined;
 
-  // Settled: head of the diff. Streaming: tail, so the freshest lines show.
-  const shown = streaming
-    ? lines.slice(Math.max(0, lines.length - DIFF_MAX_LINES))
-    : lines.slice(0, DIFF_MAX_LINES);
+  const shown = showAll
+    ? lines
+    : streaming ? lines.slice(-DIFF_MAX_LINES) : lines.slice(0, DIFF_MAX_LINES);
   const lastShown = shown.length - 1;
 
   return (
@@ -2132,8 +2108,10 @@ function DiffCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: Transcrip
               </div>
             ),
           )}
-          {!streaming && lines.length > DIFF_MAX_LINES && (
-            <div className="px-3 text-faint select-none">⋯</div>
+          {!streaming && lines.length > shown.length && (
+            <button type="button" className="px-3 text-accent hover:underline" onClick={() => setShowAll(true)}>
+              Show {lines.length - shown.length} more lines
+            </button>
           )}
         </div>
       )}

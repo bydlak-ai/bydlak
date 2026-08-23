@@ -534,7 +534,10 @@ func generateDiffString(oldContent, newContent string, contextLines int) string 
 	if oldContent == newContent {
 		return ""
 	}
-	oldLines, newLines := splitLF(oldContent), splitLF(newContent)
+	return renderDiffLines(splitLF(oldContent), splitLF(newContent), contextLines, false)
+}
+
+func renderDiffLines(oldLines, newLines []string, contextLines int, keepEndings bool) string {
 	if int64(len(oldLines)+1)*int64(len(newLines)+1) > maxDiffCells {
 		return "(diff omitted: file too large to display)"
 	}
@@ -586,13 +589,20 @@ func generateDiffString(oldContent, newContent string, contextLines int) string 
 			continue
 		}
 		skipping = false
+		text, ended := op.text, true
+		if keepEndings {
+			text, ended = strings.CutSuffix(text, "\n")
+		}
 		switch op.kind {
 		case ' ':
-			rows = append(rows, fmt.Sprintf(" %*d %s", width, oldNum, op.text))
+			rows = append(rows, fmt.Sprintf(" %*d %s", width, oldNum, text))
 		case '-':
-			rows = append(rows, fmt.Sprintf("-%*d %s", width, oldNum, op.text))
+			rows = append(rows, fmt.Sprintf("-%*d %s", width, oldNum, text))
 		case '+':
-			rows = append(rows, fmt.Sprintf("+%*d %s", width, newNum, op.text))
+			rows = append(rows, fmt.Sprintf("+%*d %s", width, newNum, text))
+		}
+		if !ended && op.kind != ' ' {
+			rows = append(rows, `\ No newline at end of file`)
 		}
 	}
 	// Drop leading/trailing collapsed-context markers; keep only interior gaps.

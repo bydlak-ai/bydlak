@@ -41,9 +41,12 @@ func TestWriteStalenessUsesCanonicalResourceKey(t *testing.T) {
 	}
 
 	writeArgs, _ := json.Marshal(WriteArgs{Path: filepath.Join("real", "file.txt"), Content: "ours"})
-	_, err := write.Invoke(context.Background(), writeArgs)
+	result, err := write.Invoke(context.Background(), writeArgs)
 	if err == nil {
 		t.Fatal("write through canonical path succeeded after symlink read went stale")
+	}
+	if len(result.Details) != 0 {
+		t.Fatalf("refused overwrite emitted evidence: %s", result.Details)
 	}
 	if !strings.Contains(err.Error(), "changed on disk since you last saw it") {
 		t.Fatalf("unexpected stale error: %v", err)
