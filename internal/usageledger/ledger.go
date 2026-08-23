@@ -21,9 +21,9 @@ type Ledger struct{ db *sql.DB }
 // Event.ID is globally unique per attempt and stable across delivery retries.
 // Repo, Model and Endpoint are caller-assigned safe identifiers, not URLs.
 type Event struct {
-	ID, Repo, Model, Endpoint string
-	At                        time.Time
-	Usage                     *Tokens
+	ID, Repo, Model, Endpoint           string
+	At                                  time.Time
+	Usage                               *Tokens
 	ReportedMicroUSD, EstimatedMicroUSD *int64
 }
 
@@ -31,7 +31,7 @@ type Event struct {
 type Tokens struct {
 	Input, Output                    int64
 	CacheRead, CacheWrite, Reasoning *int64
-	InputUnknown, OutputUnknown     bool
+	InputUnknown, OutputUnknown      bool
 }
 
 func Open(configDir string) (*Ledger, error) {
@@ -78,6 +78,15 @@ func initSchema(db *sql.DB) error {
 			return err
 		}
 	}
+	var hasPending int
+	if err := tx.QueryRow(`SELECT count(*) FROM pragma_table_info('attempts') WHERE name = 'pending'`).Scan(&hasPending); err != nil {
+		return err
+	}
+	if hasPending == 0 {
+		if _, err := tx.Exec(`ALTER TABLE attempts ADD COLUMN pending INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
 
@@ -86,6 +95,20 @@ func (l *Ledger) Close() error { return l.db.Close() }
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_./:+-]{1,512}$`)
 
 func (l *Ledger) Record(ctx context.Context, e Event) (bool, error) {
+	return l.write(ctx, e, false, false)
+}
+
+// Begin persists an unpriced attempt before the network request starts.
+func (l *Ledger) Begin(ctx context.Context, e Event) (bool, error) {
+	return l.write(ctx, e, true, false)
+}
+
+// Finish seals a pending attempt once, even if its usage is unknown.
+func (l *Ledger) Finish(ctx context.Context, e Event) (bool, error) {
+	return l.write(ctx, e, false, true)
+}
+
+func (l *Ledger) write(ctx context.Context, e Event, pending, finish bool) (bool, error) {
 	for _, s := range []string{e.ID, e.Repo, e.Model, e.Endpoint} {
 		if !identifier.MatchString(s) || strings.Contains(s, "://") {
 			return false, errors.New("usage ledger requires safe identifiers, not URLs or free text")
@@ -117,7 +140,13 @@ func (l *Ledger) Record(ctx context.Context, e Event) (bool, error) {
 			}
 		}
 	}
-	res, err := l.db.ExecContext(ctx, `INSERT INTO attempts(id,day,repo,model,endpoint,input,output,cache_read,cache_write,reasoning,micro_usd,reported_micro_usd) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, e.ID, e.At.UTC().Format(time.DateOnly), e.Repo, e.Model, e.Endpoint, input, output, cr, cw, r, e.EstimatedMicroUSD, e.ReportedMicroUSD)
+	var res sql.Result
+	var err error
+	if finish {
+		res, err = l.db.ExecContext(ctx, `UPDATE attempts SET pending=0,input=?,output=?,cache_read=?,cache_write=?,reasoning=?,micro_usd=?,reported_micro_usd=? WHERE id=? AND pending=1`, input, output, cr, cw, r, e.EstimatedMicroUSD, e.ReportedMicroUSD, e.ID)
+	} else {
+		res, err = l.db.ExecContext(ctx, `INSERT INTO attempts(id,day,repo,model,endpoint,input,output,cache_read,cache_write,reasoning,micro_usd,reported_micro_usd,pending) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, e.ID, e.At.UTC().Format(time.DateOnly), e.Repo, e.Model, e.Endpoint, input, output, cr, cw, r, e.EstimatedMicroUSD, e.ReportedMicroUSD, pending)
+	}
 	if err != nil {
 		return false, err
 	}

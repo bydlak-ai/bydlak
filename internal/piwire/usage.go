@@ -109,10 +109,14 @@ func (c *usageCapture) attempt(repo, model string) usageledger.Event {
 	return usageledger.Event{ID: fmt.Sprintf("attempt:%x", id), At: time.Now(), Repo: repo, Model: modelUsageID(model), Endpoint: c.endpoint}
 }
 
-func (c *usageCapture) record(event usageledger.Event) {
+func (c *usageCapture) record(event usageledger.Event, begin bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), usageWriteTimeout)
 	defer cancel()
-	if _, err := c.ledger.Record(ctx, event); err != nil && c.logger != nil {
+	write := c.ledger.Finish
+	if begin {
+		write = c.ledger.Begin
+	}
+	if _, err := write(ctx, event); err != nil && c.logger != nil {
 		c.logger.Warn("usage ledger could not record provider attempt", "attempt", event.ID)
 	}
 }
@@ -176,9 +180,10 @@ type meteredProvider struct {
 
 func (p meteredProvider) Stream(ctx context.Context, req core.LLMRequest) (<-chan core.LLMChunk, error) {
 	event := p.capture.attempt(p.repo, req.Model)
+	p.capture.record(event, true)
 	chunks, err := p.LLMProvider.Stream(ctx, req)
 	if err != nil {
-		p.capture.record(event)
+		p.capture.record(event, false)
 		return chunks, err
 	}
 	out := make(chan core.LLMChunk)
@@ -193,12 +198,20 @@ func (p meteredProvider) Stream(ctx context.Context, req core.LLMRequest) (<-cha
 					event.EstimatedMicroUSD = nil
 				}
 			}
+			if ch.Done || ch.Err != nil {
+				p.capture.record(event, false)
+				select {
+				case out <- ch:
+				case <-ctx.Done():
+				}
+				return
+			}
 			select {
 			case out <- ch:
 			case <-ctx.Done():
 			}
 		}
-		p.capture.record(event)
+		p.capture.record(event, false)
 	}()
 	return out, nil
 }
