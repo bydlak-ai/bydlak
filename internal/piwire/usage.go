@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"math/big"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -138,6 +140,35 @@ func (r UsageRate) estimate(t *usageledger.Tokens) *int64 {
 	return new(int64(n))
 }
 
+// OpenRouter credits are USD-denominated; purchase fees are separate (openrouter.ai/docs/faq).
+func reportedMicroUSD(cost *core.ReportedCost) *int64 {
+	if cost == nil || cost.Unit != "openrouter_credit" {
+		return nil
+	}
+	s := cost.Amount.String()
+	if len(s) > 256 || strings.HasPrefix(s, "-") {
+		return nil
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(f) || f > 1e13 {
+		return nil
+	}
+	if f < 1e-8 {
+		return new(int64(0))
+	}
+	r, ok := new(big.Rat).SetString(s)
+	if !ok {
+		return nil
+	}
+	r.Mul(r, big.NewRat(1000000, 1))
+	r.Add(r, big.NewRat(1, 2))
+	n := new(big.Int).Quo(r.Num(), r.Denom())
+	if !n.IsInt64() {
+		return nil
+	}
+	return new(n.Int64())
+}
+
 func ledgerTokens(r *core.ReportedUsage) *usageledger.Tokens {
 	count := func(p *int) *int64 {
 		if p == nil || *p < 0 {
@@ -192,6 +223,7 @@ func (p meteredProvider) Stream(ctx context.Context, req core.LLMRequest) (<-cha
 		for ch := range chunks {
 			if ch.Usage != nil && ch.Usage.Reported != nil {
 				event.Usage = ledgerTokens(ch.Usage.Reported)
+				event.ReportedMicroUSD = reportedMicroUSD(ch.Usage.Reported.Cost)
 				if ch.Usage.Reported.Cost == nil {
 					event.EstimatedMicroUSD = p.capture.rates[req.Model].estimate(event.Usage)
 				} else {

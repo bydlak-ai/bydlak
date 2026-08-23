@@ -20,6 +20,18 @@ import (
 	"github.com/michalbe/bydlak/internal/usageledger"
 )
 
+func TestReportedMicroUSD(t *testing.T) {
+	for _, tc := range []struct {
+		cost core.ReportedCost
+		want int64
+	}{{core.ReportedCost{Unit: "openrouter_credit", Amount: "1.0000005"}, 1000001}, {core.ReportedCost{Unit: "openrouter_credit", Amount: "0"}, 0}, {core.ReportedCost{Unit: "openrouter_credit", Amount: "9.999999999999999e15"}, -1}, {core.ReportedCost{Amount: "1.99"}, -1}} {
+		got := reportedMicroUSD(&tc.cost)
+		if (got == nil) != (tc.want < 0) || got != nil && *got != tc.want {
+			t.Fatalf("%+v: %v", tc, got)
+		}
+	}
+}
+
 func TestGlobalUsageDelegateRetry(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	const secret = "fixture-secret-only"
