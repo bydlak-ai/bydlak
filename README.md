@@ -2,6 +2,8 @@
 
 A local coding harness with a browser workspace. Running `bydlak` in a checkout starts a loopback-only web server and prints its URL. No Bydlak account or relay is required. Model endpoints are configured separately in Settings.
 
+The server terminal shows warnings and errors by default. Set `BYDLAK_LOG_LEVEL=info` for routine activity or `BYDLAK_LOG_LEVEL=debug` for event tracing. This does not change chat output or the activity feed.
+
 ## Read-only inspection
 
 Run `bydlak --workspace . inspect 'Where is the session stored?'` or pipe a question to `bydlak inspect`. This one-shot terminal command starts a fresh in-memory session with only `ls`, `read`, `find`, and native `grep`. It does not start the workspace host, connect MCP servers, run plans, or open a session database. Use an environment API key; inspect does not open the managed vault.

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/michalbe/bydlak/internal/agent"
@@ -393,7 +394,18 @@ func AgentConfigDir() string {
 }
 
 func NewLogger() *slog.Logger {
-	return slog.New(obs.NewRedactingHandler(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
+	return newConsoleLogger(os.Stderr, os.Getenv("BYDLAK_LOG_LEVEL"))
+}
+
+func newConsoleLogger(w io.Writer, configured string) *slog.Logger {
+	level := slog.LevelWarn
+	if configured = strings.TrimSpace(configured); configured != "" {
+		var requested slog.Level
+		if requested.UnmarshalText([]byte(configured)) == nil {
+			level = requested
+		}
+	}
+	return slog.New(obs.NewRedactingHandler(slog.NewTextHandler(w, &slog.HandlerOptions{Level: level})))
 }
 
 // NewQuietLogger routes diagnostics (tool traces, memory-curation failures) to a
