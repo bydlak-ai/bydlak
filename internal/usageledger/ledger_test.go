@@ -71,6 +71,43 @@ func TestReplayAcrossRestartAndRepos(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+func TestInterruptedAttempt(t *testing.T) {
+	dir := t.TempDir()
+	ctx := t.Context()
+	l, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := Event{ID: "id", Repo: "r", Model: "m", Endpoint: "e", At: time.Now()}
+	if ok, err := l.Begin(ctx, e); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	l, err = Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	rows, err := l.Report(ctx, Query{})
+	if err != nil || len(rows) != 1 || rows[0].Attempts != 1 || rows[0].MissingUsage != 1 || rows[0].UnknownCost != 1 {
+		t.Fatal(rows, err)
+	}
+	e.Usage = &Tokens{Input: 7, OutputUnknown: true}
+	if ok, err := l.Finish(ctx, e); !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	e.Usage.Input = 99
+	if ok, err := l.Finish(ctx, e); ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	rows, err = l.Report(ctx, Query{})
+	if err != nil || len(rows) != 1 || rows[0].Attempts != 1 || rows[0].Input != 7 || rows[0].MissingUsage != 1 || rows[0].UnknownCost != 1 {
+		t.Fatal(rows, err)
+	}
+}
+
 func TestConcurrentReplay(t *testing.T) {
 	dir := t.TempDir()
 	var wg sync.WaitGroup

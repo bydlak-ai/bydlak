@@ -110,7 +110,9 @@ func (a *audioClient) post(ctx context.Context, path, model string, body any) (*
 		return nil, err
 	}
 	if a.usage != nil {
-		defer a.usage.record(a.usage.attempt(a.repo, model))
+		event := a.usage.attempt(a.repo, model)
+		a.usage.record(event, true)
+		defer a.usage.record(event, false)
 	}
 	resp, err := a.http.Do(req)
 	if err != nil {
