@@ -20,6 +20,26 @@ import (
 	"github.com/michalbe/bydlak/internal/usageledger"
 )
 
+func TestEstimateCacheTiers(t *testing.T) {
+	rate := UsageRate{Input: new(2.0), Output: new(5.0), CacheRead: new(0.5), CacheWrite: new(3.0)}
+	usage := usageledger.Tokens{Input: 100, Output: 10, CacheRead: new(int64(40)), CacheWrite: new(int64(20))}
+	if got := rate.estimate(&usage); got == nil || *got != 210 {
+		t.Fatalf("expected 210 microdollars, got %v", got)
+	}
+	usage.CacheWrite = nil
+	if got := rate.estimate(&usage); got != nil {
+		t.Fatal("missing tier must leave cost unknown")
+	}
+	usage.CacheWrite = new(int64(61))
+	if got := rate.estimate(&usage); got != nil {
+		t.Fatal("tiers exceeding inclusive input must leave cost unknown")
+	}
+	flat := UsageRate{Input: rate.Input, Output: rate.Output}
+	if got := flat.estimate(&usage); got == nil || *got != 250 {
+		t.Fatal("flat pricing must retain inclusive input")
+	}
+}
+
 func TestReportedMicroUSD(t *testing.T) {
 	for _, tc := range []struct {
 		cost core.ReportedCost
