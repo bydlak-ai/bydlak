@@ -14,7 +14,7 @@ Companion to [the product roadmap](2026-12-04-2357-feat-bydlak-plan.md), R2/R3/R
 
 On an answered top-level coding turn, Bydlak snapshots the current worktree’s check status before emitting completion. To run a trusted check automatically, set `BYDLAK_COMPLETION_CHECK` in the host environment to a JSON argument array, for example `["go","test","./..."]`. It runs from the Git root with a two-minute deadline. Without a configured command no check is launched. The terminal prints the status; `bydlak evidence --json` reports the latest stored check for the current tree. An interrupted or step-limited turn is not an answered turn.
 
-A passed command is not an independently accepted patch: the agent can edit in-tree tests. The pinned external grader, controlled repeated comparison runs, and scorecard below remain unverified. Completion evidence also does not provide overwrite diffs.
+A passed command is not an independently accepted patch: the agent can edit in-tree tests. The pinned external grader, controlled repeated comparison runs, and scorecard below remain unverified. Overwrite evidence is separate from check status: a successful `write` to an existing text file records the lines removed from its immediate on-disk contents and the lines added. The web transcript and terminal show this diff; binary and oversized changes show an omission notice.
 
 ### Scorecard
 

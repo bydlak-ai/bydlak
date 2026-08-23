@@ -365,7 +365,12 @@ func (r *tuiRenderer) toolFinish(res core.ToolResult) {
 	}
 	diff := transcript.DiffOf(res)
 	r.clearBlock()
-	r.printTranscriptLine(r.formatToolDone(label, res, diff))
+	if evidence := transcript.OverwriteEvidence(res); evidence != "" {
+		r.printTranscriptLine(r.formatToolDone(label, res, ""))
+		r.printLines(indentOverwriteEvidence(evidence))
+	} else {
+		r.printTranscriptLine(r.formatToolDone(label, res, diff))
+	}
 	r.renderBlock()
 }
 

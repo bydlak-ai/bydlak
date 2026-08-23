@@ -189,6 +189,20 @@ func DiffOf(res core.ToolResult) string {
 	return d.Diff
 }
 
+func OverwriteEvidence(res core.ToolResult) string {
+	var d struct {
+		Overwrite bool   `json:"overwrite"`
+		Diff      string `json:"diff"`
+	}
+	if res.IsError || json.Unmarshal(res.Details, &d) != nil || !d.Overwrite {
+		return ""
+	}
+	if d.Diff == "" {
+		return "(no content change)"
+	}
+	return d.Diff
+}
+
 func truncate(s string, n int) string {
 	if len(s) <= n {
 		return s

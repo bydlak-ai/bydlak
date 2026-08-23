@@ -300,15 +300,21 @@ func (r *renderer) toolFinish(res core.ToolResult) {
 		_, _ = fmt.Fprintln(r.status, "  "+r.bad.Render(transcript.ToolDone(label, res)))
 		return
 	}
-	// One concise line per tool — a +/- stat for edits, never the whole diff
-	// or a dump of tool output. Even redirected to a file the status stream
-	// stays a readable activity log.
 	line := transcript.ToolDone(label, res)
+	if diff := transcript.OverwriteEvidence(res); diff != "" {
+		_, _ = fmt.Fprintln(r.status, "  "+r.ok.Render(line))
+		_, _ = fmt.Fprintln(r.status, indentOverwriteEvidence(diff))
+		return
+	}
 	if diff := transcript.DiffOf(res); diff != "" {
 		add, del := transcript.DiffStat(diff)
 		line = fmt.Sprintf("%s (+%d −%d)", line, add, del)
 	}
 	_, _ = fmt.Fprintln(r.status, "  "+r.ok.Render(line))
+}
+
+func indentOverwriteEvidence(diff string) string {
+	return "    " + strings.ReplaceAll(sanitizeNotice(diff), "\n", "\n    ")
 }
 
 // approvalPrompt asks whether a gated tool call may run. It returns the prompt
