@@ -55,7 +55,7 @@ func Open(configDir string) (*Ledger, error) {
 		return nil, err
 	}
 	if err := initSchema(db); err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, err
 	}
 	return &Ledger{db}, nil
@@ -65,7 +65,7 @@ func initSchema(db *sql.DB) error {
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY NOT NULL, day TEXT NOT NULL, repo TEXT NOT NULL, model TEXT NOT NULL, endpoint TEXT NOT NULL, input INTEGER, output INTEGER, cache_read INTEGER, cache_write INTEGER, reasoning INTEGER, micro_usd INTEGER, reported_micro_usd INTEGER); CREATE INDEX IF NOT EXISTS attempts_day ON attempts(day)`); err != nil {
 		return err
 	}
@@ -198,7 +198,7 @@ func (l *Ledger) Report(ctx context.Context, q Query) ([]Row, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Row{}
 	for rows.Next() {
 		var r Row

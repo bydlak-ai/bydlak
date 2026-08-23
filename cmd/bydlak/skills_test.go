@@ -74,7 +74,7 @@ func TestSkillsCLI(t *testing.T) {
 	}
 	store, err := managedskills.OpenPrivate(agentDir, false)
 	must(err)
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 	entries, err := store.List(t.Context(), checkoutRootForTest(t, workspace))
 	must(err)
 	if len(entries) != 2 || entries[0].Revision != first || entries[1].Revision != other {

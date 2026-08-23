@@ -179,7 +179,7 @@ func (c *checkpointer) checkUndoPath(ctx context.Context, repo, path string, e u
 	if err != nil {
 		return err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	info, err = f.Stat()
 	if err != nil || !os.SameFile(e.info, info) || e.info.Mode() != info.Mode() {
 		return conflict

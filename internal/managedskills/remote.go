@@ -23,7 +23,7 @@ func remoteSnapshot(ctx context.Context, src, ref string) (string, string, error
 	if err != nil {
 		return "", "", err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	env := []string{"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_ALLOW_PROTOCOL=https", "GIT_TERMINAL_PROMPT=0", "GIT_NO_LAZY_FETCH=1", "HOME=" + dir}
 	repo := filepath.Join(dir, "repo.git")
 	init := exec.CommandContext(ctx, "git", "init", "--bare", "--template=", repo)

@@ -40,6 +40,7 @@ func replayTurnStates(events []core.Event, owns func(string) bool) map[int]repla
 				state.Reason = string(state.State)
 				state.State = core.TurnCrash
 			}
+		case core.TurnCompleteState, core.TurnError, core.TurnStopped, core.TurnInterrupted, core.TurnCrash:
 		}
 		at := i
 		if state.State == core.TurnCrash || state.State == core.TurnRunning {

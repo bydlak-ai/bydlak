@@ -59,7 +59,7 @@ func evidenceTree(ctx context.Context, root string) (string, error) {
 		if e != nil {
 			return "", e
 		}
-		fmt.Fprintf(h, "%d:", len(b))
+		_, _ = fmt.Fprintf(h, "%d:", len(b))
 		h.Write(b)
 	}
 	names, e := evidenceGit(ctx, root, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
@@ -75,9 +75,9 @@ func evidenceTree(ctx context.Context, root string) (string, error) {
 		}
 		path := filepath.Join(root, string(name))
 		info, e := os.Lstat(path)
-		fmt.Fprintf(h, "%d:%s", len(name), name)
+		_, _ = fmt.Fprintf(h, "%d:%s", len(name), name)
 		if errors.Is(e, os.ErrNotExist) {
-			fmt.Fprint(h, "missing;")
+			_, _ = fmt.Fprint(h, "missing;")
 			continue
 		}
 		if e != nil {
@@ -92,11 +92,11 @@ func evidenceTree(ctx context.Context, root string) (string, error) {
 		}
 		content := sha256.New()
 		_, e = io.Copy(content, f)
-		f.Close()
+		_ = f.Close()
 		if e != nil {
 			return "", e
 		}
-		fmt.Fprintf(h, "%o:%x;", info.Mode(), content.Sum(nil))
+		_, _ = fmt.Fprintf(h, "%o:%x;", info.Mode(), content.Sum(nil))
 	}
 	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
@@ -191,7 +191,7 @@ func recordCheckEvidence(ctx context.Context, dir string, argv []string, log io.
 	if e != nil {
 		return r, e
 	}
-	defer os.Remove(f.Name())
+	defer func() { _ = os.Remove(f.Name()) }()
 	e = json.NewEncoder(f).Encode(r)
 	ce := f.Close()
 	if e != nil {

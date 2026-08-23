@@ -54,14 +54,14 @@ func TestManagedSkillsHostStartup(t *testing.T) {
 	rev1 := commit("first snapshot")
 	cache, err := managedskills.OpenPrivate(AgentConfigDir(), true)
 	must(err)
-	t.Cleanup(func() { cache.Close() })
+	t.Cleanup(func() { _ = cache.Close() })
 	for _, item := range [][2]string{{root, "demo"}, {otherRoot, "other"}, {"", "pinned"}, {"", "global"}} {
 		must(cache.Install(ctx, item[0], item[1], source, "chosen"))
 	}
 	must(cache.Pin(ctx, "", "pinned", true))
 	store, err := OpenStore(filepath.Join(t.TempDir(), "sessions.db"))
 	must(err)
-	t.Cleanup(func() { store.Close() })
+	t.Cleanup(func() { _ = store.Close() })
 	start := func() *Host {
 		t.Helper()
 		host, err := Assemble(HostConfig{Config: Config{Model: "fake"}, Store: store})
@@ -134,7 +134,7 @@ func TestManagedSkillsHostStartup(t *testing.T) {
 		t.Fatalf("unexpected feed notices: %v", notices)
 	}
 	must(os.Rename(source, source+"-offline"))
-	t.Cleanup(func() { os.Rename(source+"-offline", source) })
+	t.Cleanup(func() { _ = os.Rename(source+"-offline", source) })
 	offline := start()
 	defer offline.Cleanup()
 	afterOffline := entry(root, "demo")

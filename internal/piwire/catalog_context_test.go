@@ -18,7 +18,7 @@ func TestConfiguredCatalogContext(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		fmt.Fprint(w, `{"data":[{"id":"listed","context_length":8192,"context_source":"configured","endpoint":"spoof"}]}`)
+		_, _ = fmt.Fprint(w, `{"data":[{"id":"listed","context_length":8192,"context_source":"configured","endpoint":"spoof"}]}`)
 	}))
 	defer server.Close()
 	base := server.URL + "/v1"

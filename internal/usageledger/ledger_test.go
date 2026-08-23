@@ -35,7 +35,7 @@ func TestReplayAcrossRestartAndRepos(t *testing.T) {
 		t.Fatal(err)
 	}
 	l = open()
-	defer l.Close()
+	defer func() { _ = l.Close() }()
 	record(false)
 	e.ID = "request.2"
 	record(true)
@@ -89,7 +89,7 @@ func TestInterruptedAttempt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer l.Close()
+	defer func() { _ = l.Close() }()
 	rows, err := l.Report(ctx, Query{})
 	if err != nil || len(rows) != 1 || rows[0].Attempts != 1 || rows[0].MissingUsage != 1 || rows[0].UnknownCost != 1 {
 		t.Fatal(rows, err)
@@ -121,7 +121,7 @@ func TestConcurrentReplay(t *testing.T) {
 				t.Error(err)
 				return
 			}
-			defer l.Close()
+			defer func() { _ = l.Close() }()
 			ok, err := l.Record(context.Background(), Event{ID: "id", Repo: "repo", Model: "m", Endpoint: "e", At: time.Now()})
 			if err != nil {
 				t.Error(err)

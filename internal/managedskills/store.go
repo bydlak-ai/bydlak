@@ -41,7 +41,7 @@ func Open(path string) (*Store, error) {
 	}
 	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS managed_skills(scope TEXT NOT NULL,name TEXT NOT NULL,source TEXT NOT NULL,branch TEXT NOT NULL,revision TEXT NOT NULL,instructions TEXT NOT NULL,checked TEXT NOT NULL,updated TEXT NOT NULL,pinned INTEGER NOT NULL,prev TEXT NOT NULL DEFAULT '',prev_body TEXT NOT NULL DEFAULT '',PRIMARY KEY(scope,name))`)
 	if err != nil {
-		db.Close()
+		_ = db.Close()
 		return nil, err
 	}
 	return &Store{db}, nil
@@ -144,7 +144,7 @@ func (s *Store) list(ctx context.Context, where string, args ...any) ([]Entry, e
 	if e != nil {
 		return nil, e
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var out []Entry
 	for rows.Next() {
 		var v Entry

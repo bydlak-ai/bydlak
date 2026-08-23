@@ -31,7 +31,7 @@ func startupSkills(cwd, agentDir string, sessionStore any, logger *slog.Logger) 
 		warn("managed skills store unavailable", err)
 		return nil
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	scope, _ := managedskills.CheckoutRoot(ctx, cwd)
 	enabled, parseErr := strconv.ParseBool(os.Getenv("BYDLAK_SKILLS_AUTO_UPDATE"))

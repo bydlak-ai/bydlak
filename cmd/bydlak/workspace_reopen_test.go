@@ -102,8 +102,8 @@ func TestWorkspaceReverseReopen(t *testing.T) {
 				}
 			case <-time.After(10 * time.Second):
 				_ = cmd.Process.Kill()
-				<-done
-				t.Errorf("host in %s did not stop\n%s", dir, log)
+				err := <-done
+				t.Errorf("host in %s did not stop: %v\n%s", dir, err, log)
 			}
 		}
 		t.Cleanup(stop)

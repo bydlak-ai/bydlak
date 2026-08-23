@@ -83,10 +83,10 @@ func TestLocalLifecycle(t *testing.T) {
 	}
 	must(s.Close())
 	must(os.Rename(src, src+"-offline"))
-	t.Cleanup(func() { os.Rename(src+"-offline", src) })
+	t.Cleanup(func() { _ = os.Rename(src+"-offline", src) })
 	s, e = Open(db)
 	must(e)
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	if s.Startup(ctx, checkout) == nil {
 		t.Fatal("missing offline diagnostic")
 	}
