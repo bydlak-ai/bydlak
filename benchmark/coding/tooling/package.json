@@ -1,0 +1,5 @@
+{
+  "name": "coding-benchmark-tooling",
+  "private": true,
+  "dependencies": { "typescript": "5.9.3" }
+}
