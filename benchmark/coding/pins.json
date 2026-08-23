@@ -1,0 +1,16 @@
+{
+  "checks/pages_acceptance_test.go.txt": "115ad413010bce5f4f147b4c33b1f283befbbe09b146d857b1d6dde4eecaf105",
+  "checks/tags.test.cjs": "2e459fa798538f86e789bfdf4c76e24de65ee36948acdf26902936c49d84acd1",
+  "controls/counts.ts": "210162451df11a689963213788879b7a7905e8f64bdbd6c6adc27ac57b637434",
+  "controls/normalize.ts": "9ce3b1213e05f5f0749833bf9de5118ff3580aa4d46405b0ae9d4e57cb8c1b68",
+  "controls/pages.go.txt": "5c37a25eb948e8953101386b849ffe7392dc9596f6d911482da04f01ec9eba4b",
+  "fixtures/go-pagination/TASK.md": "24cf936cca4686e3b4d30f54529966c4b7f9cd1dde3997bb7abf5333468403ed",
+  "fixtures/go-pagination/go.mod": "a94b7253971f1f964d0d853a774bb7d163be2bc337ce4a7a3be60d85c8185466",
+  "fixtures/go-pagination/pages.go": "0edadbea92d40c9c6bc02d30015c31e490e2521db7266d6eff321004a0f5df8b",
+  "fixtures/go-pagination/pages_test.go": "48e57b7cca180327929011f6c1dba5f45a0831d9d04e12f97b2fbabd552e7971",
+  "fixtures/ts-tag-counts/TASK.md": "87e8672d7ee3e281b362067dbd3fe36100923ac918ad0951bc9f19e017af19dd",
+  "fixtures/ts-tag-counts/counts.ts": "b501d745d956ba058c303e3e232b6d16cce69bf41ecec966ea170c7d1d1ca185",
+  "fixtures/ts-tag-counts/normalize.ts": "41dd43f24e7e68009a09cefc69ae68632e8626f4f24e41f32ea759ec5cc456a3",
+  "tooling/package-lock.json": "3e3a378ef78c5770e381129aaa0642bd891d44c0680cf7415cc09e8cfb112c82",
+  "tooling/package.json": "886311c8bf9732a42ad32ae57a4179902e6897cbc6710664df107a2e50961ae4"
+}

@@ -1,0 +1,35 @@
+package pagination_test
+
+import (
+	"math"
+	"testing"
+
+	"benchmark.invalid/pagination"
+)
+
+func TestPageBoundaries(t *testing.T) {
+	for _, tc := range [][3]int{
+		{0, 0, 0}, {-8, 3, 0}, {8, -3, 0}, {1, 0, 0}, {1, 9, 1},
+		{20, 10, 2}, {21, 10, 3}, {math.MinInt, 1, 0},
+		{math.MaxInt, 1, math.MaxInt}, {math.MaxInt, 2, math.MaxInt/2 + 1},
+		{math.MaxInt, math.MaxInt, 1}, {math.MaxInt, math.MaxInt - 1, 2},
+	} {
+		if got := pagination.PageCount(tc[0], tc[1]); got != tc[2] {
+			t.Errorf("PageCount(%d, %d) = %d, want %d", tc[0], tc[1], got, tc[2])
+		}
+	}
+}
+
+func TestSmallPageCounts(t *testing.T) {
+	for total := 0; total <= 80; total++ {
+		for size := 1; size <= 30; size++ {
+			want := 0
+			for covered := 0; covered < total; covered += size {
+				want++
+			}
+			if got := pagination.PageCount(total, size); got != want {
+				t.Fatalf("PageCount(%d, %d) = %d, want %d", total, size, got, want)
+			}
+		}
+	}
+}
