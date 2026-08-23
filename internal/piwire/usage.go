@@ -123,21 +123,41 @@ func (c *usageCapture) record(event usageledger.Event, begin bool) {
 	}
 }
 
-// UsageRate is an explicitly configured flat USD price per million inclusive tokens.
 type UsageRate struct {
-	Input  *float64 `json:"input_usd_per_million"`
-	Output *float64 `json:"output_usd_per_million"`
+	Input      *float64 `json:"input_usd_per_million"`
+	Output     *float64 `json:"output_usd_per_million"`
+	CacheRead  *float64 `json:"cache_read_usd_per_million"`
+	CacheWrite *float64 `json:"cache_write_usd_per_million"`
 }
 
 func (r UsageRate) estimate(t *usageledger.Tokens) *int64 {
-	if t.InputUnknown || t.OutputUnknown || r.Input == nil || r.Output == nil || *r.Input < 0 || *r.Output < 0 {
+	if t == nil || t.InputUnknown || t.OutputUnknown || t.Input < 0 || t.Output < 0 || !validUsageRate(r.Input) || !validUsageRate(r.Output) {
 		return nil
 	}
-	n := math.Round(float64(t.Input)**r.Input + float64(t.Output)**r.Output)
+	remaining := t.Input
+	cost := float64(t.Output) * *r.Output
+	for _, tier := range []struct {
+		tokens *int64
+		rate   *float64
+	}{{t.CacheRead, r.CacheRead}, {t.CacheWrite, r.CacheWrite}} {
+		if tier.rate == nil {
+			continue
+		}
+		if !validUsageRate(tier.rate) || tier.tokens == nil || *tier.tokens < 0 || *tier.tokens > remaining {
+			return nil
+		}
+		remaining -= *tier.tokens
+		cost += float64(*tier.tokens) * *tier.rate
+	}
+	n := math.Round(cost + float64(remaining)**r.Input)
 	if math.IsNaN(n) || n < 0 || n >= math.MaxInt64 {
 		return nil
 	}
 	return new(int64(n))
+}
+
+func validUsageRate(rate *float64) bool {
+	return rate != nil && *rate >= 0 && !math.IsInf(*rate, 0)
 }
 
 // OpenRouter credits are USD-denominated; purchase fees are separate (openrouter.ai/docs/faq).
