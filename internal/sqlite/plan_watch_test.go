@@ -32,7 +32,7 @@ func TestOneShotConditionNotifiesWithoutWake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 	var calls, notifications, wakes atomic.Int32
 	scheduler := plan.NewScheduler(store, clock, func(context.Context, plan.WakeEvent) error { wakes.Add(1); return nil }, func(context.Context, string) (string, int, string, error) {
 		if calls.Add(1) == 1 {

@@ -61,7 +61,7 @@ func TestCompressionUsesSwitchedModel(t *testing.T) {
 	if switched := contextTokens(t, estimates[0], "small"); switched != before {
 		t.Fatalf("model switch changed the same input estimate: %d -> %d", before, switched)
 	}
-	if in, after := contextTokens(t, estimates[1], "small"), contextTokens(t, estimates[2], "small"); !(in < after && after < before) {
+	if in, after := contextTokens(t, estimates[1], "small"), contextTokens(t, estimates[2], "small"); in >= after || after >= before {
 		t.Fatalf("want compacted request < completion < old context, got %d, %d, %d", in, after, before)
 	}
 	if n := count(); n != 1 {

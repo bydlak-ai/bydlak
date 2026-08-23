@@ -197,7 +197,7 @@ func TestRestartBlocksUncertainSchedulerClaims(t *testing.T) {
 		t.Fatal(err)
 	}
 	s = open()
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	cutoff := time.Now().Add(time.Hour)
 	for pass := 0; pass < 2; pass++ {
 		k, err := s.ReclaimStaleKernelNodes(ctx, cutoff)

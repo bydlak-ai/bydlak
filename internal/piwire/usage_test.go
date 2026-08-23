@@ -63,11 +63,11 @@ func TestGlobalUsageDelegateRetry(t *testing.T) {
 			t.Error("missing fixture key")
 		}
 		if calls.Add(1) == 1 {
-			http.Error(w, secret, 503)
+			http.Error(w, secret, http.StatusServiceUnavailable)
 			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
-		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}],\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":2}}\n\ndata: [DONE]\n\n")
+		_, _ = fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}],\"usage\":{\"prompt_tokens\":7,\"completion_tokens\":2}}\n\ndata: [DONE]\n\n")
 	}))
 	defer server.Close()
 	cfg := Config{HasLLM: true, BaseURL: server.URL, KeyEnv: "TEST_USAGE_KEY", ProviderName: "openai", Model: "fixture"}
@@ -101,7 +101,7 @@ func TestGlobalUsageDelegateRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer l.Close()
+	defer func() { _ = l.Close() }()
 	for repo, want := range map[string]int64{repoUsageID(a): 1, repoUsageID(b): 2, "": 3} {
 		rows, err := l.Report(ctx, usageledger.Query{Repo: repo})
 		if err != nil || len(rows) != 1 {

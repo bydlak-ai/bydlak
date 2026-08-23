@@ -15,7 +15,7 @@ import (
 )
 
 func printSkillsHelp(w io.Writer) {
-	fmt.Fprintln(w, `Usage:
+	_, _ = fmt.Fprintln(w, `Usage:
   bydlak [--workspace dir] skills list
   bydlak [--workspace dir] skills install [--global] --branch <branch> <name> <checkout-or-https-url>
   bydlak [--workspace dir] skills {pin|unpin|rollback} [--global] <name>
@@ -108,7 +108,7 @@ func runSkills(ctx context.Context, workspace, agentDir string, args []string, o
 	if err != nil {
 		return fmt.Errorf("managed skills store: %w", err)
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 	switch command {
 	case "list":
 		entries, err := store.List(ctx, scope)
@@ -128,7 +128,7 @@ func runSkills(ctx context.Context, workspace, agentDir string, args []string, o
 
 func printSkillList(out io.Writer, entries []managedskills.Entry) error {
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(w, "NAME\tSTATUS\tSCOPE\tSOURCE\tBRANCH\tREVISION\tPINNED\tLAST CHECK\tLAST UPDATE")
+	_, _ = fmt.Fprintln(w, "NAME\tSTATUS\tSCOPE\tSOURCE\tBRANCH\tREVISION\tPINNED\tLAST CHECK\tLAST UPDATE")
 	seen := map[string]bool{}
 	for _, entry := range entries {
 		status := "effective"
@@ -140,7 +140,7 @@ func printSkillList(out io.Writer, entries []managedskills.Entry) error {
 		if entry.Scope != "" {
 			scope = fmt.Sprintf("checkout:%q", entry.Scope)
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%q\t%s\t%s\t%t\t%s\t%s\n", entry.Name, status, scope, entry.Source, entry.Branch, entry.Revision, entry.Pinned, entry.Checked, entry.Updated)
+		_, _ = fmt.Fprintf(w, "%s\t%s\t%s\t%q\t%s\t%s\t%t\t%s\t%s\n", entry.Name, status, scope, entry.Source, entry.Branch, entry.Revision, entry.Pinned, entry.Checked, entry.Updated)
 	}
 	return w.Flush()
 }

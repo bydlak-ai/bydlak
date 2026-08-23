@@ -73,6 +73,7 @@ func waitState(ctx context.Context, c *Conversation, state core.TurnState) func(
 	change(1)
 	return func() { change(-1) }
 }
+
 // Repair provider history without writing a tool result to the durable log.
 // A missing result proves neither that the call ran nor that it was skipped.
 func appendRecoveredConversation(dst, history []core.Message) []core.Message {

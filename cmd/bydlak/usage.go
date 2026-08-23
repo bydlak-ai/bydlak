@@ -36,7 +36,7 @@ func runUsage(w io.Writer, dir string, args []string) error {
 	if err != nil {
 		return err
 	}
-	defer l.Close()
+	defer func() { _ = l.Close() }()
 	rows, err := l.Report(context.Background(), q)
 	if err != nil {
 		return err

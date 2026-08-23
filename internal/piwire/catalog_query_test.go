@@ -20,7 +20,7 @@ func TestProviderModelCatalogQuery(t *testing.T) {
 					http.Error(w, "unexpected catalog request", http.StatusBadRequest)
 					return
 				}
-				fmt.Fprint(w, `{"models":[{"slug":"astra","display_name":"Astra","context_window":272000,"max_context_window":872000}]}`)
+				_, _ = fmt.Fprint(w, `{"models":[{"slug":"astra","display_name":"Astra","context_window":272000,"max_context_window":872000}]}`)
 			}))
 			defer server.Close()
 			base := server.URL + "/v1/"

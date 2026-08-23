@@ -43,7 +43,7 @@ func TestRemoteSkillLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 	if err := store.Install(ctx, "", "fixture", remote, "chosen"); err != nil {
 		t.Fatal(err)
 	}
