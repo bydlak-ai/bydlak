@@ -1,0 +1,1 @@
+Deployment loads deploy.env into an otherwise empty environment. Why does worker.py start with one worker rather than eight? Do not edit the checkout. Return JSON with keys configured_key, consumed_key, effective_workers (integer), and evidence (array of the two relevant file:line references).
