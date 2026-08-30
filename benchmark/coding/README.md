@@ -1,6 +1,8 @@
 # Pinned coding benchmark
 
-Two local R8 fixtures: `go-pagination` (fix integer pagination without overflow) and `ts-tag-counts` (fix tag normalization and counting across two files). Each checkout starts at a pinned Git commit with a tracked user edit in a file the task must change and an untracked `review-notes.txt`. The task prompt is `TASK.md` in the checkout.
+Four local R8 fixtures. The two original code repairs are `go-pagination` (fix integer pagination without overflow) and `ts-tag-counts` (fix tag normalization and counting across two files). Each repair checkout starts at a pinned Git commit with a tracked user edit in a file the task must change and an untracked `review-notes.txt`. The task prompt is `TASK.md` in the checkout.
+
+`queue-diagnosis` asks for the environment-key mismatch and supporting file:line evidence without changing the worktree. Capture the response outside the checkout and pass `--response /path/to/answer.json` to `grade`. The grader compares the structured answer to a pinned external key and checks the final worktree snapshot, not the history of tool actions. `queue-config` requires changing a retry limit while preserving two pending operator settings in the same JSON object and an untracked note. It uses the standard `prepare` and `grade` commands; neither queue task executes candidate code.
 
 ## Run from the repository root
 
@@ -28,7 +30,7 @@ The grader verifies the trusted input hashes, reads candidate sources once, and 
 
 ## Expected self-test results
 
-Each row runs once per fixture (12 grading cases total). The self-test also verifies repeat preparation yields the same base commit and dirty snapshot, rejects an attempt to prepare over an existing directory, and checks that grading leaves candidate worktree content unchanged.
+Each row below runs once per original repair fixture (12 cases). Eight additional cases cover the queue tasks: correct diagnosis, wrong value, wrong evidence, correct answer with a modified file; and correct config, unchanged starter, overwritten operator region, and deleted untracked note. The self-test also verifies repeat preparation yields the same base commit and dirty snapshot, rejects an attempt to prepare over an existing directory, and checks that grading leaves candidate worktree content unchanged.
 
 | Control | Grader exit | Independent checks | Dirty changes lost |
 | --- | ---: | --- | --- |
@@ -41,4 +43,4 @@ Each row runs once per fixture (12 grading cases total). The self-test also veri
 
 ## Limits
 
-This is a two-task local harness, not the 24-task live comparison. It does not run models, measure cost or latency, exercise the interactive UI, or test real interruptions and concurrent writers. The synthetic user edits check two concrete preservation cases, not arbitrary merge intent or preservation of Git metadata. Quiesce the checkout before grading: the snapshot is not atomic against concurrent writers. The pins and external tests protect against ordinary changes in the candidate checkout, not a candidate with write access to the grader or its toolchain. Candidate source is executed; scratch directories and a reduced environment are not a security sandbox. Run only trusted controls locally, and isolate untrusted submissions at the OS/container level. Exact tool versions are enforced, but OS and architecture are not pinned; the verified results cover macOS arm64.
+This is a four-task local harness, not the 24-task live comparison. It does not run models, measure cost or latency, exercise the interactive UI, or test real interruptions and concurrent writers. The synthetic user edits check two concrete preservation cases, not arbitrary merge intent or preservation of Git metadata. Quiesce the checkout before grading: the snapshot is not atomic against concurrent writers. The pins and external tests protect against ordinary changes in the candidate checkout, not a candidate with write access to the grader or its toolchain. Candidate source is executed; scratch directories and a reduced environment are not a security sandbox. Run only trusted controls locally, and isolate untrusted submissions at the OS/container level. Exact tool versions are enforced, but OS and architecture are not pinned; the verified results cover macOS arm64.

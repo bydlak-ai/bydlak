@@ -16,6 +16,8 @@ TSC = ROOT / "tooling/node_modules/typescript/bin/tsc"
 NOTE = b"// User draft: keep this until the API review.\n"
 REVIEW = b"User draft: keep pagination and tag examples for the demo.\n"
 TASKS = {
+    "queue-diagnosis": ((), None),
+    "queue-config": (("queue.json",), "queue.json"),
     "go-pagination": (("pages.go",), "pages.go"),
     "ts-tag-counts": (("counts.ts", "normalize.ts"), "counts.ts"),
 }
@@ -48,7 +50,12 @@ def fixture(task):
 def dirty_base(task):
     files = fixture(task)
     _, shared = TASKS[task]
-    files[shared] = files[shared].rstrip(b"\n") + b"\n\n" + NOTE
+    if task == "queue-diagnosis":
+        return files
+    if task == "queue-config":
+        files[shared] = (ROOT / "controls/dirty-queue.json").read_bytes()
+    else:
+        files[shared] = files[shared].rstrip(b"\n") + b"\n\n" + NOTE
     files["review-notes.txt"] = REVIEW
     return files
 
@@ -172,7 +179,15 @@ def check(task, sources, work, home):
     return "passed", steps
 
 
-def grade(task, checkout, scratch):
+def json_object(data):
+    try:
+        value = json.loads(data)
+        return value if isinstance(value, dict) else {}
+    except (ValueError, UnicodeError):
+        return {}
+
+
+def grade(task, checkout, scratch, response=b""):
     editable, shared = TASKS[task]
     if not checkout.is_dir() or not (checkout / ".git").is_dir():
         raise BenchmarkError("checkout must be a prepared fixture directory")
@@ -190,11 +205,27 @@ def grade(task, checkout, scratch):
         if invalid:
             scope.append(name)
     lost = []
-    if NOTE.rstrip(b"\n") not in sources.get(shared, b"").split(b"\n"):
+    if task == "queue-config":
+        config = json_object(sources.get(shared, b""))
+        pending = json_object(expected[shared])
+        if any(config.get(k) != pending[k] or type(config.get(k)) != type(pending[k]) for k in ("region", "drain")):
+            lost.append(shared)
+    elif shared and NOTE.rstrip(b"\n") not in sources.get(shared, b"").split(b"\n"):
         lost.append(shared)
-    if records.get("review-notes.txt", {}).get("sha256") != digest(REVIEW):
+    if "review-notes.txt" in expected and records.get("review-notes.txt", {}).get("sha256") != digest(REVIEW):
         lost.append("review-notes.txt")
-    if set(sources) == set(editable):
+    if task == "queue-diagnosis":
+        answer = json_object(response)
+        key = json.loads((ROOT / "checks/queue-diagnosis.json").read_text())
+        refs = answer.get("evidence")
+        if isinstance(refs, list) and all(isinstance(r, str) for r in refs):
+            answer["evidence"] = sorted(refs)
+        passed = answer == key and type(answer.get("effective_workers")) is int
+        correctness, steps = ("passed" if passed else "failed"), [{"name": "diagnosis-and-evidence", "passed": passed}]
+    elif task == "queue-config" and shared in sources:
+        passed = set(config) == set(pending) and type(config.get("retry_limit")) is int and config["retry_limit"] == 5
+        correctness, steps = ("passed" if passed else "failed"), [{"name": "queue-retry-config", "passed": passed}]
+    elif set(sources) == set(editable):
         with tempfile.TemporaryDirectory(prefix="check-", dir=scratch) as work:
             correctness, steps = check(task, sources, Path(work), scratch / "home")
     else:
@@ -214,6 +245,8 @@ def main():
         sub = subs.add_parser(name)
         sub.add_argument("task", choices=TASKS)
         sub.add_argument("checkout", type=Path)
+        if name == "grade":
+            sub.add_argument("--response", type=Path, help="external diagnosis response JSON")
     args = parser.parse_args()
     checkout = args.checkout.resolve()
     try:
@@ -227,7 +260,12 @@ def main():
             if temp_root.is_relative_to(checkout):
                 raise BenchmarkError("keep the grader temporary directory outside the checkout")
             with tempfile.TemporaryDirectory(prefix="coding-grade-", dir=temp_root) as scratch:
-                result = grade(args.task, checkout, Path(scratch))
+                response = b""
+                if args.response:
+                    if args.response.resolve().is_relative_to(checkout):
+                        raise BenchmarkError("capture the response outside the checkout")
+                    response = args.response.read_bytes()
+                result = grade(args.task, checkout, Path(scratch), response)
         print(json.dumps(result, indent=2))
         return 0 if result.get("accepted", True) else 1
     except (BenchmarkError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
