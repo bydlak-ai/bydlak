@@ -72,6 +72,7 @@ type Server struct {
 	// Commands lists the available slash commands for the composer's popup.
 	// Wired by the host to the agent's template loader; nil disables the route.
 	Commands func() []CommandInfo
+	Skills   []SkillInfo
 	// Root is the workspace the file routes resolve against (the same root
 	// the session's tools use), so a surface the agent presented with show
 	// is fetchable back by the panel that renders it. Empty disables the
@@ -239,6 +240,7 @@ func (s *Server) Handler() http.Handler {
 	if s.Commands != nil {
 		mux.HandleFunc("GET /api/commands", s.handleCommands)
 	}
+	mux.HandleFunc("GET /api/skills", sameOrigin(s.handleSkills))
 	if s.Missions != nil {
 		mux.HandleFunc("GET /api/sessions/{id}/mission", sameOrigin(s.handleMission))
 		mux.HandleFunc("POST /api/sessions/{id}/mission", sameOrigin(s.handleMission))

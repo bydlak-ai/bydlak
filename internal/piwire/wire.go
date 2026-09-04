@@ -61,6 +61,7 @@ type Host struct {
 	// defaults and the gateway's settings routes stay disabled.
 	Settings     *settings.Store
 	ModelCatalog setmodel.Catalog
+	Skills       []pi.Skill
 
 	store   ports.SessionStore
 	logger  *slog.Logger
@@ -305,7 +306,7 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	// top engine only (the scheduler's wakes reuse it). Children get none.
 	topOpts.Mind = theMind
 
-	eng, err := pi.NewEngine(topOpts)
+	eng, skills, err := pi.NewEngine(topOpts)
 	if err != nil {
 		if theMind != nil {
 			theMind.Close()
@@ -324,7 +325,7 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	}
 	assembled = true
 	return &Host{
-		Engine: eng, Cleanup: cleanup, Settings: prefs, ModelCatalog: catalog,
+		Engine: eng, Cleanup: cleanup, Settings: prefs, ModelCatalog: catalog, Skills: skills,
 		store: cfg.Store, logger: cfg.Logger, approve: cfg.Approve, usage: capture, repo: repo,
 	}, nil
 }

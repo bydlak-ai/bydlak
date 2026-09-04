@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -173,7 +174,16 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 	// Jobs are keyed by workspace root (= this process's cwd, same as the
 	// toolset); the ✕ on a running job in the UI lands here. cwd was resolved
 	// above when taking the directory lock.
+	skills := make([]gateway.SkillInfo, 0, len(host.Skills))
+	for _, skill := range host.Skills {
+		skills = append(skills, gateway.SkillInfo{
+			Name: skill.Name, Description: skill.Description,
+			Scope: string(skill.Scope), ManualOnly: skill.DisableModelInvocation,
+		})
+	}
+	slices.SortFunc(skills, func(a, b gateway.SkillInfo) int { return strings.Compare(a.Name, b.Name) })
 	gw := &gateway.Server{
+		Skills:       skills,
 		Missions:     missions,
 		Engine:       host.Engine,
 		Store:        store,

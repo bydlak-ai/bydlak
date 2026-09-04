@@ -127,7 +127,7 @@ func (o Options) DistillerModel() string {
 // specific working directory. The tools' path base, the prompt's cwd, and the
 // auto-loaded context files/skills all derive from root, so a delegated child
 // granted a different repo (Grant.Env.Path) genuinely operates there.
-func (o Options) buildForRoot(root string) (engine.Config, ports.ToolRuntime, error) {
+func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports.ToolRuntime, error) {
 	var rt ports.ToolRuntime
 	reg, err := coding.NewRuntime(root)
 	if err != nil {
@@ -165,7 +165,7 @@ func (o Options) buildForRoot(root string) (engine.Config, ports.ToolRuntime, er
 		Cwd:          root,
 		Tools:        infos,
 		ContextFiles: loadContextFiles(root),
-		Skills:       o.skillsForRoot(root),
+		Skills:       skills,
 	})
 	maxIter := o.MaxIterations
 	if maxIter == 0 {
@@ -255,13 +255,14 @@ func jobsInjector(root string) func(context.Context, core.SessionID) ([]core.Seg
 // coding toolset, the assembled prompt, project context, skills, the pi
 // compaction policy and summarizer, reasoning and cache hints, and nil approval
 // (full-privileges; opt into gating via Options.Approval).
-func NewEngine(o Options) (*engine.Engine, error) {
+func NewEngine(o Options) (*engine.Engine, []Skill, error) {
 	if o.ProviderForRoot != nil {
 		o.Provider = o.ProviderForRoot(o.Cwd, o.Provider)
 	}
-	cfg, reg, err := o.buildForRoot(o.Cwd)
+	skills := o.skillsForRoot(o.Cwd)
+	cfg, reg, err := o.buildForRoot(o.Cwd, skills)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if o.CompletionEvidence != nil {
 		cfg.CompletionEvidence = func(ctx context.Context) *core.CheckEvidence { return o.CompletionEvidence(ctx, o.Cwd) }
@@ -275,7 +276,7 @@ func NewEngine(o Options) (*engine.Engine, error) {
 		// Compose delegation tools onto the coding (+ MCP/extension) toolset.
 		rt = tool.Multi(rt, o.ExtraTools)
 	}
-	return engine.New(o.Provider, rt, o.Store, o.Clock, cfg, o.engineOptions(o.Cwd)...), nil
+	return engine.New(o.Provider, rt, o.Store, o.Clock, cfg, o.engineOptions(o.Cwd)...), skills, nil
 }
 
 // NewAgent builds the pi coding agent as an BydlakAgent. Each delegation gets its
@@ -285,7 +286,7 @@ func NewEngine(o Options) (*engine.Engine, error) {
 func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error) {
 	// Validate the build-time root up front so a misconfigured host fails at
 	// registration, not on first delegation.
-	if _, _, err := o.buildForRoot(o.Cwd); err != nil {
+	if _, _, err := o.buildForRoot(o.Cwd, o.skillsForRoot(o.Cwd)); err != nil {
 		return nil, err
 	}
 	factory := func(g agent.Grant) (*engine.Engine, error) {
@@ -304,7 +305,7 @@ func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error
 		if o.ProviderForRoot != nil {
 			child.Provider = o.ProviderForRoot(root, o.Provider)
 		}
-		childCfg, childReg, err := child.buildForRoot(root)
+		childCfg, childReg, err := child.buildForRoot(root, child.skillsForRoot(root))
 		if err != nil {
 			return nil, err
 		}

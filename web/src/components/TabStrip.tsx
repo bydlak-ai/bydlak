@@ -27,7 +27,7 @@ export interface TabInfo {
   busy: boolean;
   /** What the tab holds: an agent chat (default), an opened surface, a
    *  machine-spawned run's transcript, a terminal (job tail / shell), the
-   *  agent activity view, session history, or the
+   *  project view, session history, or the
    *  settings panel. */
   kind?:
     | "chat"
@@ -278,9 +278,9 @@ export function HistoryButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-export function ActivityButton({ onOpen }: { onOpen: () => void }) {
+export function ProjectButton({ onOpen }: { onOpen: () => void }) {
   return (
-    <IconButton title="Agent activity" onClick={onOpen}>
+    <IconButton title="Project" onClick={onOpen}>
       <Activity size={13} />
     </IconButton>
   );
