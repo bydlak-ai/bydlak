@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
-import { ActivityView } from "./components/ActivityView";
+import { ProjectView } from "./components/ProjectView";
 import { ChatTab } from "./components/ChatTab";
 import { HistoryView } from "./components/HistoryView";
 import { RunView, type RunRef } from "./components/RunView";
@@ -1043,7 +1043,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
                 onBusy={(busy) => patchTab(tab.key, { busy })}
               />
             ) : tab.kind === "activity" ? (
-              <ActivityView
+              <ProjectView
                 onOpenChat={(chat) =>
                   openSession({ id: chat, title: "", updated_at: 0 })
                 }

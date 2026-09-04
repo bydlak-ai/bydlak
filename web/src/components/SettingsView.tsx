@@ -17,6 +17,7 @@ import { ensureNotifyPermission } from "@/lib/notify";
 import { setSetting, useSettings } from "@/lib/settings";
 import { setTheme, useTheme } from "@/lib/theme";
 import { THEMES } from "@/lib/themes";
+import { PanelNavigation } from "./PanelNavigation";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderSettings } from "./ProviderSettings";
 import { SecretsSettings } from "./SecretsSettings";
@@ -233,106 +234,69 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
     .filter((s) => s.rows.length > 0);
 
   return (
-    <div className="@container flex min-h-0 min-w-0 flex-1 bg-canvas">
-      {/* In a narrow split pane the cards get all the room — the sidebar is
-          navigation chrome, not content. */}
-      <aside className="hidden w-56 shrink-0 flex-col gap-3 border-r border-line/50 px-3 py-4 @[32rem]:flex">
-        <div className="flex items-center gap-2.5 px-1">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-card text-[12px] font-medium text-bright">
-            A
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-[12.5px] text-bright">Bydlak</span>
-            <span className="block truncate text-[11px] text-faint">
-              Local workspace
+    <PanelNavigation
+      label="Settings"
+      pages={PAGES}
+      selected={searching ? null : page}
+      onSelect={setPage}
+      sidebar={(
+        <>
+          <div className="flex items-center gap-2.5 px-1">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-card text-[12px] font-medium text-bright">
+              A
             </span>
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 rounded-md border border-line/60 px-2.5 py-1.5">
-          <Search size={12} className="shrink-0 text-faint" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search settings"
-            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-bright outline-none placeholder:text-faint"
-          />
-        </div>
-
-        <nav className="flex flex-col gap-0.5">
-          {PAGES.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setPage(id)}
-              className={`flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] ${
-                page === id && !searching
-                  ? "bg-hover text-bright"
-                  : "text-muted hover:bg-hover hover:text-bright"
-              }`}
-            >
-              <Icon size={13} className="shrink-0 text-muted" />
-              {label}
-            </button>
-          ))}
-        </nav>
-      </aside>
-
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-2xl px-4 py-5 @[32rem]:px-8 @[32rem]:py-6">
-          {/* The sidebar disappears in a narrow pane; these pills are the
-              page switcher there. */}
-          <div className="mb-4 flex gap-1 @[32rem]:hidden">
-            {PAGES.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setPage(id)}
-                className={`cursor-pointer rounded-md px-2.5 py-1 text-[12px] ${
-                  page === id && !searching
-                    ? "bg-hover text-bright"
-                    : "text-muted hover:bg-hover hover:text-bright"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+            <span className="min-w-0">
+              <span className="block truncate text-[12.5px] text-bright">Bydlak</span>
+              <span className="block truncate text-[11px] text-faint">
+                Local workspace
+              </span>
+            </span>
           </div>
 
-          {showGeneral && visible.length === 0 && searching && (
-            <div className="flex items-center gap-2 text-[12.5px] text-faint">
-              <SlidersHorizontal size={13} />
-              No settings match “{query.trim()}”
-            </div>
-          )}
-          {showGeneral && visible.map((section) => (
-            <div key={section.label} className="mb-6">
-              <div className="mb-2 px-1 text-[12px] text-muted select-none">
-                {section.label}
-              </div>
-              <div className="divide-y divide-line/30 overflow-hidden rounded-xl bg-card/50">
-                {section.rows.map((row) => (
-                  <div
-                    key={row.title}
-                    className="flex items-center justify-between gap-6 px-4 py-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-[13px] text-bright">{row.title}</div>
-                      <div className="mt-0.5 text-[12px] text-muted">
-                        {row.description}
-                      </div>
-                    </div>
-                    <div className="shrink-0">{row.control}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-          {showProvider && <ProviderSettings query={query} />}
-          {showSecrets && <SecretsSettings query={query} />}
+          <div className="flex items-center gap-2 rounded-md border border-line/60 px-2.5 py-1.5">
+            <Search size={12} className="shrink-0 text-faint" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search settings"
+              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-bright outline-none placeholder:text-faint"
+            />
+          </div>
+        </>
+      )}
+    >
+      {showGeneral && visible.length === 0 && searching && (
+        <div className="flex items-center gap-2 text-[12.5px] text-faint">
+          <SlidersHorizontal size={13} />
+          No settings match “{query.trim()}”
         </div>
-      </div>
-    </div>
+      )}
+      {showGeneral && visible.map((section) => (
+        <div key={section.label} className="mb-6">
+          <div className="mb-2 px-1 text-[12px] text-muted select-none">
+            {section.label}
+          </div>
+          <div className="divide-y divide-line/30 overflow-hidden rounded-xl bg-card/50">
+            {section.rows.map((row) => (
+              <div
+                key={row.title}
+                className="flex items-center justify-between gap-6 px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <div className="text-[13px] text-bright">{row.title}</div>
+                  <div className="mt-0.5 text-[12px] text-muted">
+                    {row.description}
+                  </div>
+                </div>
+                <div className="shrink-0">{row.control}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+      {showProvider && <ProviderSettings query={query} />}
+      {showSecrets && <SecretsSettings query={query} />}
+    </PanelNavigation>
   );
 }
 
