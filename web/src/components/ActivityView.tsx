@@ -9,7 +9,6 @@ import {
   type StandingTask,
 } from "@/lib/api";
 import { subscribeActivity } from "@/lib/activity";
-import { fetchSkills, type Skill } from "@/lib/skills";
 
 function age(ms: number): string {
   const sec = Math.max(0, (Date.now() - ms) / 1000);
@@ -83,81 +82,41 @@ export function ActivityView({
   };
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-2xl px-4 py-4">
-          <h2 className="mb-3 text-sm font-medium text-text">Agent activity</h2>
-          {activity === null ? (
-            <div className="text-faint">Loading activity…</div>
-          ) : (
-            <>
-              <Section label="Standing obligations">
-                {activity.standing.length === 0 && (
-                  <div className="text-[12px] text-faint">None</div>
-                )}
-                {activity.standing.map((t) => (
-                  <StandingRow
-                    key={t.node}
-                    task={t}
-                    onOpen={onOpenPlan ? () => onOpenPlan(t.node) : undefined}
-                    onOpenChat={t.chat ? () => onOpenChat(t.chat!) : undefined}
-                    onCancel={() => cancel(t.node)}
-                  />
-                ))}
-              </Section>
-              <Section label="Recent runs">
-                {activity.runs.length === 0 && (
-                  <div className="text-[12px] text-faint">None</div>
-                )}
-                {activity.runs.map((r) => (
-                  <RunRow
-                    key={r.id}
-                    run={r}
-                    onOpen={() => onOpenChat(r.chat)}
-                    onStop={() => stop(r)}
-                  />
-                ))}
-              </Section>
-            </>
-          )}
-          <Section label="Available skills">
-            <AvailableSkills />
+    <>
+      {activity === null ? (
+        <div className="text-faint">Loading activity…</div>
+      ) : (
+        <>
+          <Section label="Standing obligations">
+            {activity.standing.length === 0 && (
+              <div className="text-[12px] text-faint">None</div>
+            )}
+            {activity.standing.map((t) => (
+              <StandingRow
+                key={t.node}
+                task={t}
+                onOpen={onOpenPlan ? () => onOpenPlan(t.node) : undefined}
+                onOpenChat={t.chat ? () => onOpenChat(t.chat!) : undefined}
+                onCancel={() => cancel(t.node)}
+              />
+            ))}
           </Section>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AvailableSkills() {
-  const [skills, setSkills] = useState<Skill[] | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    const request = new AbortController();
-    fetchSkills(request.signal).then(setSkills).catch(() => {
-      if (!request.signal.aborted) setFailed(true);
-    });
-    return () => request.abort();
-  }, []);
-
-  if (failed) return <p role="alert" className="text-[12px] text-red">Could not load skills.</p>;
-  if (skills === null) return <p role="status" className="text-[12px] text-faint">Loading skills…</p>;
-  if (skills.length === 0) return <p className="text-[12px] text-faint">No skills available.</p>;
-
-  return (
-    <ul className="space-y-1">
-      {skills.map((skill) => (
-        <li key={`${skill.scope}:${skill.name}`} className="rounded-md border border-line/60 px-2.5 py-1.5">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="min-w-0 break-words text-[12.5px] text-text">{skill.name}</span>
-            <span className="text-[11.5px] text-muted">{skill.scope === "global" ? "Global" : "Local"}</span>
-            {skill.manualOnly && <span className="text-[11.5px] text-muted">Manual only</span>}
-          </div>
-          {skill.description && <p className="break-words text-[11.5px] text-muted">{skill.description}</p>}
-        </li>
-      ))}
-    </ul>
+          <Section label="Recent runs">
+            {activity.runs.length === 0 && (
+              <div className="text-[12px] text-faint">None</div>
+            )}
+            {activity.runs.map((r) => (
+              <RunRow
+                key={r.id}
+                run={r}
+                onOpen={() => onOpenChat(r.chat)}
+                onStop={() => stop(r)}
+              />
+            ))}
+          </Section>
+        </>
+      )}
+    </>
   );
 }
 
