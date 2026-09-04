@@ -28,8 +28,10 @@ func ManagedSkillsSnapshot(cwd, scope string, entries []managedskills.Entry) fun
 			DisableModelInvocation: strings.EqualFold(fm["disable-model-invocation"], "true"),
 		}
 		if entry.Scope == "" {
+			skill.Scope = SkillGlobal
 			global[entry.Name] = skill
 		} else {
+			skill.Scope = SkillLocal
 			if local[entry.Scope] == nil {
 				local[entry.Scope] = map[string]Skill{}
 			}

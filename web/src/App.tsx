@@ -24,7 +24,7 @@ const TerminalView = lazyPanel(() =>
   import("./components/TerminalView").then((m) => ({ default: m.TerminalView })),
 );
 import {
-  ActivityButton,
+  ProjectButton,
   GlobalActions,
   HistoryButton,
   SettingsButton,
@@ -161,10 +161,10 @@ function termTab(key: number, pane: number, term: TermRef): TabState {
   };
 }
 
-function activityTab(key: number, pane: number): TabState {
+function projectTab(key: number, pane: number): TabState {
   return {
     key,
-    title: "Agent activity",
+    title: "Project",
     busy: false,
     kind: "activity",
     resumeId: null,
@@ -672,10 +672,8 @@ export default function App({ workspace }: { workspace: Workspace }) {
       );
   }, [openSingleton]);
 
-  /** The agent activity view as a singleton tab — one place to see every
-   *  standing obligation and recent run across all chats. */
-  const openActivityTab = useCallback(
-    () => openSingleton((t) => t.kind === "activity", activityTab),
+  const openProjectTab = useCallback(
+    () => openSingleton((t) => t.kind === "activity", projectTab),
     [openSingleton],
   );
 
@@ -794,7 +792,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
             openFilesTab();
             return;
           case "activity":
-            openActivityTab();
+            openProjectTab();
             return;
           case "history":
             openHistoryTab();
@@ -834,7 +832,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
       openShellBeside,
       openBrowserTab,
       openFilesTab,
-      openActivityTab,
+      openProjectTab,
       openHistoryTab,
       openSettingsTab,
     ],
@@ -978,7 +976,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
               pane === leadingPane ? (
                 <>
                   <HistoryButton onOpen={openHistoryTab} />
-                  <ActivityButton onOpen={openActivityTab} />
+                  <ProjectButton onOpen={openProjectTab} />
                   <SettingsButton onOpen={openSettingsTab} />
                 </>
               ) : undefined
