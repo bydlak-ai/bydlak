@@ -117,7 +117,9 @@ func TestMissionHostRestart(t *testing.T) {
 		stop := func() {
 			if cmd.Process != nil {
 				_ = cmd.Process.Kill()
-				_ = <-done
+				if err := <-done; err == nil {
+					t.Errorf("fixture host exited normally instead of being interrupted")
+				}
 				cmd.Process = nil
 			}
 		}
