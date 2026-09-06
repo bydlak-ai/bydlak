@@ -10,6 +10,8 @@ type MissionCriterion struct {
 	Requires              []string
 	Optional              bool
 	Blocker, WaitFor      string
+	Create                *MissionFileCreate `json:",omitempty"`
+	Publish               *MissionRefUpdate  `json:",omitempty"`
 }
 
 type MissionEvidence struct {
@@ -32,6 +34,7 @@ type MissionWork struct {
 	ID, Criterion string
 	State         MissionWorkState
 	WaitFor       string
+	Drafted       *MissionFileCreate `json:",omitempty"`
 }
 
 type MissionSnapshot struct {
