@@ -78,6 +78,7 @@ type Server struct {
 	// file routes.
 	Root          string
 	CheckEvidence func(context.Context) CheckEvidence
+	Missions      *plan.MissionService
 	// Secrets is the managed-secret vault behind the Settings tab's CRUD
 	// routes (list/upsert/delete). Wired by the host to internal/secret's
 	// Store; nil disables the routes.
@@ -237,6 +238,10 @@ func (s *Server) Handler() http.Handler {
 	}
 	if s.Commands != nil {
 		mux.HandleFunc("GET /api/commands", s.handleCommands)
+	}
+	if s.Missions != nil {
+		mux.HandleFunc("GET /api/sessions/{id}/mission", sameOrigin(s.handleMission))
+		mux.HandleFunc("POST /api/sessions/{id}/mission", sameOrigin(s.handleMission))
 	}
 	if s.Store != nil {
 		mux.HandleFunc("GET /api/sessions", s.handleSessions)

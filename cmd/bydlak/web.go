@@ -23,6 +23,7 @@ import (
 	"github.com/michalbe/bydlak/internal/engine"
 	"github.com/michalbe/bydlak/internal/gateway"
 	"github.com/michalbe/bydlak/internal/piwire"
+	"github.com/michalbe/bydlak/internal/plan"
 	"github.com/michalbe/bydlak/internal/secret"
 	"github.com/michalbe/bydlak/internal/settings"
 	"github.com/michalbe/bydlak/internal/tool/codingspec"
@@ -95,7 +96,21 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		}
 	}
 
+	var missions *plan.MissionService
 	if primary {
+		if cwd != "" {
+			missions, err = plan.NewMissionService(store, cwd, !approve && os.Getenv("BYDLAK_MISSIONS") == "1", piwire.MissionDrafter(cfg))
+			if err != nil {
+				return fmt.Errorf("mission workspace: %w", err)
+			}
+			missionCtx, cancelMissions := context.WithCancel(ctx)
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				missions.Run(missionCtx, piwire.NewLogger())
+			}()
+			defer func() { cancelMissions(); <-done }()
+		}
 		// Retire runs a previous instance left active when it died: a delegated
 		// child or scheduler wake that never reached its end-of-turn defer would
 		// otherwise spin forever in the activity feed. Holding the directory lock
@@ -159,6 +174,7 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 	// toolset); the ✕ on a running job in the UI lands here. cwd was resolved
 	// above when taking the directory lock.
 	gw := &gateway.Server{
+		Missions:     missions,
 		Engine:       host.Engine,
 		Store:        store,
 		NewSessionID: piwire.NewSessionID,

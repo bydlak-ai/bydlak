@@ -232,7 +232,7 @@ CREATE INDEX IF NOT EXISTS idx_outbox_undelivered ON outbox(delivered_at) WHERE 
 			}
 		}
 	}
-	return nil
+	return s.migrateMissions(ctx)
 }
 
 // tableColumns probes a table's existing columns for the forward-only ALTER
