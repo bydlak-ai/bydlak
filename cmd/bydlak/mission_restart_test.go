@@ -117,7 +117,7 @@ func TestMissionHostRestart(t *testing.T) {
 		stop := func() {
 			if cmd.Process != nil {
 				_ = cmd.Process.Kill()
-				<-done
+				_ = <-done
 				cmd.Process = nil
 			}
 		}
