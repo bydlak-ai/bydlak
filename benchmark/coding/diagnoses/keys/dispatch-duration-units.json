@@ -1,0 +1,13 @@
+{
+  "api_unit": "milliseconds",
+  "configured_seconds": 30,
+  "effective_milliseconds": 1,
+  "evidence": [
+    "dispatch.json:2",
+    "poller.mjs:4",
+    "poller.mjs:6",
+    "node-timer-contract.md:2",
+    "node-timer-contract.md:3",
+    "staging.log:2"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "evidence": [
+    "sender.py:2",
+    "billing-contract.md:2",
+    "billing.log:1",
+    "billing.log:2"
+  ],
+  "first_key": "invoice:ord-418:1",
+  "order_id": "ord-418",
+  "retry_key": "invoice:ord-418:2",
+  "stable_input": "id"
+}
