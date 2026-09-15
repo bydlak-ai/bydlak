@@ -1,0 +1,4 @@
+{
+  "idlePollSeconds": 30,
+  "maxBatchSize": 50
+}

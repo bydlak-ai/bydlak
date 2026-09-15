@@ -1,0 +1,87 @@
+{
+  "catalog-locale-cache": {
+    "negative": {
+      "cache_key": "product-page:mug-12:en-GB"
+    },
+    "positive": {
+      "cache_key": "product-page:mug-12",
+      "evidence": [
+        "requests.log:2",
+        "requests.log:1",
+        "catalog.rb:4",
+        "catalog.rb:3",
+        "catalog.rb:2"
+      ],
+      "requested_locale": "en-GB",
+      "served_locale": "fr-FR",
+      "sku": "mug-12"
+    }
+  },
+  "daily-sales-cutoff": {
+    "negative": {
+      "required_end_utc": "2026-03-03T07:00:00Z"
+    },
+    "positive": {
+      "evidence": [
+        "orders.csv:3",
+        "report.py:5",
+        "report.py:4",
+        "store.ini:2"
+      ],
+      "order_id": "A81",
+      "query_end_utc": "2026-03-03T00:00:00Z",
+      "required_end_utc": "2026-03-03T08:00:00Z"
+    }
+  },
+  "dispatch-duration-units": {
+    "negative": {
+      "effective_milliseconds": 30
+    },
+    "positive": {
+      "api_unit": "milliseconds",
+      "configured_seconds": 30,
+      "effective_milliseconds": 1,
+      "evidence": [
+        "staging.log:2",
+        "node-timer-contract.md:3",
+        "node-timer-contract.md:2",
+        "poller.mjs:6",
+        "poller.mjs:4",
+        "dispatch.json:2"
+      ]
+    }
+  },
+  "invoice-retry-duplicate": {
+    "negative": {
+      "retry_key": "invoice:ord-418:1"
+    },
+    "positive": {
+      "evidence": [
+        "billing.log:2",
+        "billing.log:1",
+        "billing-contract.md:2",
+        "sender.py:2"
+      ],
+      "first_key": "invoice:ord-418:1",
+      "order_id": "ord-418",
+      "retry_key": "invoice:ord-418:2",
+      "stable_input": "id"
+    }
+  },
+  "shipment-join-drop": {
+    "negative": {
+      "parcel_id": "P122"
+    },
+    "positive": {
+      "evidence": [
+        "parcels.csv:3",
+        "export.sql:3",
+        "export-contract.md:3",
+        "export-contract.md:2"
+      ],
+      "join_type": "INNER",
+      "missing_column": "p.carrier_id",
+      "parcel_id": "P121"
+    }
+  }
+}

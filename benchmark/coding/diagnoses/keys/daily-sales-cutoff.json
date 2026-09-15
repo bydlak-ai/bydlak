@@ -1,0 +1,11 @@
+{
+  "evidence": [
+    "store.ini:2",
+    "report.py:4",
+    "report.py:5",
+    "orders.csv:3"
+  ],
+  "order_id": "A81",
+  "query_end_utc": "2026-03-03T00:00:00Z",
+  "required_end_utc": "2026-03-03T08:00:00Z"
+}

@@ -1,0 +1,2 @@
+09:00:01 order=ord-418 attempt=1 key=invoice:ord-418:1 draft=d781 committed client=timeout
+09:00:07 order=ord-418 attempt=2 key=invoice:ord-418:2 draft=d782 committed client=201
