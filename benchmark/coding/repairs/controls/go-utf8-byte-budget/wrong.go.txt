@@ -1,0 +1,14 @@
+package fixture
+
+func PrefixWithinBytes(s string, budget int) string {
+	if budget <= 0 {
+		return ""
+	}
+	if budget >= len(s) {
+		return s
+	}
+	for budget > 1 && s[budget]&0xc0 == 0x80 {
+		budget--
+	}
+	return s[:budget]
+}

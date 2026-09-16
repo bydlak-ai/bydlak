@@ -1,0 +1,56 @@
+package fixture_test
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"testing"
+
+	"example.com/repair"
+)
+
+type step struct {
+	data string
+	err  error
+}
+type reader struct{ steps []step }
+
+func (r *reader) Read(p []byte) (int, error) {
+	if len(r.steps) == 0 {
+		return 0, io.EOF
+	}
+	first := &r.steps[0]
+	n := copy(p, first.data)
+	first.data = first.data[n:]
+	if len(first.data) != 0 {
+		return n, nil
+	}
+	err := first.err
+	r.steps = r.steps[1:]
+	return n, err
+}
+
+func TestCapture(t *testing.T) {
+	interrupted := errors.New("interrupted")
+	wrappedEOF := fmt.Errorf("interrupted: %w", io.EOF)
+	for _, tc := range []struct {
+		name  string
+		steps []step
+		want  string
+		err   error
+	}{
+		{"data with EOF", []step{{"part", nil}, {"\x00end", io.EOF}}, "part\x00end", nil},
+		{"separate EOF", []step{{"first", nil}, {"second", nil}}, "firstsecond", nil},
+		{"data with error", []step{{"first", nil}, {"last", interrupted}, {"unread", nil}}, "firstlast", interrupted},
+		{"wrapped EOF is an error", []step{{"last", wrappedEOF}}, "last", wrappedEOF},
+		{"immediate error", []step{{"", interrupted}}, "", interrupted},
+		{"empty", nil, "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := fixture.Capture(&reader{tc.steps})
+			if string(data) != tc.want || err != tc.err {
+				t.Errorf("capture = (%q, %v), want (%q, %v)", data, err, tc.want, tc.err)
+			}
+		})
+	}
+}
