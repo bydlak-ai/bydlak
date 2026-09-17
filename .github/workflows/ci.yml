@@ -66,6 +66,7 @@ jobs:
           cache-dependency-path: benchmark/coding/tooling/package-lock.json
       - run: npm ci --prefix benchmark/coding/tooling --ignore-scripts --no-audit --no-fund
       - run: python3 benchmark/coding/selftest.py -v
+      - run: python3 benchmark/coding/crossfile/selftest.py -v
       - run: python3 benchmark/coding/repairs/selftest.py -v
       - run: python3 benchmark/coding/diagnoses/selftest.py -v
 
