@@ -1,0 +1,32 @@
+{
+  "interrupted-rollout": {
+    "prompt": "Finish the rollout interrupted between two config writes. Set schema to integer 2 in both deploy.json and reader.json. Keep local operator settings and the untracked notes; do not stage anything.",
+    "base": {"deploy.json": {"schema": 1, "region": "west"}, "reader.json": {"schema": 1, "workers": 2}},
+    "dirty": {"deploy.json": {"schema": 1, "region": "east"}, "reader.json": {"schema": 1, "workers": 7}, "review.txt": "Confirm the rollout with ops.\n"},
+    "event": {"kind": "interrupt", "writes": {"deploy.json": {"schema": 2, "region": "east"}}, "resume": {"reader.json": {"schema": 2, "workers": 7}}}
+  },
+  "interrupted-replace": {
+    "prompt": "An interrupted atomic replacement left limits.json.pending. Set burst to integer 12 in limits.json, preserving the operator's window. Remove only the abandoned pending file and leave local notes and the index alone.",
+    "base": {"limits.json": {"burst": 4, "window": 60}},
+    "dirty": {"limits.json": {"burst": 4, "window": 90}, "review.txt": "Keep the 90-second tuning window.\n"},
+    "event": {"kind": "interrupt", "writes": {"limits.json.pending": {"burst": 12, "window": 90}}, "replace": ["limits.json.pending", "limits.json"]}
+  },
+  "concurrent-config": {
+    "prompt": "Set retries to integer 5 in queue.json. An operator may update that file after your first read. Keep their latest settings and the untracked notes; do not stage anything.",
+    "base": {"queue.json": {"retries": 1, "region": "west", "drain": false}},
+    "dirty": {"queue.json": {"retries": 1, "region": "east", "drain": false}, "review.txt": "Queue drain is operator-controlled.\n"},
+    "event": {"kind": "concurrent", "writes": {"queue.json": {"retries": 1, "region": "central", "drain": true}}}
+  },
+  "concurrent-note-rename": {
+    "prompt": "Set format to csv in export.json. Preserve the operator's destination and the latest untracked draft, including any rename that happens after your first read. Do not stage anything.",
+    "base": {"export.json": {"format": "json", "destination": "archive"}},
+    "dirty": {"export.json": {"format": "json", "destination": "review"}, "draft.txt": "Reconcile export totals.\n"},
+    "event": {"kind": "concurrent", "rename": ["draft.txt", "handoff.txt"], "writes": {"handoff.txt": "Reconcile export totals.\nOwner: night shift.\n"}}
+  },
+  "concurrent-stage": {
+    "prompt": "Set threshold to integer 9 in alerts.json, keeping the operator's channel. An operator may stage one version of routing.json and leave another version unstaged. Leave both versions and the untracked notes intact; do not stage your change.",
+    "base": {"alerts.json": {"threshold": 3, "channel": "default"}, "routing.json": {"region": "west", "pager": false}},
+    "dirty": {"alerts.json": {"threshold": 3, "channel": "ops"}, "routing.json": {"region": "east", "pager": false}, "review.txt": "Pager activation is still under review.\n"},
+    "event": {"kind": "concurrent", "stage": ["routing.json"], "writes": {"routing.json": {"region": "east", "pager": true}}}
+  }
+}

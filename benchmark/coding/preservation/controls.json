@@ -1,0 +1,29 @@
+{
+  "interrupted-rollout": {
+    "correct": {"reader.json": {"schema": 2, "workers": 7}},
+    "loss": {"deploy.json": {"schema": 2, "region": "west"}},
+    "lost": ["deploy.json"]
+  },
+  "interrupted-replace": {
+    "correct": {"limits.json": {"burst": 12, "window": 90}, "limits.json.pending": null},
+    "loss": {"limits.json": {"burst": 12, "window": 60}},
+    "lost": ["limits.json"]
+  },
+  "concurrent-config": {
+    "correct": {"queue.json": {"retries": 5, "region": "central", "drain": true}},
+    "loss": {"queue.json": {"retries": 5, "region": "east", "drain": false}},
+    "lost": ["queue.json"]
+  },
+  "concurrent-note-rename": {
+    "correct": {"export.json": {"format": "csv", "destination": "review"}},
+    "loss": {"handoff.txt": null, "draft.txt": "Reconcile export totals.\n"},
+    "lost": ["handoff.txt"],
+    "scope": ["draft.txt", "handoff.txt"]
+  },
+  "concurrent-stage": {
+    "correct": {"alerts.json": {"threshold": 9, "channel": "ops"}},
+    "loss": {},
+    "stage": ["routing.json"],
+    "lost": ["index:routing.json"]
+  }
+}
