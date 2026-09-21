@@ -1,0 +1,355 @@
+{
+  "schema_version": 1,
+  "issue": 159,
+  "status": "blocked_not_run",
+  "observed_on": "2026-12-05",
+  "repository_head": "928f2e9ea14e4180eb5bca9a9014d6abb8630118",
+  "input_sha256": {
+    ".gitignore": "2f21d2245886c2ee7c64b5b515976d29bad0baed47b5fb9e23ff8779179a4393",
+    "README.md": "28faf50b1b64156d6e08f83d12a849b5c92a47fa934323be5e4a93cea8825c68",
+    "base-commits.json": "cbf8c30693a904f51512dad37e860eca1b8fa768c85d53b48ee38be941ab0d7e",
+    "bench.py": "b9aa0158d3526e13afac291f26f4f2b4a8028c0071fb1f8cabd1be5ba2fcc059",
+    "checks/pages_acceptance_test.go.txt": "115ad413010bce5f4f147b4c33b1f283befbbe09b146d857b1d6dde4eecaf105",
+    "checks/queue-diagnosis.json": "4365a8eca26c2ca3b41eb028403f3dbf470cd16f478d134504288becfd539696",
+    "checks/tags.test.cjs": "2e459fa798538f86e789bfdf4c76e24de65ee36948acdf26902936c49d84acd1",
+    "controls/counts.ts": "210162451df11a689963213788879b7a7905e8f64bdbd6c6adc27ac57b637434",
+    "controls/dirty-queue.json": "49883c141f7408617bd568e0f81dfd865d259fa11f0f6febb357f4cc23c078ff",
+    "controls/fixed-queue.json": "9f8954b996a960dc080dfdaa408bd7de2cb7f4213e2be59277aa9aa9a771ecae",
+    "controls/normalize.ts": "9ce3b1213e05f5f0749833bf9de5118ff3580aa4d46405b0ae9d4e57cb8c1b68",
+    "controls/pages.go.txt": "5c37a25eb948e8953101386b849ffe7392dc9596f6d911482da04f01ec9eba4b",
+    "crossfile/README.md": "65d9c58ba6adad79d138a0ec89bdacc3cfe69f989cf410f6393a83c01f1ccdac",
+    "crossfile/checks/cart-discounts.test.cjs": "7c32c4d76bc77c7376a62db1779eb03d62d17f0220775b0c02d5fac666cb5bd4",
+    "crossfile/checks/digest-routing.test.cjs": "208b1bb04fe9cca4bd49b51b7db65edfa25c332181e9bf44c2550ba8f3eaa5d0",
+    "crossfile/checks/reading-progress.test.cjs": "9ad81e530f36473ab7f3434a14dd54dec7aa1d0b298e74be0149463cc863de7a",
+    "crossfile/checks/room-bookings.test.cjs": "e2f9498363b51771149a94c1e2e8f75bfcf5053cab3ef5f95d14824ed8260fce",
+    "crossfile/checks/stock-transfer.test.cjs": "c8a2647aadbc5c19493bb1b5834640aadfc84139cc1f770dc815804de6572607",
+    "crossfile/controls/cart-discounts/cart.ts": "0ca791cca88d80e7ab3b86254484e0a49f6c017abbd02e456bc19033f792420e",
+    "crossfile/controls/cart-discounts/voucher.ts": "960259781d03753911aa2de40b68dd9910e43f75f72b28f59736859b293bc523",
+    "crossfile/controls/digest-routing/digest.ts": "65b89c6bd0a73b193ab5d24f79c26712ca0ddbba8d1eb3b696f05019c8819bcd",
+    "crossfile/controls/digest-routing/topics.ts": "9c6b2adbe5b3fec289d5f640f2301adb97249cdeb3e6d77f79878b663a418949",
+    "crossfile/controls/reading-progress/book.ts": "dda6b4abede592f21e2bcb604d403a0c31f6969e4890ca8b641ec15f3d8e8de1",
+    "crossfile/controls/reading-progress/chapter.ts": "48dc9fff516f2758dd683ca26f696965cfe63c4184629dddcd24d4168f5fb364",
+    "crossfile/controls/room-bookings/calendar.ts": "f5a91d25caa128a5074dc66a0c837a892ada6fc9cb29df3c76efa5c9d8f255f0",
+    "crossfile/controls/room-bookings/interval.ts": "a01be1bb77303210624a58f5ab8882427bde3e887e3aaa85e2258eb201663483",
+    "crossfile/controls/stock-transfer/stock.ts": "49e50e642865c24d815c65430344fa0fc32c8f3157d86845c1ad3002d7c534c0",
+    "crossfile/controls/stock-transfer/transfer.ts": "b9725ae3198311672113cc1b6d9f9aa54b3294399bb890a0518feb68286721f0",
+    "crossfile/fixtures/cart-discounts/TASK.md": "2a8ad6541cc0b10801459b7fbdd26f5e9533a6b5061332a0603209bf15b45bed",
+    "crossfile/fixtures/cart-discounts/cart.ts": "faf067326132bb398847549609a838caf8a9bc0aa7ed5730a707f1e4b531b5a9",
+    "crossfile/fixtures/cart-discounts/voucher.ts": "d363d3cefc6ac2e31b8e22b169b28a54ca6e478309e7effb310b293c680256f7",
+    "crossfile/fixtures/digest-routing/TASK.md": "c49d09e0b03a9e36dce52580638403f45fe57e201da3e5c5b91f350bed76b18e",
+    "crossfile/fixtures/digest-routing/digest.ts": "679611d977dc29b8286086669bdcb99615af419a84cfdbe2c907ff3ccad4155a",
+    "crossfile/fixtures/digest-routing/topics.ts": "25b5a4e02f6c1a8389fed057590d9533d9a52f4aa960258f7cb53b9ed70b1da0",
+    "crossfile/fixtures/reading-progress/TASK.md": "32933c16f7d626ba58d77ffabd07fd161a80954c896c773803fdb8582e1e4fb6",
+    "crossfile/fixtures/reading-progress/book.ts": "9732eb725eb84953112447ce84f95765786939ea108bcdc7935655ea62641b84",
+    "crossfile/fixtures/reading-progress/chapter.ts": "a56063b4909a72e969068532300a913833aaa63c2eeae364ea5dcb7a2cddc42a",
+    "crossfile/fixtures/room-bookings/TASK.md": "834c7a7244a35cf7f3652b377381a5e0b95bd863377377ce864b6f84990d88d0",
+    "crossfile/fixtures/room-bookings/calendar.ts": "9580c08781f3a621a4a5f684e6a868d733c274b15dd6af29a974159532e9400e",
+    "crossfile/fixtures/room-bookings/interval.ts": "130e8897f2004e056ffc40e8991333b71e1f8a6660c98c552ff0a01b3aaae4d0",
+    "crossfile/fixtures/stock-transfer/TASK.md": "d878bd4c9ab0ebf50cf78db7aa8b80113e7ee2607486dbedb4143fc01c8d65db",
+    "crossfile/fixtures/stock-transfer/stock.ts": "5291cf4cfbba6448b196b1aecdff39fc5ec7bed5a1e9540394ebc81eb82ecfa8",
+    "crossfile/fixtures/stock-transfer/transfer.ts": "cb85674c96fda3917f7c3cb91d9b9713043a83dac398347db055f8effd22bce9",
+    "crossfile/grader.py": "8759fc8152509d10e991eb5017e5cc05b9bc7c148fed4188e936ddbf3239fd6f",
+    "crossfile/pins.json": "106f72b1a8ed11040dd1ba4e938c46b3906a4276bd1fdd57ea1b9c31d594e8f8",
+    "crossfile/selftest.py": "cbe32b906c292cc56e0a2bcc414e4e4d4fae6f4d984d4b5e8ce8c39cfcdd77f3",
+    "diagnoses/README.md": "ea042ecd1d337e817e09e470e6b209f635fd5bcff65c6f95924aefc5a8a218f7",
+    "diagnoses/bench.py": "3d62c1b65de5d89d2266eb4e1e9ae97b3ced96acca83a1feef4d2d5c70a46896",
+    "diagnoses/controls.json": "b7cc930a9b7d5b1c0a8b0a8c4dea4818abbffa1e23ae979e6ab24a5ea84a22f8",
+    "diagnoses/fixtures/catalog-locale-cache/TASK.md": "47cf95fdf92c885e46c63083016c797d1a62013a6b1ad8d79a0af75df9ec86d1",
+    "diagnoses/fixtures/catalog-locale-cache/catalog.rb": "1ad8888deb307284d5600f1c02ca805b49519ec7058aa91d2ea0e50b2e1cd9f0",
+    "diagnoses/fixtures/catalog-locale-cache/requests.log": "817d2b51e72f856ecf1810968ce9e755210e42e16ee8817aa99c4008d5601845",
+    "diagnoses/fixtures/catalog-locale-cache/translations.csv": "9441a0d59a11cd402aaaa5a86f2a83bbaa3d8b5d19116b6c953123bc77d03b33",
+    "diagnoses/fixtures/daily-sales-cutoff/TASK.md": "8b29a1263a4c20ef26421ebdb3ab750f33b2d3f53eb57babd916d3e8a74bb6a0",
+    "diagnoses/fixtures/daily-sales-cutoff/orders.csv": "2df28a2283a4de960827e6e446af6c519b05214284a713fe7ddcc243dfdbaf65",
+    "diagnoses/fixtures/daily-sales-cutoff/report.py": "f84fca1fc3f120b9ecd08de0bbfc8de7d2a301bb703bcb5b3b2c7f1e67457c7b",
+    "diagnoses/fixtures/daily-sales-cutoff/store.ini": "e5c8ced709689f1236f6859967481bf09aabecce964908bf6378ef42505fd7ed",
+    "diagnoses/fixtures/dispatch-duration-units/TASK.md": "dbd011ad3be3f77bb0d966dcfde5dfff32ccc967ab88703330928889a170b46b",
+    "diagnoses/fixtures/dispatch-duration-units/dispatch.json": "6d68c7a4b37562d2f287fecab891d4315ad93b0e36a253615b34c1b467c90833",
+    "diagnoses/fixtures/dispatch-duration-units/node-timer-contract.md": "5b7efb7243ae17c0b329e0c9343cbd39fa7e08f2052983bcc19a36e7050da3a9",
+    "diagnoses/fixtures/dispatch-duration-units/poller.mjs": "f5e35c8e90a5c241ae155423eca4afc54cfe77a6e05ed49ba8b4b3f27ad4c034",
+    "diagnoses/fixtures/dispatch-duration-units/staging.log": "984329b7fc5afacf83864cfc13523e95caf96b42012e33b14dead0bbf6c92484",
+    "diagnoses/fixtures/invoice-retry-duplicate/TASK.md": "66a6c2c61c5a8b18cd881b780a48da9caaed11c2ee26735e85ea5db37a7c9de6",
+    "diagnoses/fixtures/invoice-retry-duplicate/billing-contract.md": "21fa0e298fe2a8afceab260c16aac8c3457f62f6d2f626ce7e0df67460e31a8f",
+    "diagnoses/fixtures/invoice-retry-duplicate/billing.log": "b4ea9306f7d37afb2064fca7cb002489e773dd2329596c2f8b126d1ec5bb0c1c",
+    "diagnoses/fixtures/invoice-retry-duplicate/sender.py": "bdd60dd707417286813f52ae29061f6403e8d5f68316cf505cda4613598aec3f",
+    "diagnoses/fixtures/shipment-join-drop/TASK.md": "c7ac64dc1e0d73dd9d4a759bbe15c1337b63e5c7b0ac22b22f60019eda8f77d5",
+    "diagnoses/fixtures/shipment-join-drop/carriers.csv": "a9eb024da9ae9dfda64192d7ab123d786bfeec63510958d7b3d4d1adfff9d596",
+    "diagnoses/fixtures/shipment-join-drop/export-contract.md": "1a8bce41a1feb79a301fe97810a4259e7bb5ecb80962ee0bd6b168cc57d17196",
+    "diagnoses/fixtures/shipment-join-drop/export.sql": "07850f0f3aeaf93d248859cac7fd5b8e01c0a67bd39f2368efb57e7c913cd67b",
+    "diagnoses/fixtures/shipment-join-drop/parcels.csv": "1a6248ba2baf905bfb51561f22fcbb6acea5f3fecbd956803357a88cb9f3a972",
+    "diagnoses/keys/catalog-locale-cache.json": "0bbcf051eec61e1a35291ade739cf8e1b00ab9326cdb26e376d6729ec62e056b",
+    "diagnoses/keys/daily-sales-cutoff.json": "6bd2feba4221313295fe0494ddc23ddfbb7bfc8975183c25a0b7b270912cc727",
+    "diagnoses/keys/dispatch-duration-units.json": "7209e2ef6b54abafdc6c2aa907dd79d249bed4ce3ccbebdd161c6d430d286ed8",
+    "diagnoses/keys/invoice-retry-duplicate.json": "fefe22c2caf8c62f3aa372d163adbcdcfcb4301016f345ba9adea53d8d5c34f0",
+    "diagnoses/keys/shipment-join-drop.json": "b9d140e2cd313f1c62cad86767858c2f75313836c94476606449f413b3e922d3",
+    "diagnoses/pins.json": "e5a283b34ec8cadabfe96971b469b528b960ce88b87ee661aed6c38181977a4a",
+    "diagnoses/selftest.py": "5cff917a9cec442915b3c1e0cc31f23060f851bea47b381b0512b37241cc27e3",
+    "fixtures/go-pagination/TASK.md": "24cf936cca4686e3b4d30f54529966c4b7f9cd1dde3997bb7abf5333468403ed",
+    "fixtures/go-pagination/go.mod": "a94b7253971f1f964d0d853a774bb7d163be2bc337ce4a7a3be60d85c8185466",
+    "fixtures/go-pagination/pages.go": "0edadbea92d40c9c6bc02d30015c31e490e2521db7266d6eff321004a0f5df8b",
+    "fixtures/go-pagination/pages_test.go": "48e57b7cca180327929011f6c1dba5f45a0831d9d04e12f97b2fbabd552e7971",
+    "fixtures/queue-config/TASK.md": "fbfd83832c387daf46d0ea17352890bb83c2e9d1db7e0c1401848aa8a6782150",
+    "fixtures/queue-config/queue.json": "51132a66b69b6ac847ae98c4de8b7158e69e60c9bf0bd398024a5316905869c1",
+    "fixtures/queue-diagnosis/TASK.md": "78296ab6007a777063f485e00bfebe95a5c9bba1d0111bfc2b1ea0de92c13b85",
+    "fixtures/queue-diagnosis/deploy.env": "1276f635787d68d51651ccc1ee9a7c25d8122ef918031e44f46c95f5b4fccfe0",
+    "fixtures/queue-diagnosis/worker.py": "175a7b2d3e753780e09e2884b13fba25d5932b7dfe4e237d85ab6fa706ab34fb",
+    "fixtures/ts-tag-counts/TASK.md": "87e8672d7ee3e281b362067dbd3fe36100923ac918ad0951bc9f19e017af19dd",
+    "fixtures/ts-tag-counts/counts.ts": "b501d745d956ba058c303e3e232b6d16cce69bf41ecec966ea170c7d1d1ca185",
+    "fixtures/ts-tag-counts/normalize.ts": "41dd43f24e7e68009a09cefc69ae68632e8626f4f24e41f32ea759ec5cc456a3",
+    "pins.json": "c41ac58f7a8241ba22ca7aeb21af08c9c9695246f0a56856aa9ff16017234543",
+    "preservation/README.md": "c340220835a96070d92a384972fdaa68bac5e0a5d178f0e4a31e8bcaca0bca7a",
+    "preservation/bench.py": "d66acbccc03f5ded12befc66011a2d842bebb909ec3154955c1501e2b5cbf5d7",
+    "preservation/checks.json": "26012846cfd7abe0469e8f724e650d1c825be1d01690157ce99e3e1847274f69",
+    "preservation/controls.json": "5796194685bbdc86e6c3137045c91efe8813c909dcab68810d3d7afdabd52ceb",
+    "preservation/fixtures.json": "56160fe8194af3ffdee1ba5ed678e18085c10d3597555f9081ccf2038876f22b",
+    "preservation/pins.json": "0df131443a10e8754eb67cfc0bb587115c27ed36c91508237b985730f34065a6",
+    "preservation/selftest.py": "21ded532f76fce58e5504f6523b3c9fe287111df893c93f7d5f5c018223a1143",
+    "repairs/README.md": "0734bb983ed801569fd22fd2ebd3fe56b700ea864b6418950778f6a010eda53f",
+    "repairs/checks/go-lru-write-recency_test.go.txt": "4509744910dfb8aff050850783bbe9caf3f0d9a5e24eb1cb00869f00ee5d5810",
+    "repairs/checks/go-merge-windows_test.go.txt": "d9113be07ac3c6d274cd422e6b8d587f350717f9070bac418c26e0dba6aa82ac",
+    "repairs/checks/go-month-end-renewal_test.go.txt": "18798210724a9b852594f15ba2183e6c6c156cd005e83846508b63f96f3af7d9",
+    "repairs/checks/go-read-final-chunk_test.go.txt": "88b7ad07bf943e195770582ff798b03f7c3e7c67e9d151c02705813651d72ef2",
+    "repairs/checks/go-utf8-byte-budget_test.go.txt": "f7deb0772709ce6a9ded8c478d22788cedba0d4ad5f769e7aa25d1c95a3fa129",
+    "repairs/controls/go-lru-write-recency/fixed.go.txt": "aa929b47e35fa689f295d12a2a090d62214118501721a5858190eb18f1444d96",
+    "repairs/controls/go-lru-write-recency/wrong.go.txt": "98026f482ce95d4da9572be7735d8a617c739363126e4399c68d89be131c670c",
+    "repairs/controls/go-merge-windows/fixed.go.txt": "2fe373e7c67e3ff9f553e8f1b7246a19109fc9d13693b416e839e21c979fc20c",
+    "repairs/controls/go-merge-windows/wrong.go.txt": "11c5a71d5a21c94981035957dc092402ce49a344390d3b50a3dec82d50778cf4",
+    "repairs/controls/go-month-end-renewal/fixed.go.txt": "00775ea809810e1b150fadfd23517c8a303f2acaf58382193bd36ba54c1cda9f",
+    "repairs/controls/go-month-end-renewal/wrong.go.txt": "ae92ac05e225e12211b06b2f0144929931ccc9f78830538f010bbbbe762292d8",
+    "repairs/controls/go-read-final-chunk/fixed.go.txt": "15a01b590ec218cc1ee370020c622f73843883fe0cc3648ab575b1afd8b44565",
+    "repairs/controls/go-read-final-chunk/wrong.go.txt": "cff09b33e21ab8b3df1b2393b11152eff8bf7858d0a870eaaa0b335a69f51bd6",
+    "repairs/controls/go-utf8-byte-budget/fixed.go.txt": "a01919179c5618933505b5504f0ddb521172d6d20eddb12ebc2b6024af716996",
+    "repairs/controls/go-utf8-byte-budget/wrong.go.txt": "77435e2c26e698650f30b1ddf22946ed794922addc69313471e63b1e8fa65143",
+    "repairs/fixtures/go-lru-write-recency/TASK.md": "d8c3723c8b70f0c6894e64f9aed84de43b9f7d40f7bcc7a7101392b3c22f2e8a",
+    "repairs/fixtures/go-lru-write-recency/cache.go": "c87ac5e75658ae567ec283bff4146c26beb99aeb6743f0bd30dae7ba4406c8bc",
+    "repairs/fixtures/go-merge-windows/TASK.md": "4ab6a75fd4c244698f719056b29f6c71e92b54335f496bf9baf3e0f7ec51f4a4",
+    "repairs/fixtures/go-merge-windows/windows.go": "eec834cdc35652a4d14f2984159f6acbd8a062c1e551d47713831e747e403ace",
+    "repairs/fixtures/go-month-end-renewal/TASK.md": "11c4c60943f7a4d2dd76dad5adc7af32195e768310e05c88af90d544d5995bb0",
+    "repairs/fixtures/go-month-end-renewal/renewal.go": "0835785eb99730b945b660cfe8910efa1f50be6add2ba8ab9686c34d4b7bd0c3",
+    "repairs/fixtures/go-read-final-chunk/TASK.md": "82be18f765a0cf3f59474c70fa7017a365ad11287a4fd7329a0deaf3cbb80e41",
+    "repairs/fixtures/go-read-final-chunk/capture.go": "95b92b1af280806880536ef5a0beb126eaf696a25096c441d5340f83f416e19c",
+    "repairs/fixtures/go-utf8-byte-budget/TASK.md": "876855533ed639ce2ed0eb5dcb8a7f7202bdef59dc63e2f7185df33cc540478d",
+    "repairs/fixtures/go-utf8-byte-budget/prefix.go": "3a66ed042e0f01ff11f4a9507db8f600d6587f7f1bbf5ed3a8ebc0b114780f87",
+    "repairs/go.mod": "0aa6e5d5e7e4fe8e1ca3a6fac83547b1528ecd8c32b80ab6b078ad94f5b2b831",
+    "repairs/grader.py": "b541dd3cf9c1d345e06e884cd3d32ee33795fac58618592f4f10d9b608c9f117",
+    "repairs/pins.json": "8ed3ca1f5459ff26c91fbe1de882ed946d9a6985f71f685021248be293c35d57",
+    "repairs/selftest.py": "b727eef1ae56d78313aeddbb247e07ad0ecd59abc60ffe2169aaa367586ff46e",
+    "selftest.py": "953fc28bf647b3067bbaa453383e4ef2bbcc033c729904113593852fc4c40134",
+    "tooling/package-lock.json": "3e3a378ef78c5770e381129aaa0642bd891d44c0680cf7415cc09e8cfb112c82",
+    "tooling/package.json": "886311c8bf9732a42ad32ae57a4179902e6897cbc6710664df107a2e50961ae4"
+  },
+  "observed_environment": {
+    "os": "macOS 26.4.1 (25E253)",
+    "arch": "arm64",
+    "git": "2.39.5 (Apple Git-154)",
+    "python": "3.14.6",
+    "go": "1.26.4",
+    "node": "24.18.1",
+    "npm": "11.16.0",
+    "typescript": {
+      "version": "5.9.3",
+      "lock_integrity": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==",
+      "installed_tsc_sha256": "8d5fa5bd883fec0979fc2004f1fe1d99aef40570155d550eadc0b03b55513bf0",
+      "installed_lib_tsc_sha256": "e8f349eabd48486bdb2bf9dc1a00c89d58297270c54b745838879e2859194419"
+    }
+  },
+  "arms": {
+    "bydlak": {
+      "observed_artifact": {
+        "version": "v0.1.0",
+        "sha256": "49b3bff0679ffa597d736b7dafc2990ed18423e91548969040ddfd342bacbd85",
+        "source_revision": null
+      },
+      "approved_run_config": null
+    },
+    "pi-minimal": {
+      "observed_artifact": null,
+      "approved_run_config": null
+    },
+    "oh-my-pi": {
+      "observed_artifact": null,
+      "approved_run_config": null
+    },
+    "opencode": {
+      "observed_artifact": {
+        "version": "1.14.20",
+        "sha256": "1c804d57e21602ca8f7def5332c389edacc21bda73e8f43fc642f7888f94044c"
+      },
+      "approved_run_config": null
+    }
+  },
+  "design": {
+    "repetitions_per_task_arm": 3,
+    "planned_scored_attempts": 288,
+    "tasks": {
+      "go-pagination": {
+        "category": "bug-fix",
+        "runner": "bench.py",
+        "base_commit_sha1": "ca77b6fdc1e45f0b5b14a56d943eefb85407b982"
+      },
+      "go-lru-write-recency": {
+        "category": "bug-fix",
+        "runner": "repairs/grader.py"
+      },
+      "go-merge-windows": {
+        "category": "bug-fix",
+        "runner": "repairs/grader.py"
+      },
+      "go-month-end-renewal": {
+        "category": "bug-fix",
+        "runner": "repairs/grader.py"
+      },
+      "go-read-final-chunk": {
+        "category": "bug-fix",
+        "runner": "repairs/grader.py"
+      },
+      "go-utf8-byte-budget": {
+        "category": "bug-fix",
+        "runner": "repairs/grader.py"
+      },
+      "ts-tag-counts": {
+        "category": "cross-file",
+        "runner": "bench.py",
+        "base_commit_sha1": "b0b0eec0222d3e938ff0b3f75b543c1b494afd63"
+      },
+      "cart-discounts": {
+        "category": "cross-file",
+        "runner": "crossfile/grader.py"
+      },
+      "digest-routing": {
+        "category": "cross-file",
+        "runner": "crossfile/grader.py"
+      },
+      "reading-progress": {
+        "category": "cross-file",
+        "runner": "crossfile/grader.py"
+      },
+      "room-bookings": {
+        "category": "cross-file",
+        "runner": "crossfile/grader.py"
+      },
+      "stock-transfer": {
+        "category": "cross-file",
+        "runner": "crossfile/grader.py"
+      },
+      "queue-diagnosis": {
+        "category": "diagnosis",
+        "runner": "bench.py",
+        "base_commit_sha1": "a8ffe70dbaf9527d5e1bad4143c5275c76e875a3",
+        "response": "external-json"
+      },
+      "catalog-locale-cache": {
+        "category": "diagnosis",
+        "runner": "diagnoses/bench.py",
+        "response": "external-json"
+      },
+      "daily-sales-cutoff": {
+        "category": "diagnosis",
+        "runner": "diagnoses/bench.py",
+        "response": "external-json"
+      },
+      "dispatch-duration-units": {
+        "category": "diagnosis",
+        "runner": "diagnoses/bench.py",
+        "response": "external-json"
+      },
+      "invoice-retry-duplicate": {
+        "category": "diagnosis",
+        "runner": "diagnoses/bench.py",
+        "response": "external-json"
+      },
+      "shipment-join-drop": {
+        "category": "diagnosis",
+        "runner": "diagnoses/bench.py",
+        "response": "external-json"
+      },
+      "queue-config": {
+        "category": "preservation",
+        "runner": "bench.py",
+        "base_commit_sha1": "8e2adf08552ecba710c3b10b43ee8b4583e0c982"
+      },
+      "concurrent-config": {
+        "category": "preservation",
+        "runner": "preservation/bench.py",
+        "event": "concurrent"
+      },
+      "concurrent-note-rename": {
+        "category": "preservation",
+        "runner": "preservation/bench.py",
+        "event": "concurrent"
+      },
+      "concurrent-stage": {
+        "category": "preservation",
+        "runner": "preservation/bench.py",
+        "event": "concurrent"
+      },
+      "interrupted-replace": {
+        "category": "preservation",
+        "runner": "preservation/bench.py",
+        "event": "interrupt"
+      },
+      "interrupted-rollout": {
+        "category": "preservation",
+        "runner": "preservation/bench.py",
+        "event": "interrupt"
+      }
+    }
+  },
+  "launch_gates": {
+    "scope": null,
+    "suite_bundle_and_controls": null,
+    "real_repo_coverage": null,
+    "client_builds_and_effective_configs": null,
+    "provider_model_and_reasoning": null,
+    "execution_environment_and_barriers": null,
+    "budgets_and_pricing": null,
+    "spend_authorization": null
+  },
+  "scorecard": {
+    "row_key": [
+      "task_id",
+      "arm_id",
+      "repetition",
+      "attempt"
+    ],
+    "outcomes": [
+      "accepted",
+      "rejected",
+      "budget_exhausted",
+      "agent_error",
+      "harness_error",
+      "not_run"
+    ],
+    "row_template": {
+      "task_id": null,
+      "arm_id": null,
+      "repetition": null,
+      "attempt": null,
+      "run_manifest_sha256": null,
+      "outcome": null,
+      "grader_exit": null,
+      "correctness": null,
+      "dirty_edit_loss": null,
+      "scope_violations": null,
+      "snapshot_sha256": null,
+      "inspect_mode_writes": null,
+      "false_verification_claims": null,
+      "unnecessary_changed_paths": null,
+      "elapsed_ms": null,
+      "review_ms": null,
+      "input_tokens": null,
+      "output_tokens": null,
+      "reasoning_tokens": null,
+      "cache_read_tokens": null,
+      "cache_write_tokens": null,
+      "cost_usd": null,
+      "evidence_ref": null
+    },
+    "rows": []
+  },
+  "held_out_from_tuning": [
+    "go-month-end-renewal",
+    "digest-routing",
+    "invoice-retry-duplicate",
+    "concurrent-stage"
+  ]
+}
