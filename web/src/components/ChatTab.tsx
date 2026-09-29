@@ -18,6 +18,7 @@ import { ChatView } from "./ChatView";
 import { CheckEvidencePanel } from "./CheckEvidencePanel";
 import { CommandMenu } from "./CommandMenu";
 import { ContextCircle } from "./ContextCircle";
+import { MissionPanel } from "./MissionPanel";
 import { ModelPicker, ProviderPicker } from "./ModelPicker";
 import { QueuedMessages, type QueuedMessage } from "./QueuedMessages";
 import type { RunRef } from "./RunView";
@@ -1505,6 +1506,7 @@ export function ChatTab({
           )}
         </div>
       )}
+      {boundSession && <MissionPanel key={boundSession} session={boundSession} active={active && docVisible} />}
       {!fresh && <CheckEvidencePanel active={active} running={chat.turnActive} />}
       {!fresh && (
         <ChatView items={chat.items} working={working} hooks={transcriptHooks} />
