@@ -1,0 +1,12 @@
+--- a/bytes.go
++++ b/bytes.go
+@@ -132,6 +132,9 @@
+ 
+ 	extra := strings.ToLower(strings.TrimSpace(s[lastDigit:]))
+ 	if m, ok := bytesSizeTable[extra]; ok {
++		if n, err := strconv.ParseUint(num, 10, 64); err == nil && n <= math.MaxUint64/m {
++			return n * m, nil
++		}
+ 		f *= float64(m)
+ 		if f >= math.MaxUint64 {
+ 			return 0, fmt.Errorf("too large: %v", s)
