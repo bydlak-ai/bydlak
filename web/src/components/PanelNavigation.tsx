@@ -12,6 +12,8 @@ export function PanelNavigation<Page extends string>({
   selected,
   onSelect,
   sidebar,
+  compactSidebar,
+  className,
   children,
 }: {
   label: string;
@@ -19,6 +21,8 @@ export function PanelNavigation<Page extends string>({
   selected: Page | null;
   onSelect: (page: Page) => void;
   sidebar?: ReactNode;
+  compactSidebar?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) {
   const buttons = (compact: boolean) =>
@@ -38,7 +42,7 @@ export function PanelNavigation<Page extends string>({
     ));
 
   return (
-    <div className="@container flex min-h-0 min-w-0 flex-1 bg-canvas">
+    <div className={`@container flex min-h-0 min-w-0 flex-1 bg-canvas ${className ?? ""}`}>
       <aside className="hidden w-56 shrink-0 flex-col gap-3 border-r border-line/50 px-3 py-4 @[32rem]:flex">
         {sidebar}
         <nav aria-label={label} className="flex flex-col gap-0.5">
@@ -46,8 +50,9 @@ export function PanelNavigation<Page extends string>({
         </nav>
       </aside>
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-2xl px-4 py-5 @[32rem]:px-8 @[32rem]:py-6">
-          <nav aria-label={label} className="mb-4 flex gap-1 @[32rem]:hidden">
+        <div className="panel-navigation-content mx-auto w-full max-w-2xl px-4 py-5 @[32rem]:px-8 @[32rem]:py-6">
+          {compactSidebar && <div className="mb-3 @[32rem]:hidden">{compactSidebar}</div>}
+          <nav aria-label={label} className="mb-4 flex flex-wrap gap-1 @[32rem]:hidden">
             {buttons(true)}
           </nav>
           {children}
