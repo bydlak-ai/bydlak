@@ -1,4 +1,5 @@
 @import "tailwindcss" source(none);
+@import "./assets/fonts/fonts.css";
 @source "./";
 @source "../index.html";
 
@@ -35,17 +36,179 @@
   --color-syntax-number: #a8b58e;
   --color-syntax-keyword: #b48cb4;
 
-  --font-sans:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
-  --font-mono:
-    ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo,
-    Consolas, monospace;
+  --font-sans: "Source Sans 3", system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, monospace;
   /* Reading serif for long-form article surfaces (the .article type system,
      blogs, the doc reader). A token so the face swaps in one line; a system
      serif stack today, self-hostable later. */
   --font-serif:
     Newsreader, Charter, "Iowan Old Style", "Source Serif 4", "Source Serif Pro",
     Georgia, Cambria, "Times New Roman", serif;
+}
+
+:root {
+  color-scheme: dark;
+  --font-head: "Rubik Mono One", ui-monospace, monospace;
+  --head-tracking: -0.05em;
+  --head-leading: 1.02;
+  --label-tracking: 0.04em;
+  --bg: var(--color-canvas);
+  --chrome: var(--color-bar);
+  --surface: var(--color-panel);
+  --surface-2: color-mix(in srgb, var(--color-bright) 8%, var(--surface));
+  --selected: color-mix(in srgb, var(--color-accent) 10%, var(--surface));
+  --line: var(--color-line);
+  --line-strong: color-mix(in srgb, var(--color-text) 20%, var(--line));
+  --line-dashed: var(--line-strong);
+  --text: var(--color-bright);
+  --text-2: var(--color-text);
+  --muted: var(--color-muted);
+  --faint: var(--color-faint);
+  --accent: var(--color-accent);
+  --accent-hover: color-mix(in srgb, var(--accent) 80%, var(--text));
+  --accent-ink: var(--bg);
+  --accent-2: var(--color-green);
+  --accent-2-text: var(--color-green);
+  --danger: var(--color-red);
+  --tint-accent: color-mix(in srgb, var(--accent) 10%, transparent);
+  --tint-accent-2: color-mix(in srgb, var(--accent-2) 14%, transparent);
+  --tint-danger: color-mix(in srgb, var(--danger) 14%, transparent);
+  --diff-add-bg: var(--color-add-bg);
+  --diff-add-text: var(--color-green);
+  --diff-del-bg: var(--color-del-bg);
+  --diff-del-text: var(--color-red);
+  --groove-1: var(--accent);
+  --groove-2: color-mix(in srgb, var(--accent) 45%, var(--danger));
+  --groove-3: var(--accent-2);
+  --zubr-fur: var(--accent);
+  --zubr-hide: var(--text);
+  --zubr-ground: var(--bg);
+  --forest-near: color-mix(in srgb, var(--text) 5%, var(--chrome));
+  --forest-far: color-mix(in srgb, var(--text) 9%, var(--surface));
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.wild-heading {
+  font-family: var(--font-head);
+  font-weight: 400;
+  letter-spacing: var(--head-tracking);
+  line-height: var(--head-leading);
+}
+
+.mark, .zubr {
+  display: block;
+  flex: none;
+}
+
+.brackets {
+  position: relative;
+}
+
+.brackets::before,
+.brackets::after {
+  position: absolute;
+  width: min(34px, 40%);
+  height: min(22px, 50%);
+  border: 0 solid var(--accent);
+  content: "";
+  pointer-events: none;
+}
+
+.brackets::before {
+  inset-block-start: -1px;
+  inset-inline-start: -1px;
+  border-block-start-width: 2px;
+  border-inline-start-width: 2px;
+  border-start-start-radius: inherit;
+}
+
+.brackets::after {
+  inset-block-end: -1px;
+  inset-inline-end: -1px;
+  border-block-end-width: 2px;
+  border-inline-end-width: 2px;
+  border-end-end-radius: inherit;
+}
+
+.wild-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  padding: 2px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--muted);
+  font: 700 11px/1.35 var(--font-mono);
+}
+
+.wild-badge[data-state="passed"] {
+  color: var(--accent-2-text);
+  background: var(--tint-accent-2);
+  border-color: transparent;
+}
+
+.wild-badge[data-state="failed"] {
+  color: var(--danger);
+  background: var(--tint-danger);
+  border-color: transparent;
+}
+
+.wild-badge:is([data-state="blocked"], [data-state="live"]) {
+  color: var(--accent);
+  background: var(--tint-accent);
+  border-color: transparent;
+}
+
+.wild-badge:is([data-state="not-checked"], [data-state="condition-held"]) {
+  border: 1px dashed var(--line-dashed);
+}
+
+.wild-switch[role="switch"] {
+  width: 40px;
+  height: 22px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 3px;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.wild-switch[role="switch"]::before {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.wild-switch[aria-checked="true"] {
+  justify-content: flex-end;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.wild-switch:not(:disabled, [aria-disabled="true"]):hover {
+  border-color: var(--accent-hover);
+}
+
+.wild-switch:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .wild-switch[role="switch"]::before { background: ButtonText; }
 }
 
 html,
@@ -60,7 +223,6 @@ body,
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.6;
-  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   /* Disable WebKit/Chromium text autosizing ("font boosting"): a long,
      unbroken block (e.g. a pasted/attached transcript that is one huge line)
