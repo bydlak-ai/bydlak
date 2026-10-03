@@ -1,5 +1,5 @@
 // Package settings is the host's durable preference file: the small set of
-// agent-behavior knobs the Settings tab edits and every door (web, TUI,
+// preferences the Settings tab edits and every door (web, TUI,
 // one-shot, serve) reads at assembly. It is deliberately not the browser's
 // localStorage settings store (purely cosmetic, per-browser) and not the
 // secret vault (write-only values) — these are plain, non-secret preferences
@@ -21,6 +21,8 @@ import (
 // the next save; missing keys take zero values — the shape can grow without
 // migrations, mirroring the web store's defaults-merge discipline.
 type Settings struct {
+	Focus bool       `json:"focus,omitempty"`
+	Juice JuiceLevel `json:"juice,omitempty"`
 	// ContextLimits maps catalog endpoint ID, then exact model ID, to capacity in tokens.
 	ContextLimits map[string]map[string]int `json:"context_limits,omitempty"`
 	// DefaultModel is the model new sessions start on, read by LoadConfig at
@@ -54,6 +56,18 @@ type Settings struct {
 	// id no longer present) falls back to the first entry. Ignored when
 	// Providers is empty.
 	ActiveProviderID string `json:"active_provider_id,omitempty"`
+}
+
+type JuiceLevel string
+
+const (
+	JuiceOff  JuiceLevel = "off"
+	JuiceCalm JuiceLevel = "calm"
+	JuiceWild JuiceLevel = "wild"
+)
+
+func (j JuiceLevel) Valid() bool {
+	return j == JuiceOff || j == JuiceCalm || j == JuiceWild
 }
 
 // ProviderEntry is one configured LLM provider: where requests go, which
@@ -128,7 +142,11 @@ func Open(path string) (*Store, error) {
 func (s *Store) Get() Settings {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.cur
+	v := s.cur
+	if !v.Juice.Valid() {
+		v.Juice = JuiceWild
+	}
+	return v
 }
 
 // Set persists the new settings and then updates the in-memory copy — the
@@ -137,6 +155,9 @@ func (s *Store) Get() Settings {
 func (s *Store) Set(v Settings) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if v.Juice != "" && !v.Juice.Valid() {
+		return fmt.Errorf("settings: invalid juice level %q", v.Juice)
+	}
 	return s.write(v)
 }
 
