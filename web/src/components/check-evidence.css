@@ -1,0 +1,53 @@
+.check-evidence {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-panel);
+  color: var(--color-muted);
+  font-size: 13px;
+  max-block-size: 40%;
+  overflow: auto;
+}
+
+.check-evidence details { flex: 1; min-width: 0; }
+.check-evidence summary { min-height: 28px; padding-block: 4px; cursor: pointer; }
+.check-evidence summary > span:first-child { color: var(--color-text); }
+
+.check-evidence-status {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding-inline: 7px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-bar);
+  font-size: 12px;
+}
+
+.check-evidence-status[data-status="passed"] { color: var(--color-green); }
+.check-evidence-status[data-status="failed"] { color: var(--color-red); }
+.check-evidence-status:is([data-status="blocked"], [data-status="unavailable"]) { color: var(--color-warn); }
+
+.check-evidence-details {
+  padding: 4px 0 5px 14px;
+  overflow-wrap: anywhere;
+}
+
+.check-evidence-details p + p { margin-block-start: 4px; }
+.check-evidence-details code { color: var(--color-text); }
+.check-evidence-reason { white-space: pre-wrap; }
+
+.check-evidence button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 30px;
+  min-height: 30px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.check-evidence button:hover { color: var(--color-bright); }
