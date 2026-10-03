@@ -2,17 +2,14 @@ import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { fetchCheckEvidence, type CheckEvidence } from "@/lib/checkEvidence";
 import { useDocumentVisible } from "@/lib/useDocumentVisible";
+import "./check-evidence.css";
 
-const statusColor: Record<CheckEvidence["status"], string> = {
-  passed: "text-green",
-  failed: "text-red",
-  blocked: "text-warn",
-  "not checked": "text-muted",
-};
+const CHECK_STATUSES = new Set(["passed", "failed", "blocked", "not checked"]);
+const EVIDENCE_POLL_MS = 5000;
 
 export function CheckEvidencePanel({ active, running }: { active: boolean; running: boolean }) {
   const visible = useDocumentVisible();
-  const [evidence, setEvidence] = useState<CheckEvidence | null>(null);
+  const [evidence, setEvidence] = useState<CheckEvidence | "unavailable" | null>(null);
   const [refresh, setRefresh] = useState(0);
 
   useEffect(() => {
@@ -24,11 +21,11 @@ export function CheckEvidencePanel({ active, running }: { active: boolean; runni
     const load = async () => {
       try {
         const result = await fetchCheckEvidence(signal);
-        if (!signal.aborted) setEvidence(result);
+        if (!signal.aborted) setEvidence(CHECK_STATUSES.has(result?.status) ? result : "unavailable");
       } catch {
-        if (!signal.aborted) setEvidence({ status: "blocked", reason: "Could not read worktree evidence." });
+        if (!signal.aborted) setEvidence("unavailable");
       } finally {
-        if (!signal.aborted) timer = window.setTimeout(load, 5000);
+        if (!signal.aborted) timer = window.setTimeout(load, EVIDENCE_POLL_MS);
       }
     };
     void load();
@@ -38,31 +35,32 @@ export function CheckEvidencePanel({ active, running }: { active: boolean; runni
     };
   }, [active, visible, running, refresh]);
 
+  const result = evidence === "unavailable" ? null : evidence;
+  const status = evidence === "unavailable" ? evidence : result?.status ?? "reading…";
+
   return (
-    <div className="shrink-0 border-b border-line/60 bg-panel px-3.5 py-1 text-[11px] text-muted">
-      <div className="flex items-start gap-2">
-        <details className="min-w-0 flex-1">
-          <summary className="cursor-pointer">
-            Current worktree check: {evidence ? <span className={statusColor[evidence.status]}>{evidence.status}</span> : "reading…"}
-            {evidence?.tree && <code className="ml-2 text-faint">{evidence.tree.slice(0, 12)}</code>}
-          </summary>
-          <div className="space-y-1 py-1 pl-3">
-            <div>Read-only snapshot of this checkout. A passing check is not a task verdict.</div>
-            {evidence?.tree && <div className="break-all">Tree: <code>{evidence.tree}</code></div>}
-            {!!evidence?.command?.length && <div className="break-all">Command: <code>{JSON.stringify(evidence.command)}</code></div>}
-            {evidence?.reason && <div className="break-words">{evidence.reason}</div>}
-          </div>
-        </details>
-        <button
-          type="button"
-          aria-label="Refresh worktree evidence"
-          title="Refresh worktree evidence (does not run checks)"
-          className="cursor-pointer rounded p-0.5 hover:text-bright"
-          onClick={() => setRefresh((n) => n + 1)}
-        >
-          <RefreshCw size={12} />
-        </button>
-      </div>
-    </div>
+    <section className="check-evidence" aria-label="Worktree evidence">
+      <details>
+        <summary>
+          <span>Current worktree check</span>{" "}
+          <span className="check-evidence-status" data-status={status} role="status">{status}</span>
+        </summary>
+        <div className="check-evidence-details">
+          <p>Read-only snapshot of this checkout. It is not a verdict on this run or task.</p>
+          {evidence === "unavailable" && <p>Could not read worktree evidence.</p>}
+          {result?.tree && <p>Tree: <code>{result.tree}</code></p>}
+          {!!result?.command?.length && <p>Command: <code>{JSON.stringify(result.command)}</code></p>}
+          {result?.reason && <p className="check-evidence-reason">{result.reason}</p>}
+        </div>
+      </details>
+      <button
+        type="button"
+        aria-label="Refresh worktree evidence"
+        title="Refresh worktree evidence (does not run checks)"
+        onClick={() => setRefresh(n => n + 1)}
+      >
+        <RefreshCw size={14} aria-hidden="true" />
+      </button>
+    </section>
   );
 }
