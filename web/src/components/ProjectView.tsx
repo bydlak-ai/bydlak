@@ -1,61 +1,127 @@
 import { useEffect, useState, type ComponentProps } from "react";
-import { Activity, BookOpen } from "lucide-react";
-
-import { fetchSkills, type Skill } from "@/lib/skills";
+import { Activity, BookOpen, Search } from "lucide-react";
+import { describeSkill, fetchSkills, filterSkills, skillKey, skillSummary, type Skill } from "@/lib/skills";
 import { ActivityView } from "./ActivityView";
-import { PanelNavigation } from "./PanelNavigation";
+import "./projectView.css";
 
 const PAGES = [
-  { id: "activity", label: "Agent activity", icon: Activity },
+  { id: "activity", label: "Night watch", icon: Activity },
   { id: "skills", label: "Skills", icon: BookOpen },
 ] as const;
+const SCOPES = [["all", "All"], ["global", "Global"], ["local", "This repo"]] as const;
 
 type ProjectPage = (typeof PAGES)[number]["id"];
+type Scope = (typeof SCOPES)[number][0];
+type SkillActions = {
+  onUseSkill?: (name: string) => void;
+  mentionSkill?: { title: string; insert: (name: string) => void };
+};
 
-export function ProjectView(props: ComponentProps<typeof ActivityView>) {
+export function ProjectView({ onUseSkill, mentionSkill, active = true, ...activity }: ComponentProps<typeof ActivityView> & SkillActions) {
   const [page, setPage] = useState<ProjectPage>("activity");
-
+  const [visitedSkills, setVisitedSkills] = useState(false);
   return (
-    <PanelNavigation label="Project" pages={PAGES} selected={page} onSelect={setPage}>
-      <h2 className="mb-3 text-sm font-medium text-text">
-        {page === "activity" ? "Agent activity" : "Available skills"}
-      </h2>
-      <div hidden={page !== "activity"}>
-        <ActivityView {...props} />
+    <div className="project-view">
+      <nav className="project-nav" aria-label="Project">
+        {PAGES.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" aria-current={page === id ? "page" : undefined} onClick={() => {
+            setPage(id);
+            if (id === "skills") setVisitedSkills(true);
+          }}><Icon size={16} aria-hidden="true" />{label}</button>
+        ))}
+      </nav>
+      <div hidden={page !== "activity"} className="project-scroll">
+        <ActivityView {...activity} active={active && page === "activity"} />
       </div>
-      {page === "skills" && <AvailableSkills />}
-    </PanelNavigation>
+      {visitedSkills && <div hidden={page !== "skills"} className="project-scroll">
+        <AvailableSkills onUseSkill={onUseSkill} mentionSkill={mentionSkill} />
+      </div>}
+    </div>
   );
 }
 
-function AvailableSkills() {
-  const [skills, setSkills] = useState<Skill[] | null>(null);
-  const [failed, setFailed] = useState(false);
+function ScopeBadge({ skill }: { skill: Skill }) {
+  return <span className="project-chip">{skill.scope === "global" ? "Global" : "This repo"}</span>;
+}
+
+function AvailableSkills({ onUseSkill, mentionSkill }: SkillActions) {
+  const [catalog, setCatalog] = useState<Skill[] | "unavailable">();
+  const [requestId, retry] = useState(0);
+  const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<Scope>("all");
+  const [selection, select] = useState<string>();
 
   useEffect(() => {
     const request = new AbortController();
-    fetchSkills(request.signal).then(setSkills).catch(() => {
-      if (!request.signal.aborted) setFailed(true);
+    fetchSkills(request.signal).then(skills => {
+      if (!request.signal.aborted) setCatalog(skills);
+    }).catch(() => {
+      if (!request.signal.aborted) setCatalog("unavailable");
     });
     return () => request.abort();
-  }, []);
+  }, [requestId]);
 
-  if (failed) return <p role="alert" className="text-[12px] text-red">Could not load skills.</p>;
-  if (skills === null) return <p role="status" className="text-[12px] text-faint">Loading skills…</p>;
-  if (skills.length === 0) return <p className="text-[12px] text-faint">No skills available.</p>;
+  const shown = Array.isArray(catalog) ? filterSkills(catalog, query, scope) : [];
+  const selected = shown.find(skill => skillKey(skill) === selection) ?? shown[0];
+  const groups = [
+    { label: "Standalone", skills: shown.filter(skill => !skill.name.startsWith("ce-")) },
+    { label: "Compound engineering · ce-", skills: shown.filter(skill => skill.name.startsWith("ce-")) },
+  ];
+  const details = selected && Array.isArray(catalog) ? describeSkill(selected, catalog) : undefined;
 
   return (
-    <ul className="space-y-1">
-      {skills.map((skill) => (
-        <li key={`${skill.scope}:${skill.name}`} className="rounded-md border border-line/60 px-2.5 py-1.5">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-            <span className="min-w-0 break-words text-[12.5px] text-text">{skill.name}</span>
-            <span className="text-[11.5px] text-muted">{skill.scope === "global" ? "Global" : "Local"}</span>
-            {skill.manualOnly && <span className="text-[11.5px] text-muted">Manual only</span>}
+    <div className="project-page">
+      <header className="project-heading project-skills-header">
+        <div><h1>Skills.</h1><p>Each says when it applies. Call one by name, or from a schedule.</p></div>
+        {Array.isArray(catalog) && catalog.length > 0 && <div className="project-row">
+          <label className="project-search"><Search size={16} aria-hidden="true" />
+            <input type="search" aria-label="Filter skills" placeholder="Filter by name or use" value={query} onChange={event => setQuery(event.target.value)} />
+          </label>
+          <div className="project-scopes" role="group" aria-label="Scope">
+            {SCOPES.map(([id, label]) => <button key={id} type="button" aria-pressed={scope === id} onClick={() => setScope(id)}>{label}</button>)}
           </div>
-          {skill.description && <p className="break-words text-[11.5px] text-muted">{skill.description}</p>}
-        </li>
-      ))}
-    </ul>
+        </div>}
+      </header>
+      {catalog === undefined ? <p className="project-message" role="status">Loading skills…</p>
+        : catalog === "unavailable" ? <div className="project-card project-row">
+          <p role="alert">Skills unavailable.</p>
+          <button className="project-link" type="button" onClick={() => { setCatalog(undefined); retry(id => id + 1); }}>Retry</button>
+        </div>
+        : !catalog.length ? <p className="project-message">No skills available.</p>
+        : !selected || !details ? <p className="project-message" role="status">No skills match these filters.</p>
+        : <div className="project-skills-grid">
+          <div className="project-skill-list">
+            {groups.filter(group => group.skills.length).map(group => <section key={group.label} className="project-skill-group">
+              <h2>{group.label}<span>{group.skills.length}</span></h2>
+              <ul>{group.skills.map(skill => <li key={skillKey(skill)}>
+                <button className="project-skill-option" type="button" aria-pressed={selected === skill} onClick={() => select(skillKey(skill))}>
+                  <span className="project-row"><code>{skill.name}</code><ScopeBadge skill={skill} /></span>
+                  <span className="project-skill-preview">{skillSummary(skill)}</span>
+                </button>
+              </li>)}</ul>
+            </section>)}
+          </div>
+          <article className="project-card project-skill-detail">
+            <header className="project-row"><h2><code>{selected.name}</code></h2><ScopeBadge skill={selected} />
+              {selected.manualOnly && <span className="project-chip">Manual only</span>}
+            </header>
+            <p className="project-verbatim">{details.summary || "No description supplied."}</p>
+            {(onUseSkill || mentionSkill) && <div className="project-row">
+              {onUseSkill && <button className="project-ref" type="button" onClick={() => onUseSkill(selected.name)}>Use in a new session</button>}
+              {mentionSkill && <button className="project-ref" type="button" onClick={() => mentionSkill.insert(selected.name)}>Mention in {mentionSkill.title}</button>}
+            </div>}
+            {details.sections.map(section => <section className="project-skill-section" key={section.label}>
+              <h3>{section.label}</h3>
+              <ul>{section.text.map((line, i) => <li key={i}>{line}</li>)}</ul>
+            </section>)}
+            {details.related.length > 0 && <section className="project-skill-section">
+              <h3>Related skills</h3>
+              <div className="project-row">{details.related.map(skill => <button key={skillKey(skill)} className="project-ref" type="button"
+                title={`${skill.name} · ${skill.scope === "global" ? "Global" : "This repo"}`}
+                onClick={() => { setScope("all"); setQuery(""); select(skillKey(skill)); }}>{skill.name}</button>)}</div>
+            </section>}
+          </article>
+        </div>}
+    </div>
   );
 }

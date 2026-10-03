@@ -1,249 +1,216 @@
-import { useEffect, useRef, useState } from "react";
-import { Loader2, MessageSquare, Orbit, Repeat, X } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { GitBranch, MessageSquare, Repeat, Square, X } from "lucide-react";
+import { cancelPlanNode, fetchPlan, stopRun, type Activity, type ActivityRun, type PlanNode } from "@/lib/api";
+import { conditionHeld, groupActivityRuns, isRunning, runAttempt, runState, useActivityFeed } from "@/lib/activity";
+import "./projectView.css";
 
-import {
-  cancelPlanNode,
-  stopRun,
-  type Activity,
-  type ActivityRun,
-  type StandingTask,
-} from "@/lib/api";
-import { subscribeActivity } from "@/lib/activity";
-
-function age(ms: number): string {
-  const sec = Math.max(0, (Date.now() - ms) / 1000);
-  if (sec < 60) return `${Math.round(sec)}s ago`;
-  if (sec < 3600) return `${Math.round(sec / 60)}m ago`;
-  if (sec < 86400) return `${Math.round(sec / 3600)}h ago`;
-  return `${Math.round(sec / 86400)}d ago`;
+interface ActivityProps {
+  onOpenChat: (chat: string) => void;
+  onOpenPlan?: (node: number) => void;
+  onBusy?: (busy: boolean) => void;
+  active?: boolean;
 }
 
-/**
- * The whole-organism view as a tab: every standing obligation in the global
- * plan plus the agent's recent autonomous runs, across all chats. Each row
- * links into its owning conversation. Activity rides the shared poller (one
- * /api/activity interval per window, paused while the window is hidden), so
- * the strip's spinner stays live even when this tab is behind another —
- * without every consumer running its own identical poll.
- */
-export function ActivityView({
-  onOpenChat,
-  onOpenPlan,
-  onBusy,
-}: {
-  onOpenChat: (chat: string) => void;
-  /** Open the plan detail view (goal tree + code) for a node. */
-  onOpenPlan?: (node: number) => void;
-  /** Any run live right now — drives the tab strip's spinner. */
-  onBusy?: (busy: boolean) => void;
-}) {
-  const [activity, setActivity] = useState<Activity | null>(null);
-  const onBusyRef = useRef(onBusy);
-  onBusyRef.current = onBusy;
+function planRequests(activity: Activity | undefined): string {
+  if (!activity) return "";
+  const nodes = new Map<number, unknown[]>();
+  for (const task of activity.standing) nodes.set(task.node, [task.status, task.outcome]);
+  for (const run of activity.runs) {
+    if (!run.node) continue;
+    if (!nodes.has(run.node)) nodes.set(run.node, []);
+    nodes.get(run.node)?.push(run.id, run.active, run.stale, run.updated_at);
+  }
+  return JSON.stringify([...nodes]);
+}
 
-  useEffect(() => subscribeActivity(setActivity), []);
+function usePlanDetails(requests: string) {
+  const [detail, setDetail] = useState<{ requests: string; nodes: Map<number, PlanNode> }>({ requests: "", nodes: new Map() });
+  useEffect(() => {
+    if (!requests) return;
+    let current = true;
+    const ids = (JSON.parse(requests) as [number, unknown[]][]).map(([id]) => id);
+    void Promise.allSettled(ids.map(async id => {
+      const plan = await fetchPlan(id);
+      if (!Array.isArray(plan?.nodes) || !plan.nodes.some(node => node?.node === id)) return [];
+      return plan.nodes;
+    })).then(results => {
+      if (!current) return;
+      const nodes = new Map<number, PlanNode>();
+      for (const result of results) {
+        if (result.status !== "fulfilled") continue;
+        for (const node of result.value) if (Number.isSafeInteger(node?.node)) nodes.set(node.node, node);
+      }
+      setDetail({ requests, nodes });
+    });
+    return () => { current = false; };
+  }, [requests]);
+  return detail.requests === requests ? detail.nodes : undefined;
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="project-section"><h2>{title}</h2>{children}</section>;
+}
+
+function NodeRef({ node, children, open }: { node: number; children?: ReactNode; open?: (node: number) => void }) {
+  return open ? <button className="project-ref" type="button" title={`View plan for #${node}`} onClick={() => open(node)}>{children ?? `#${node}`}</button>
+    : <span className="project-ref">{children ?? `#${node}`}</span>;
+}
+
+function Goal({ text, open, known }: { text: string; open?: (node: number) => void; known?: Map<number, PlanNode> }) {
+  return <p className="project-verbatim">{text.split(/(#\d+\b)/).map((part, i) => {
+    const id = i % 2 ? Number(part.slice(1)) : 0;
+    return id && known?.has(id) ? <NodeRef key={i} node={id} open={open}>{part}</NodeRef>
+      : <Fragment key={i}>{part}</Fragment>;
+  })}</p>;
+}
+
+function runLabel(run: ActivityRun) {
+  return `${run.kind === "scheduled" ? "Scheduled" : "Delegated"} run${run.node ? ` · node #${run.node}` : ""}`;
+}
+
+export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: ActivityProps) {
+  const feed = useActivityFeed();
+  const activity = feed.status === "ready" ? feed.activity : undefined;
+  const running = activity?.runs.filter(isRunning).length;
+  const busy = useRef(onBusy);
+  busy.current = onBusy;
+  useEffect(() => { busy.current?.(Boolean(running)); }, [running]);
+
+  const details = usePlanDetails(planRequests(active ? activity : undefined));
+  const [inflight, setInflight] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
+  const [cancelled, setCancelled] = useState<Set<number>>(() => new Set());
+  const [stopping, setStopping] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    onBusyRef.current?.(
-      activity?.runs.some((r) => r.active && !r.stale) ?? false,
-    );
+    if (!activity) return;
+    setCancelled(previous => previous.size ? new Set([...previous].filter(id => activity.standing.some(task => task.node === id))) : previous);
+    setStopping(previous => previous.size ? new Set([...previous].filter(id => activity.runs.some(run => run.id === id && run.active))) : previous);
   }, [activity]);
 
-  const cancel = (node: number) => {
-    cancelPlanNode(node)
-      .then(() =>
-        setActivity((a) =>
-          a ? { ...a, standing: a.standing.filter((t) => t.node !== node) } : a,
-        ),
-      )
-      .catch(() => {});
-  };
-
-  const stop = (run: ActivityRun) => {
-    stopRun(run.id).catch(() => {});
-    // A run from a recurring node keeps re-firing unless the schedule is
-    // cancelled too — offer that, then drop the now-cancelled obligation.
-    if (
-      run.node &&
-      window.confirm(
-        `Also cancel the recurring schedule (node #${run.node}) so no new runs spawn?`,
-      )
-    ) {
-      cancelPlanNode(run.node)
-        .then(() =>
-          setActivity((a) =>
-            a
-              ? { ...a, standing: a.standing.filter((t) => t.node !== run.node) }
-              : a,
-          ),
-        )
-        .catch(() => {});
+  async function cancel(node: number) {
+    try {
+      await cancelPlanNode(node);
+      setCancelled(previous => new Set(previous).add(node));
+      setFeedback({ text: `Schedule #${node} cancelled.` });
+    } catch (error) {
+      setFeedback({ text: `Could not cancel #${node}: ${error instanceof Error ? error.message : String(error)}`, error: true });
     }
-  };
+  }
+
+  async function perform(action: () => Promise<void>) {
+    setInflight(true);
+    setFeedback(undefined);
+    try { await action(); }
+    finally { setInflight(false); }
+  }
+
+  function stop(run: ActivityRun, recurring: boolean) {
+    void perform(async () => {
+      try {
+        await stopRun(run.id);
+      } catch (error) {
+        setFeedback({ text: `Could not stop ${run.id}: ${error instanceof Error ? error.message : String(error)}`, error: true });
+        return;
+      }
+      setStopping(previous => new Set(previous).add(run.id));
+      setFeedback({ text: `Stop requested for ${run.id}. Waiting for the host to report its state.` });
+      if (run.node && recurring && window.confirm(`Also cancel the recurring schedule (node #${run.node}) so no new runs spawn?`)) {
+        await cancel(run.node);
+      }
+    });
+  }
+
+  const standing = activity?.standing.filter(task => !cancelled.has(task.node));
+  const groups = activity ? groupActivityRuns(activity.runs) : [];
+  const planLink = (id: number) => details?.has(id) ? onOpenPlan : undefined;
 
   return (
-    <>
-      {activity === null ? (
-        <div className="text-faint">Loading activity…</div>
+    <div className="project-page">
+      <header className="project-heading">
+        <p className="project-kicker">Night watch · standing obligations</p>
+        <h1>{standing ? `${standing.length} standing. ${running} running.` : "Night watch."}</h1>
+        <p>Scheduled obligations and recent agent runs from this host.</p>
+      </header>
+      {feedback && <p className="project-feedback" role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
+      {!activity ? (
+        <p className="project-message" role={feed.status === "unavailable" ? "alert" : "status"}>
+          {feed.status === "unavailable" ? "Activity unavailable. Retrying while this window is visible." : "Loading activity…"}
+        </p>
       ) : (
-        <>
-          <Section label="Standing obligations">
-            {activity.standing.length === 0 && (
-              <div className="text-[12px] text-faint">None</div>
-            )}
-            {activity.standing.map((t) => (
-              <StandingRow
-                key={t.node}
-                task={t}
-                onOpen={onOpenPlan ? () => onOpenPlan(t.node) : undefined}
-                onOpenChat={t.chat ? () => onOpenChat(t.chat!) : undefined}
-                onCancel={() => cancel(t.node)}
-              />
-            ))}
+        <div className="project-watch-grid">
+          <Section title="Standing obligations">
+            {standing?.length === 0 && <p className="project-message">No standing obligations.</p>}
+            {standing?.map(task => {
+              const detail = details?.get(task.node);
+              return <article className="project-card" key={task.node}>
+                <div className="project-row">
+                  <NodeRef node={task.node} open={planLink(task.node)} />
+                  {task.when && <span className="project-chip"><GitBranch size={12} aria-hidden="true" />{task.when}</span>}
+                  <span className="project-chip" data-state={task.status}>{task.status}</span>
+                  {conditionHeld(task.outcome) && <span className="project-chip project-condition">condition held</span>}
+                  <div className="project-actions">
+                    {task.chat && <button type="button" className="project-action" onClick={() => onOpenChat(task.chat!)} aria-label={`Open owning chat for #${task.node}`} title="Open owning chat"><MessageSquare size={15} /></button>}
+                    <button type="button" className="project-action" disabled={inflight} onClick={() => void perform(() => cancel(task.node))} aria-label={`Cancel schedule #${task.node}`} title="Cancel schedule"><X size={15} /></button>
+                  </div>
+                </div>
+                <Goal text={task.goal} known={details} open={onOpenPlan} />
+                {detail?.cond && <p className="project-meta">Condition <code>{detail.cond}</code></p>}
+                {detail?.check && <p className="project-meta">Check <span className="project-verbatim">{detail.check}</span></p>}
+                {task.outcome && <p className="project-meta project-verbatim">{task.outcome}</p>}
+              </article>;
+            })}
           </Section>
-          <Section label="Recent runs">
-            {activity.runs.length === 0 && (
-              <div className="text-[12px] text-faint">None</div>
-            )}
-            {activity.runs.map((r) => (
-              <RunRow
-                key={r.id}
-                run={r}
-                onOpen={() => onOpenChat(r.chat)}
-                onStop={() => stop(r)}
-              />
-            ))}
+          <Section title="Recent runs">
+            {activity.runs.length === 0 ? <p className="project-message">No recent runs.</p> : <>
+              {groups.map(group => {
+                const [first] = group;
+                const live = group.filter(isRunning).length;
+                return <article key={first.id} className="project-card">
+                  <div className="project-row">
+                    <span className="project-dot" data-running={live > 0} aria-hidden="true" />
+                    {first.node && <NodeRef node={first.node} open={planLink(first.node)}>node #{first.node}</NodeRef>}
+                    <span>{first.kind === "scheduled" ? "Scheduled" : "Delegated"}</span>
+                    {first.chat && <button className="project-link" type="button" onClick={() => onOpenChat(first.chat)}>Open owning chat</button>}
+                  </div>
+                  <ul className="project-run-strip" aria-label={`${runLabel(first)} history by last update, oldest first`}>
+                    {[...group].sort((a, b) => a.updated_at - b.updated_at).map(run => {
+                      const state = runState(run, details?.get(run.node ?? 0));
+                      return <li key={run.id} className="project-slot" data-state={state} title={`${run.id}: ${state}`}>
+                        <span className="sr-only">{run.id}: {state}</span>
+                      </li>;
+                    })}
+                  </ul>
+                  <p className="project-meta">{group.length} {group.length === 1 ? "run" : "runs"}{live > 0 ? ` · ${live} running` : ""}</p>
+                </article>;
+              })}
+              <div className="project-card project-raw">
+                <h3>Every run</h3>
+                <ul>
+                  {activity.runs.map(run => {
+                    const detail = details?.get(run.node ?? 0);
+                    const attempt = runAttempt(run, detail);
+                    const state = runState(run, detail);
+                    const recurring = !run.stale && standing?.some(task => task.node === run.node && task.when?.startsWith("every ")) === true;
+                    return <li key={run.id} className="project-raw-row">
+                      <div className="project-row">
+                        <span className="project-chip" data-state={state}>{state}</span>
+                        {run.chat ? <button type="button" className="project-link" title="Open owning chat" onClick={() => onOpenChat(run.chat)}>{runLabel(run)}</button> : <span>{runLabel(run)}</span>}
+                        <div className="project-actions">
+                          {run.active ? <button type="button" className="project-action" disabled={inflight} onClick={() => stop(run, recurring)} aria-label={`Stop run ${run.id}`} title="Stop run"><Square size={13} /></button>
+                          : recurring && run.node && <button type="button" className="project-action" disabled={inflight} onClick={() => void perform(() => cancel(run.node!))} aria-label={`Cancel recurring schedule for ${run.id}`} title="Cancel recurring schedule"><Repeat size={14} /></button>}
+                        </div>
+                      </div>
+                      <p className="project-meta"><code>{run.id}</code> · Updated {new Date(run.updated_at).toLocaleString()}</p>
+                      {attempt?.outcome && <p className="project-meta project-verbatim">{attempt.outcome}</p>}
+                      {stopping.has(run.id) && <p className="project-meta">Stop requested</p>}
+                    </li>;
+                  })}
+                </ul>
+              </div>
+            </>}
           </Section>
-        </>
-      )}
-    </>
-  );
-}
-
-function Section({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="mb-4">
-      <div className="mb-1.5 text-[11px] uppercase tracking-wider text-faint select-none">
-        {label}
-      </div>
-      <div className="space-y-1">{children}</div>
-    </div>
-  );
-}
-
-function StandingRow({
-  task,
-  onOpen,
-  onOpenChat,
-  onCancel,
-}: {
-  task: StandingTask;
-  /** Open the plan detail view (goal tree + code). */
-  onOpen?: () => void;
-  /** Open the owning conversation. */
-  onOpenChat?: () => void;
-  /** Cancel the obligation; omitted in observe-only (share) mode. */
-  onCancel?: () => void;
-}) {
-  return (
-    <div className="group flex min-w-0 items-start gap-2 rounded-md border border-line/60 px-2.5 py-1.5">
-      <Repeat size={12} className="mt-1 shrink-0 text-muted" />
-      <button
-        type="button"
-        onClick={onOpen}
-        disabled={!onOpen}
-        title={onOpen ? "View plan & code" : undefined}
-        className={`min-w-0 flex-1 text-left ${onOpen ? "cursor-pointer" : "cursor-default"}`}
-      >
-        <div className="break-words text-[12.5px] text-text">
-          {task.goal}
-          {task.when && <span className="text-faint"> · {task.when}</span>}
         </div>
-        {task.outcome && (
-          <div className="truncate text-[11.5px] text-faint">{task.outcome}</div>
-        )}
-      </button>
-      {onOpenChat && (
-        <button
-          type="button"
-          onClick={onOpenChat}
-          title="Open owning chat"
-          className="mt-0.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-faint opacity-0 transition-all group-hover:opacity-100 hover:bg-hover hover:text-text"
-        >
-          <MessageSquare size={11} />
-        </button>
-      )}
-      {onCancel && (
-        <button
-          type="button"
-          onClick={onCancel}
-          title={`Cancel #${task.node}`}
-          className="mt-0.5 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-faint opacity-0 transition-all group-hover:opacity-100 hover:bg-hover hover:text-red"
-        >
-          <X size={11} />
-        </button>
-      )}
-    </div>
-  );
-}
-
-function RunRow({
-  run,
-  onOpen,
-  onStop,
-}: {
-  run: ActivityRun;
-  onOpen: () => void;
-  /** Stop the run / cancel its schedule; omitted in observe-only (share) mode. */
-  onStop?: () => void;
-}) {
-  const label =
-    run.kind === "scheduled"
-      ? run.node
-        ? `Scheduled run · node #${run.node}`
-        : "Scheduled run"
-      : "Delegated run";
-  // A stale run's task is cancelled or finished — it will never fire again, so
-  // dim it and say so rather than letting it read as a live recurrence. The
-  // label says "ended", not "cancelled": staleness only means the plan node is
-  // no longer live, and a run that completed cleanly lands here too. Pure
-  // history (stale and idle) has nothing to stop; a still-live run does.
-  const stoppable = run.active || !run.stale;
-  return (
-    <div className="group flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1">
-      <button
-        type="button"
-        onClick={onOpen}
-        title={run.stale ? "Task no longer active · open owning chat" : "Open owning chat"}
-        className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left transition-colors hover:text-text ${run.stale ? "opacity-55" : ""}`}
-      >
-        <Orbit
-          size={12}
-          className={`shrink-0 ${run.stale ? "text-faint" : "text-muted"}`}
-        />
-        <span className="min-w-0 flex-1 truncate text-[12.5px] text-muted">
-          {label} <span className="text-faint">· {age(run.updated_at)}</span>
-          {run.stale && <span className="text-faint"> · ended</span>}
-        </span>
-        {run.active && !run.stale && (
-          <Loader2 size={11} className="shrink-0 animate-spin text-faint" />
-        )}
-      </button>
-      {stoppable && onStop && (
-        <button
-          type="button"
-          onClick={onStop}
-          title={run.active ? "Stop run" : "Stop / cancel schedule"}
-          className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-faint opacity-0 transition-all group-hover:opacity-100 hover:bg-hover hover:text-red"
-        >
-          <X size={11} />
-        </button>
       )}
     </div>
   );
