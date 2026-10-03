@@ -373,11 +373,11 @@ export interface FileInfo {
 /** A failed gateway request, with the HTTP status for callers that branch on
  * it (the prompt editor treats a 404 as "new file", not an error). */
 export class HttpError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
   }
 }
 
@@ -501,11 +501,14 @@ export async function deleteSecret(name: string): Promise<void> {
 }
 
 /**
- * Durable host preferences — the agent knobs the Go host reads (unlike the
- * cosmetic localStorage settings, which never leave this browser). The whole
- * object travels both ways: load it, edit a field, save it back.
+ * Durable host preferences. The whole object travels both ways: load it,
+ * edit a field, save it back.
  */
+export type JuiceLevel = "off" | "calm" | "wild";
+
 export interface HostSettings {
+  focus?: boolean;
+  juice?: JuiceLevel;
   /** Model new sessions start on; empty follows the launch environment
    * (BYDLAK_MODEL / provider default). Also written by the agent's own
    * set_model tool. Applies at the next bydlak start. */
