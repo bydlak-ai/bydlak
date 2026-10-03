@@ -29,6 +29,9 @@ type Config struct {
 	Model              string
 	SystemPrompt       string
 	MaxIterations      int
+	// StepWindowExtensions grants bounded extra windows after new successful
+	// tool activity. Zero preserves MaxIterations as a hard cap.
+	StepWindowExtensions int
 	// Reasoning is the requested reasoning effort for every turn; "" = provider
 	// default. CacheRetention is the prompt-cache hint; "" = provider default.
 	// Both flow onto each LLMRequest unchanged (the provider adapter maps them).
@@ -1094,7 +1097,8 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		c.emit(ctx, result)
 	}
 	canResendPrompt := true
-	for iter := 0; iter < e.cfg.MaxIterations; iter++ {
+	windows := newStepWindows(e.cfg.MaxIterations, e.cfg.StepWindowExtensions)
+	for iter := 0; iter < windows.limit; iter++ {
 		if ctx.Err() != nil {
 			return false
 		}
@@ -1229,12 +1233,15 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 			complete("", core.StopTerminated)
 			return true
 		}
+		if ctx.Err() != nil {
+			return false
+		}
+		windows.record(sr.toolCalls, dr.successes)
+		if iter+1 == windows.limit {
+			windows.extend()
+		}
 	}
 
-	// Hitting the iteration cap is a legible terminal state, not an error: the
-	// turn produced real work and simply stopped at the guardrail. Surface it as
-	// a completion with a distinct StopReason so the frontend shows partial
-	// progress instead of a red error.
 	complete("", core.StopMaxSteps)
 	return true
 }

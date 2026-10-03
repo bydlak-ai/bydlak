@@ -264,6 +264,9 @@ func NewEngine(o Options) (*engine.Engine, []Skill, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if o.MaxIterations == 0 {
+		cfg.StepWindowExtensions = 3
+	}
 	if o.CompletionEvidence != nil {
 		cfg.CompletionEvidence = func(ctx context.Context) *core.CheckEvidence { return o.CompletionEvidence(ctx, o.Cwd) }
 	}

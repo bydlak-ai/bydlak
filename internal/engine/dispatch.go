@@ -35,6 +35,7 @@ type dispatchResult struct {
 	msgs              []core.Message
 	stop              bool
 	completedNormally bool
+	successes         map[string]bool
 	// terminate is set when the batch completed normally and every result asked
 	// to terminate (pi's all-or-nothing terminate hint). The turn loop ends the
 	// turn gracefully when it is set. Interrupt/persist-failure paths leave it
@@ -139,6 +140,12 @@ func (e *Engine) recordResult(ctx context.Context, c *Conversation, dr *dispatch
 	}
 	if m, ok := core.ProjectEvent(*toolEv); ok {
 		dr.msgs = append(dr.msgs, m)
+	}
+	if !res.IsError {
+		if dr.successes == nil {
+			dr.successes = make(map[string]bool)
+		}
+		dr.successes[res.CallID] = true
 	}
 	c.emit(ctx, core.ToolFinished{Result: res})
 	return true
