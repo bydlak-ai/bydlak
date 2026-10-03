@@ -267,6 +267,11 @@ func NewEngine(o Options) (*engine.Engine, []Skill, error) {
 	if o.MaxIterations == 0 {
 		cfg.StepWindowExtensions = 3
 	}
+	if store, ok := o.Plan.(plan.ChatPlanReader); ok {
+		cfg.ChatMission = func(ctx context.Context, id core.SessionID, root int64) (string, string, error) {
+			return plan.ChatContinuation(ctx, store, string(id), plan.NodeID(root))
+		}
+	}
 	if o.CompletionEvidence != nil {
 		cfg.CompletionEvidence = func(ctx context.Context) *core.CheckEvidence { return o.CompletionEvidence(ctx, o.Cwd) }
 	}
