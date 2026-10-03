@@ -1,22 +1,20 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
+  ArrowRight,
   Cloud,
   KeyRound,
+  Palette,
   Search,
   Settings,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 
-import {
-  fetchHostSettings,
-  saveHostSettings,
-  type HostSettings,
-} from "@/lib/api";
+import { updateHostSettings, useHostPreferences } from "@/lib/hostSettings";
 import { ensureNotifyPermission } from "@/lib/notify";
-import { setSetting, useSettings } from "@/lib/settings";
-import { setTheme, useTheme } from "@/lib/theme";
-import { THEMES } from "@/lib/themes";
+import { setSetting, useSettings, type Settings as LocalSettings } from "@/lib/settings";
+import { useTheme } from "@/lib/theme";
+import { AppearanceThemes, ThemeSwatch } from "./ThemePicker";
+import "./settings.css";
 import { PanelNavigation } from "./PanelNavigation";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderSettings } from "./ProviderSettings";
@@ -33,7 +31,7 @@ interface Section {
   rows: Row[];
 }
 
-export type SettingsPage = "general" | "provider" | "secrets";
+export type SettingsPage = "general" | "appearance" | "provider" | "secrets";
 
 const PAGES: {
   id: SettingsPage;
@@ -41,47 +39,17 @@ const PAGES: {
   icon: React.ComponentType<{ size?: number; className?: string }>;
 }[] = [
   { id: "general", label: "General", icon: Settings },
-  { id: "provider", label: "Provider", icon: Cloud },
-  { id: "secrets", label: "Secrets", icon: KeyRound },
+  { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "provider", label: "Providers", icon: Cloud },
+  { id: "secrets", label: "Secrets vault", icon: KeyRound },
 ];
 
-/**
- * The settings panel as a tab — Cursor's settings layout on bydlak's tokens:
- * a sidebar (identity, search, page nav) beside a scrolling column of
- * grouped setting cards, each row a title + description with its control
- * on the right. Provider and Secrets live on their own pages; a non-empty
- * search overrides the page choice and matches across all of them.
- * Settings persist in the localStorage-backed settings store (theme keeps
- * its own store; this panel just surfaces it). initialPage selects which
- * page opens first — the onboarding auto-open lands straight on Provider.
- */
 export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
   const settings = useSettings();
   const theme = useTheme();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState<SettingsPage>(initialPage ?? "general");
-  // The durable host preferences (the Go side's settings.json). null until
-  // loaded — and stays null when the gateway has no settings store (e.g. no
-  // config dir), which simply hides the Agent section.
-  const [host, setHost] = useState<HostSettings | null>(null);
-
-  useEffect(() => {
-    fetchHostSettings()
-      .then(setHost)
-      .catch(() => setHost(null));
-  }, []);
-
-  const saveHost = (next: HostSettings) => {
-    // Optimistic: the row reflects the pick immediately; a failed save
-    // re-syncs from the file so the UI never shows a preference that
-    // didn't land.
-    setHost(next);
-    saveHostSettings(next).catch(() => {
-      fetchHostSettings()
-        .then(setHost)
-        .catch(() => setHost(null));
-    });
-  };
+  const { host, focus, reducedMotion, saving, saveError } = useHostPreferences();
 
   const toggleNotifications = async (on: boolean) => {
     // The toggle only lands ON if the browser actually granted permission —
@@ -92,23 +60,20 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
 
   const sections: Section[] = [
     {
-      label: "Interface",
+      label: "Focus",
       rows: [
         {
-          title: "Theme",
-          description: "Color theme for the whole panel",
+          title: "Focus mode",
+          description: reducedMotion
+            ? "Decorative motion is already off because your system requests reduced motion."
+            : "Turn off decorative motion across Bydlak. Applies immediately.",
           control: (
-            <select
-              value={theme.id}
-              onChange={(e) => setTheme(e.target.value)}
-              className="cursor-pointer rounded-md border border-line bg-panel px-2 py-1 text-[12px] text-text outline-none"
-            >
-              {THEMES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
+            <Toggle
+              label="Focus mode"
+              on={focus}
+              disabled={!host || saving}
+              onChange={(on) => void updateHostSettings({ focus: on })}
+            />
           ),
         },
       ],
@@ -122,6 +87,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
             "Show a system notification when an agent finishes while the window is unfocused",
           control: (
             <Toggle
+              label="System Notifications"
               on={settings.systemNotifications}
               onChange={(on) => void toggleNotifications(on)}
             />
@@ -129,10 +95,14 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
         },
         {
           title: "Completion Sound",
-          description: "Play a sound when an agent finishes responding",
+          description: settings.speakResponses
+            ? "Play a sound when an agent finishes responding · Replaced by spoken responses"
+            : "Play a sound when an agent finishes responding",
           control: (
             <Toggle
+              label="Completion Sound"
               on={settings.completionSound}
+              disabled={settings.speakResponses}
               onChange={(on) => setSetting("completionSound", on)}
             />
           ),
@@ -143,6 +113,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
             "Read the agent's reply aloud when it finishes (replaces the completion sound)",
           control: (
             <Toggle
+              label="Spoken Responses"
               on={settings.speakResponses}
               onChange={(on) => setSetting("speakResponses", on)}
             />
@@ -167,7 +138,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
                   type="button"
                   aria-label="Use launch default"
                   title="Use launch default"
-                  onClick={() => saveHost({ ...host, default_model: "" })}
+                  onClick={() => void updateHostSettings({ default_model: "" })}
                   className="flex size-6 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-hover hover:text-bright"
                 >
                   <X size={13} />
@@ -175,7 +146,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
               ) : null}
               <ModelPicker
                 current={host.default_model ?? ""}
-                onSelect={(id) => saveHost({ ...host, default_model: id })}
+                onSelect={(id) => void updateHostSettings({ default_model: id })}
                 side="down"
                 align="right"
                 emptyLabel="launch default"
@@ -194,7 +165,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
                   type="button"
                   aria-label="Use main model"
                   title="Use main model"
-                  onClick={() => saveHost({ ...host, subagent_model: "" })}
+                  onClick={() => void updateHostSettings({ subagent_model: "" })}
                   className="flex size-6 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-hover hover:text-bright"
                 >
                   <X size={13} />
@@ -202,7 +173,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
               ) : null}
               <ModelPicker
                 current={host.subagent_model ?? ""}
-                onSelect={(id) => saveHost({ ...host, subagent_model: id })}
+                onSelect={(id) => void updateHostSettings({ subagent_model: id })}
                 side="down"
                 align="right"
                 emptyLabel="main model"
@@ -217,28 +188,32 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
   const q = query.trim().toLowerCase();
   // A search spans every page — results would be invisible otherwise.
   const searching = q !== "";
-  const showGeneral = searching || page === "general";
-  const showProvider = searching || page === "provider";
-  const showSecrets = searching || page === "secrets";
-
-  const visible = sections
-    .map((s) => ({
-      ...s,
-      rows: s.rows.filter(
-        (r) =>
-          !q ||
-          r.title.toLowerCase().includes(q) ||
-          r.description.toLowerCase().includes(q),
-      ),
-    }))
-    .filter((s) => s.rows.length > 0);
+  const visible = sections.map((section) => ({
+    ...section,
+    rows: filterRows(section, q, "general"),
+  })).filter((section) => section.rows.length > 0);
+  const display = displaySection(settings);
+  const displayRows = filterRows(display, q, "appearance");
+  const search = (
+    <label className="settings-search">
+      <Search size={14} aria-hidden="true" />
+      <input type="search" aria-label="Search settings" placeholder="Search settings"
+        value={query} onChange={(event) => setQuery(event.target.value)} />
+    </label>
+  );
+  const selectPage = (next: SettingsPage) => {
+    setQuery("");
+    setPage(next);
+  };
 
   return (
     <PanelNavigation
       label="Settings"
       pages={PAGES}
       selected={searching ? null : page}
-      onSelect={setPage}
+      onSelect={selectPage}
+      className="settings-layout"
+      compactSidebar={search}
       sidebar={(
         <>
           <div className="flex items-center gap-2.5 px-1">
@@ -253,70 +228,101 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
             </span>
           </div>
 
-          <div className="flex items-center gap-2 rounded-md border border-line/60 px-2.5 py-1.5">
-            <Search size={12} className="shrink-0 text-faint" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search settings"
-              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-bright outline-none placeholder:text-faint"
-            />
-          </div>
+          {search}
         </>
       )}
     >
-      {showGeneral && visible.length === 0 && searching && (
-        <div className="flex items-center gap-2 text-[12.5px] text-faint">
-          <SlidersHorizontal size={13} />
-          No settings match “{query.trim()}”
-        </div>
-      )}
-      {showGeneral && visible.map((section) => (
-        <div key={section.label} className="mb-6">
-          <div className="mb-2 px-1 text-[12px] text-muted select-none">
-            {section.label}
+      <div className={searching ? "settings-results" : undefined}>
+        {(page === "general" || searching) && visible.length > 0 && (
+          <div className="settings-general settings-stack">
+            {!searching && <SettingsTitle title="General" description="How calm bydlak is, how it tells you an agent is done, and which models it starts on." />}
+            {saveError && <p role="alert" className="text-red">Could not save host settings. Try again.</p>}
+            {visible.map((section) => <SettingRows key={section.label} section={section} />)}
+            {!searching && (
+              <button type="button" className="settings-appearance-link" onClick={() => selectPage("appearance")}>
+                <ThemeSwatch theme={theme} />
+                <span>Theme moved to Appearance · <strong>{theme.name}</strong></span>
+                <span>Appearance <ArrowRight size={14} aria-hidden="true" /></span>
+              </button>
+            )}
           </div>
-          <div className="divide-y divide-line/30 overflow-hidden rounded-xl bg-card/50">
-            {section.rows.map((row) => (
-              <div
-                key={row.title}
-                className="flex items-center justify-between gap-6 px-4 py-3"
-              >
-                <div className="min-w-0">
-                  <div className="text-[13px] text-bright">{row.title}</div>
-                  <div className="mt-0.5 text-[12px] text-muted">
-                    {row.description}
-                  </div>
-                </div>
-                <div className="shrink-0">{row.control}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-      {showProvider && <ProviderSettings query={query} />}
-      {showSecrets && <SecretsSettings query={query} />}
+        )}
+        {(page === "appearance" || searching) && (
+          <AppearanceThemes query={q}
+            heading={!searching && <SettingsTitle title="Appearance" description="Pick a skin. The type, the layout and the bison stay put." />}
+            display={displayRows.length > 0 && <SettingRows section={{ ...display, rows: displayRows }} />} />
+        )}
+        {(page === "provider" || searching) && <ProviderSettings query={query} />}
+        {(page === "secrets" || searching) && <SecretsSettings query={query} />}
+        {searching && <p className="settings-empty" role="status">No settings match “{query.trim()}”</p>}
+      </div>
     </PanelNavigation>
   );
 }
 
-/** Cursor's green pill switch. */
-function Toggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+function SettingsTitle({ title, description }: { title: string; description: string }) {
+  return <header className="settings-title"><h1 className="wild-heading">{title}.</h1><p>{description}</p></header>;
+}
+
+function filterRows({ label, rows }: Section, query: string, page: string) {
+  return rows.filter(({ title, description }) => [page, label, title, description].some((text) => text.toLowerCase().includes(query)));
+}
+
+function SettingRows({ section }: { section: Section }) {
+  return (
+    <section className="settings-section">
+      <h2>{section.label}</h2>
+      <div className="settings-rows">
+        {section.rows.map(({ title, description, control }) => (
+          <div key={title} className="settings-row">
+            <div><strong>{title}</strong><p>{description}</p></div>
+            {control}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function displaySection(settings: LocalSettings): Section {
+  return {
+    label: "Display",
+    rows: [
+      { title: "Lantern glow", description: "A low light behind the composer and anything live.",
+        control: <Toggle label="Lantern glow" on={settings.lanternGlow} onChange={(on) => setSetting("lanternGlow", on)} /> },
+      { title: "Display type for headings", description: "Rubik Mono One on page titles and empty states.",
+        control: <Toggle label="Display type for headings" on={settings.displayHeadings} onChange={(on) => setSetting("displayHeadings", on)} /> },
+      { title: "Density", description: "Compact tightens rows in the thread and side panels.",
+        control: <div className="settings-segments" role="group" aria-label="Density">
+          {(["comfortable", "compact"] as const).map((density) => (
+            <button key={density} type="button" aria-pressed={settings.density === density} onClick={() => setSetting("density", density)}>{density}</button>
+          ))}
+        </div> },
+      { title: "Code size", description: "Space Mono in diffs, tool rows and the terminal.",
+        control: <div className="settings-segments font-mono" role="group" aria-label="Code size">
+          {([12, 13, 14] as const).map((size) => (
+            <button key={size} type="button" aria-pressed={settings.codeSize === size} onClick={() => setSetting("codeSize", size)}>{size}</button>
+          ))}
+        </div> },
+    ],
+  };
+}
+
+function Toggle({ label, on, onChange, disabled }: {
+  label: string;
+  on: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       role="switch"
+      aria-label={label}
       aria-checked={on}
-      onClick={() => onChange(!on)}
-      className={`relative h-[18px] w-8 cursor-pointer rounded-full transition-colors ${
-        on ? "bg-green" : "bg-faint/40"
-      }`}
-    >
-      <span
-        className={`absolute left-[2px] top-[2px] size-[14px] rounded-full bg-white shadow-sm transition-transform ${
-          on ? "translate-x-[14px]" : ""
-        }`}
-      />
-    </button>
+      aria-disabled={disabled || undefined}
+      onClick={() => { if (!disabled) onChange(!on); }}
+      className="wild-switch"
+    />
   );
 }

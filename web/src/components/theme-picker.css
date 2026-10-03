@@ -1,0 +1,58 @@
+.theme-swatch { display: inline-flex; flex: none; }
+.theme-swatch > span { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line-strong); }
+.theme-swatch > span + span { margin-inline-start: -3px; }
+.theme-quick-list {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  width: min(15rem, 85vw);
+  max-height: min(24rem, 75dvh);
+  overflow: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-card);
+  padding: 4px;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--color-canvas) 75%, transparent);
+}
+.theme-quick-list button:focus-visible { outline-offset: -2px; }
+.theme-cards, .theme-chips { display: grid; gap: 10px; }
+.theme-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr)); }
+.theme-chips { grid-template-columns: repeat(auto-fill, minmax(min(100%, 152px), 1fr)); }
+.theme-card, .theme-chip {
+  min-width: 0;
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  text-align: start;
+  cursor: pointer;
+}
+.theme-card:hover, .theme-chip:hover { background: var(--selected); border-color: var(--color-accent); }
+.theme-card[aria-pressed="true"], .theme-chip[aria-pressed="true"] { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.theme-card { display: grid; align-content: start; gap: 4px; padding: 8px; border-radius: 12px; line-height: 1.3; }
+.theme-card > strong { color: var(--color-bright); }
+.theme-card > :last-child { color: var(--color-muted); font-size: 12px; }
+.theme-miniature { display: flex; height: 60px; overflow: hidden; background: var(--mini-canvas); border: 1px solid var(--mini-line); border-radius: 7px; }
+.theme-miniature > :first-child { width: 22%; background: var(--mini-card); border-inline-end: 1px solid var(--mini-line); }
+.theme-miniature > :last-child { display: flex; flex: 1; flex-direction: column; gap: 4px; padding: 7px; }
+.theme-miniature i { width: 70%; height: 4px; background: var(--mini-text); border-radius: 3px; }
+.theme-miniature i:nth-child(2) { width: 45%; background: var(--mini-muted); }
+.theme-miniature i:nth-child(3) { width: 55%; background: var(--mini-secondary); }
+.theme-miniature i:last-child { align-self: flex-end; width: 24px; height: 10px; margin-block-start: auto; background: var(--mini-accent); }
+.theme-chip { display: flex; align-items: center; gap: 8px; padding: 6px 9px; border-radius: 8px; font-size: 13px; }
+.theme-section-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.theme-section-title p, .theme-preview { color: var(--color-muted); font-size: 13px; }
+.theme-preview, .theme-preview-body { display: grid; gap: 10px; }
+.theme-preview-label { display: flex; align-items: baseline; gap: 6px; }
+.theme-preview-label svg { align-self: center; flex: none; }
+.theme-preview-label > :last-child { margin-inline-start: auto; text-align: end; }
+.theme-preview > .theme-preview-label > :first-child { font-size: 11px; text-transform: uppercase; }
+.theme-preview-body { padding: 12px; border: 1px solid var(--preview-line, var(--color-line)); border-radius: 14px; background: var(--color-canvas); color: var(--preview-muted, var(--color-muted)); }
+.theme-preview-body strong { color: var(--color-bright); }
+.theme-preview-report, .theme-preview-composer { padding: 9px; border: 1px solid var(--preview-line, var(--color-line)); border-radius: 10px; background: var(--preview-card, var(--color-card)); }
+.theme-preview-report { display: grid; gap: 5px; }
+.theme-preview-report code { color: var(--color-text); overflow-wrap: anywhere; }
+.theme-preview-report code span:first-child { color: var(--color-syntax-keyword); }
+.theme-preview-report code span:last-child { color: var(--color-syntax-number); }
+.theme-preview-composer { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.theme-preview-composer > :last-child { display: grid; flex: none; place-items: center; width: 27px; height: 27px; border-radius: 6px; background: var(--color-accent); color: var(--accent-ink); }

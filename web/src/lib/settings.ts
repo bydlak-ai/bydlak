@@ -16,19 +16,35 @@ export interface Settings {
   completionSound: boolean;
   /** Read the agent's final reply aloud when it finishes responding. */
   speakResponses: boolean;
+  lanternGlow: boolean;
+  displayHeadings: boolean;
+  density: "comfortable" | "compact";
+  codeSize: 12 | 13 | 14;
 }
 
 const DEFAULTS: Settings = {
   systemNotifications: false,
   completionSound: false,
   speakResponses: false,
+  lanternGlow: true,
+  displayHeadings: true,
+  density: "comfortable",
+  codeSize: 13,
 };
 
 function load(): Settings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULTS;
-    return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) };
+    const saved = JSON.parse(raw) as Partial<Settings> | null;
+    return {
+      ...DEFAULTS,
+      ...saved,
+      lanternGlow: saved?.lanternGlow !== false,
+      displayHeadings: saved?.displayHeadings !== false,
+      density: saved?.density === "compact" ? "compact" : "comfortable",
+      codeSize: saved?.codeSize === 12 || saved?.codeSize === 14 ? saved.codeSize : 13,
+    };
   } catch {
     return DEFAULTS;
   }
@@ -36,6 +52,14 @@ function load(): Settings {
 
 let current: Settings = load();
 const listeners = new Set<() => void>();
+
+export function applyDisplayPreferences(): void {
+  const root = document.documentElement;
+  root.toggleAttribute("data-no-glow", !current.lanternGlow);
+  root.toggleAttribute("data-no-display-headings", !current.displayHeadings);
+  root.dataset.density = current.density;
+  root.style.setProperty("--bydlak-code-size", `${current.codeSize}px`);
+}
 
 /** Non-reactive read, for event handlers and one-shot effects. */
 export function getSettings(): Settings {
@@ -52,6 +76,7 @@ export function setSetting<K extends keyof Settings>(
   } catch {
     // Ignore storage failures (private mode, quota) — the setting still applies.
   }
+  applyDisplayPreferences();
   listeners.forEach((fn) => fn());
 }
 
