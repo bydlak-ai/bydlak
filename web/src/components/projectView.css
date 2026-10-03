@@ -1,0 +1,65 @@
+.project-view { display: flex; flex-direction: column; min-width: 0; height: 100%; }
+.project-nav { display: flex; flex-wrap: wrap; gap: 4px; padding-inline: clamp(8px, 3%, 32px); border-bottom: 1px solid var(--color-line); }
+.project-nav button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; border-bottom: 2px solid transparent; color: var(--color-muted); }
+.project-nav button[aria-current] { border-color: var(--color-accent); color: var(--color-text); font-weight: 600; }
+.project-nav button[aria-current] svg { color: var(--color-accent); }
+.project-scroll { flex: 1; min-height: 0; overflow: auto; }
+.project-page { max-width: 1320px; margin-inline: auto; padding: 22px clamp(12px, 3%, 32px) 28px; color: var(--color-text); font: 15px/1.5 var(--font-sans); overflow-wrap: anywhere; }
+.project-heading { margin-bottom: 22px; color: var(--color-muted); }
+.project-heading h1 { margin-block: 4px 6px; color: var(--color-bright); font: 400 clamp(23px, 3.2vw, 40px)/1.12 var(--font-head); letter-spacing: -.05em; text-transform: uppercase; }
+.project-kicker { color: var(--color-accent); font-weight: 700; }
+.project-watch-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 22px; }
+.project-section { flex: 2 1 345px; min-width: 0; display: grid; gap: 12px; }
+.project-section:first-child { flex: 3 1 480px; }
+.project-section h2 { font: 400 12px/1.4 var(--font-head); color: var(--color-muted); letter-spacing: .04em; text-transform: uppercase; }
+.project-card { display: grid; gap: 9px; min-width: 0; padding: 13px 15px; border: 1px solid var(--color-line); border-radius: 12px; background: var(--surface, var(--color-card)); }
+.project-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.project-actions { display: flex; margin-inline-start: auto; gap: 3px; }
+.project-action { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 5px; color: var(--color-muted); }
+.project-view button:not(:disabled), .project-page button:not(:disabled) { cursor: pointer; }
+.project-view button:focus-visible, .project-page button:focus-visible, .project-search:focus-within { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.project-view button:not(:disabled):hover, .project-page button:not(:disabled):hover { background: var(--selected, var(--color-hover)); color: var(--color-bright); }
+.project-page button:disabled { opacity: .55; }
+.project-link { color: var(--color-accent); text-align: start; border-radius: 4px; }
+.project-chip, .project-ref { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--color-line); border-radius: 999px; padding: 2px 8px; color: var(--color-muted); font: 11px/1.4 var(--font-mono); }
+.project-ref { display: inline; border-radius: 4px; color: var(--color-text); }
+button.project-ref { color: var(--color-accent); }
+.project-verbatim .project-ref { padding-inline: 3px; font-size: .86em; }
+.project-condition { border-style: dashed; }
+.project-verbatim, .project-meta code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.project-meta, .project-message { color: var(--color-muted); font-size: 13px; }
+.project-meta code { color: var(--color-text); }
+.project-feedback { margin-bottom: 14px; color: var(--color-text); }
+.project-feedback[role="alert"] { color: var(--color-red); }
+.project-dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--color-muted); }
+.project-dot[data-running="true"] { background: var(--color-accent); border-color: var(--color-accent); }
+.project-run-strip { display: flex; flex-wrap: wrap; gap: 4px; }
+.project-slot { height: 9px; flex: 1 0 16px; border: 1px solid var(--color-muted); border-radius: 3px; }
+.project-slot[data-state="Running"] { background: var(--color-accent); border-color: var(--color-accent); }
+.project-slot[data-state="Failed"] { background: var(--color-red); border-color: var(--color-red); }
+.project-slot[data-state="Success recorded"] { background: var(--color-green); border-color: var(--color-green); }
+.project-slot[data-state="Stale"], .project-chip[data-state="Stale"] { border-style: dashed; }
+.project-chip[data-state="Running"] { color: var(--color-accent); }
+.project-chip[data-state="Failed"] { color: var(--color-red); }
+.project-chip[data-state="blocked"], .project-chip[data-state="Inconclusive"] { color: var(--color-warn); }
+.project-raw { padding: 0; }
+.project-raw h3, .project-raw-row { padding: 9px 14px; }
+.project-raw-row { border-top: 1px solid var(--color-line); }
+.project-skills-header { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding-bottom: 16px; border-bottom: 1px solid var(--color-line); }
+.project-search, .project-scopes { display: flex; align-items: center; gap: 5px; padding: 4px; border: 1px solid var(--color-line); border-radius: 8px; color: var(--color-muted); }
+.project-search { gap: 8px; padding-inline: 9px; max-width: 100%; background: var(--surface, var(--color-card)); }
+.project-search input { width: 180px; min-width: 0; color: var(--color-text); outline: none; }
+.project-search input::placeholder { color: var(--color-muted); }
+.project-scopes button { padding: 3px 7px; border-radius: 5px; font-size: 13px; }
+.project-scopes button[aria-pressed="true"], .project-skill-option[aria-pressed="true"] { background: var(--selected, var(--color-hover)); color: var(--color-text); border-color: var(--color-line); }
+.project-skills-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; }
+.project-skill-list { flex: 1 1 245px; min-width: 0; }
+.project-skill-detail { flex: 2 1 340px; gap: 14px; }
+.project-skill-detail h2 { font-size: clamp(18px, 2.2vw, 26px); }
+.project-skill-detail h2, .project-skill-option code { color: var(--color-accent); }
+.project-skill-group h2 { display: flex; justify-content: space-between; gap: 8px; padding: 8px 6px 4px; color: var(--color-muted); font-size: 13px; font-weight: 600; }
+.project-skill-option { display: grid; gap: 3px; width: 100%; padding: 8px 10px; text-align: start; border: 1px solid transparent; border-radius: 8px; }
+.project-skill-preview { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--color-muted); }
+.project-skill-section { padding-top: 9px; border-top: 1px solid var(--color-line); }
+.project-skill-section h3 { margin-bottom: 4px; font: 400 11px/1.4 var(--font-head); text-transform: uppercase; color: var(--color-muted); }
+.project-skill-section ul { padding-inline-start: 18px; list-style: disc; }
