@@ -290,6 +290,10 @@ export function ChatTab({
   // background bar's rows; clicking one opens it in a run tab beside us.
   const [runs, setRuns] = useState<ChildRun[]>([]);
   const [boundSession, setBoundSession] = useState<string | null>(resumeId);
+  // A restored tab can be bound to a session that never got a prompt (the
+  // seam binds an id on connect). Its replay comes back empty, and it is
+  // still a New session, so it keeps the hero rather than a blank thread.
+  const [replayEmpty, setReplayEmpty] = useState(false);
   // Messages composed while a turn runs wait here (Cursor's queue): each can
   // be edited back into the composer, deleted, or pushed (sent now as a
   // steer). The head auto-sends when the turn completes.
@@ -677,7 +681,9 @@ export function ChatTab({
       fetchReplayFull(resumeId)
         .then(({ events, session }) => {
           if (closed) return;
-          dispatch({ type: "replay", items: replayToItems(events) });
+          const replayed = replayToItems(events);
+          dispatch({ type: "replay", items: replayed });
+          setReplayEmpty(replayed.length === 0 && !session?.branch_fragment);
           const estimate = replayContext(session);
           if (estimate) setContext(estimate);
           // A discussion branch carries the fragment it is scoped to; show it
@@ -1520,7 +1526,7 @@ export function ChatTab({
         ? "queue a follow-up (enter) · stop (esc)"
         : "Plan, build, ask anything";
 
-  const fresh = !resumeId && chat.items.length === 0;
+  const fresh = (!resumeId || replayEmpty) && chat.items.length === 0;
   const firstPrompt = useMemo(() => chat.items.find((item) => item.kind === "user"), [chat.items]);
   const sessionTitle = firstPrompt ? promptTitle(firstPrompt.text) : "";
   const status = !usable ? (down ? "Reconnecting" : "Connecting")
