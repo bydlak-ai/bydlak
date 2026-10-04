@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { groupSessions } from "../src/lib/shellSessions.ts";
+
+const now = new Date(2026, 11, 6, 15);
+const session = (id, updated_at, title = id) => ({ id, title, updated_at });
+const owner = (id, chat, active) => ({ id, chat, active, kind: "delegate", updated_at: 0 });
+
+test("groups real sessions by last update and keeps active children under their owners", () => {
+  const groups = groupSessions([
+    session("old", +now - 10 * 86400000), session("today", +now - 1000),
+    session("week", +now - 3 * 86400000), session("root", 1), session("child", 2),
+    session("orphan", 3),
+  ], [owner("child", "root", true), owner("orphan", "missing", false)], new Set(), "", now);
+  assert.deepEqual(groups.map(({ label, rows }) => [label, rows.map(({ session, depth, live }) => [session.id, depth, live])]), [
+    ["Live", [["root", 0, false], ["child", 1, true]]],
+    ["Today", [["today", 0, false]]], ["This week", [["week", 0, false]]],
+    ["Older", [["old", 0, false], ["orphan", 0, false]]]
+  ]);
+});
+
+test("search is case-insensitive, matches IDs, and retains matching children with their owner", () => {
+  const groups = groupSessions([session("s-123", 1, "A title"), session("root", 2), session("other", 3)],
+    [owner("s-123", "root", false)], new Set(["s-123"]), " S-123 ", now);
+  assert.deepEqual(groups.map(({ label, rows }) => [label, rows.map(({ session }) => session.id)]), [["Live", ["root", "s-123"]]]);
+});
+
+test("includes owned runs omitted by the history endpoint regardless of activity order", () => {
+  const groups = groupSessions([session("root", +now)], [
+    owner("grandchild", "child", true), owner("child", "root", false),
+  ], new Set(), "", now);
+  assert.deepEqual(groups[0].rows.map(({ session, depth }) => [session.id, depth]), [
+    ["root", 0], ["child", 1], ["grandchild", 2],
+  ]);
+});

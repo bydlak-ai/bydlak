@@ -1,482 +1,292 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
-  Activity,
-  AppWindow,
-  Clock,
-  Columns2,
-  FolderTree,
-  Globe,
-  Loader2,
-  MessageSquare,
-  NotebookPen,
-  Orbit,
-  Plus,
-  Rows2,
-  Settings,
-  SquareTerminal,
-  X,
+  Activity, AppWindow, Clock, Columns2, FolderTree, Globe, ListTree, Loader2,
+  MessageSquare, NotebookPen, Orbit, Plus, Rows2, Settings, SquareTerminal, X,
 } from "lucide-react";
-
-import type { SplitDir } from "@/lib/layout";
-import { ThemePicker } from "./ThemePicker";
-import { Tooltip } from "./Tooltip";
+import type { SplitDir } from "../lib/layout";
 
 export interface TabInfo {
   key: number;
   title: string | null;
   busy: boolean;
-  /** What the tab holds: an agent chat (default), an opened surface, a
-   *  machine-spawned run's transcript, a terminal (job tail / shell), the
-   *  project view, session history, or the
-   *  settings panel. */
-  kind?:
-    | "chat"
-    | "surface"
-    | "run"
-    | "terminal"
-    | "activity"
-    | "history"
-    | "settings"
-    | "plan";
+  kind?: "chat" | "surface" | "run" | "terminal" | "activity" | "history" | "settings" | "plan";
+  draft?: boolean;
 }
 
-/** What the + menu can open: a fresh chat, or one of the companion views. */
-export type NewTabKind =
-  | "chat"
-  | "terminal"
-  | "files"
-  | "browser"
-  | "blog";
+export type NewTabKind = "chat" | "terminal" | "files" | "browser" | "blog";
 
-/**
- * Drag wiring shared across strips (the drag state lives in App, so a tab can
- * be dragged from one pane's strip into the other's).
- */
 export interface TabDrag {
   onStart: (key: number) => void;
-  /** Commit: drop the dragged tab next to `key`; before = left of it. */
   onDropTab: (key: number, before: boolean) => void;
   onEnd: () => void;
-  /** A tab dropped on the strip's empty background: append to this pane. */
   onDropStrip: () => void;
 }
 
-/**
- * Cursor's tab strip, one per pane: a tab per open agent and a + menu that
- * opens any tab type in this pane. Global actions (split, theme) render
- * once, on the top-right strip, via `actions`; history, activity, and
- * settings render once, on the top-left strip, via `leading`.
- */
+const TAB_MIME = "application/x-bydlak-tab";
+const isTool = (tab: TabInfo) => !!tab.kind && tab.kind !== "chat";
+export const tabId = (key: number) => `workspace-tab-${key}`;
+export const tabPanelId = (key: number) => `workspace-tabpanel-${key}`;
+const tabLabel = (tab: TabInfo) => tab.title || "New Agent";
+
 export function TabStrip({
-  tabs,
-  activeKey,
-  canClose,
-  onActivate,
-  onClose,
-  onRename,
-  onNew,
-  drag,
-  leading,
-  actions,
+  tabs, activeKey, label, canClose, onActivate, onClose, onRename, onNew, onSplit, onMove, drag,
 }: {
   tabs: TabInfo[];
   activeKey: number;
+  label: string;
   canClose: boolean;
-  onActivate: (key: number) => void;
-  onClose: (key: number) => void;
+  onActivate: (key: number, keyboard: boolean) => void;
+  onClose: (key: number, keyboard: boolean) => void;
   onRename: (key: number, title: string) => void;
   onNew: (kind: NewTabKind) => void;
+  onSplit?: (dir: SplitDir) => void;
+  onMove: (from: number, to: number, before: boolean) => void;
   drag: TabDrag;
-  leading?: React.ReactNode;
-  actions?: React.ReactNode;
 }) {
-  // The insertion point (which tab edge a drop would land on) and which tab is
-  // being dragged, so we can paint the drop line and dim the source tab. Both
-  // are purely visual — the actual reorder is committed on drop, in App.
   const [indicator, setIndicator] = useState<{ key: number; before: boolean } | null>(null);
   const [draggingKey, setDraggingKey] = useState<number | null>(null);
+  const [focusKey, setFocusKey] = useState(activeKey);
+  const [editingKey, setEditingKey] = useState<number | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  const ordered = [...tabs.filter((tab) => !isTool(tab)), ...tabs.filter(isTool)];
+  const firstTool = ordered.findIndex(isTool);
+  const roving = ordered.some((tab) => tab.key === focusKey) ? focusKey : activeKey;
 
-  const clearDrag = () => {
+  function clearDrag() {
     setIndicator(null);
     setDraggingKey(null);
-  };
-
-  return (
-    <div
-      className="relative flex h-9 select-none items-stretch bg-bar"
-      onDragOver={(e) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-      }}
-      onDragLeave={(e) => {
-        // Only clear when the cursor actually leaves the strip, not when it
-        // crosses between child tabs (relatedTarget still inside the strip).
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-          setIndicator(null);
-        }
-      }}
-      onDrop={(e) => {
-        e.preventDefault();
-        drag.onDropStrip();
-        clearDrag();
-      }}
-    >
-      {leading && <div className="flex items-center gap-0.5 px-2">{leading}</div>}
-      <div role="tablist" className="flex min-w-0 flex-1 items-stretch overflow-x-auto">
-        {tabs.map((tab) => (
-          <Tab
-            key={tab.key}
-            tab={tab}
-            active={tab.key === activeKey}
-            closable={canClose}
-            dragging={tab.key === draggingKey}
-            indicator={
-              indicator?.key === tab.key ? (indicator.before ? "before" : "after") : null
-            }
-            onActivate={() => onActivate(tab.key)}
-            onClose={() => onClose(tab.key)}
-            onRename={(title) => onRename(tab.key, title)}
-            onDragStart={() => {
-              setDraggingKey(tab.key);
-              drag.onStart(tab.key);
-            }}
-            onDragOverTab={(before) => setIndicator({ key: tab.key, before })}
-            onDropTab={(before) => {
-              drag.onDropTab(tab.key, before);
-              clearDrag();
-            }}
-            onDragEnd={() => {
-              drag.onEnd();
-              clearDrag();
-            }}
-          />
-        ))}
-        <div className="flex items-center px-1.5">
-          <NewTabMenu onNew={onNew} />
-        </div>
-      </div>
-      {actions && <div className="flex items-center gap-0.5 px-2">{actions}</div>}
-    </div>
-  );
-}
-
-/**
- * The once-per-window action cluster: the two split actions (each divides
- * the FOCUSED pane, editor-style — splits nest) and the theme picker. Lives
- * on the top-right strip. A pane closes by closing its last tab. Tab types
- * (terminal, files, browser) open from each strip's + menu;
- * history and activity open from the top-left icons instead.
- */
-export function GlobalActions({
-  onSplit,
-}: {
-  onSplit: (dir: SplitDir) => void;
-}) {
-  return (
-    <>
-      {/* Splitting a pane is a desktop affordance: a phone has no room for two
-          panes side by side, so the split controls hide below `sm`. */}
-      <IconButton
-        title="Split pane right"
-        onClick={() => onSplit("right")}
-        className="hidden sm:flex"
-      >
-        <Columns2 size={13} />
-      </IconButton>
-      <IconButton
-        title="Split pane down"
-        onClick={() => onSplit("down")}
-        className="hidden sm:flex"
-      >
-        <Rows2 size={13} />
-      </IconButton>
-      <ThemePicker />
-    </>
-  );
-}
-
-const NEW_TAB_ITEMS: { kind: NewTabKind; label: string; icon: React.ReactNode }[] = [
-  { kind: "chat", label: "New agent", icon: <MessageSquare size={13} /> },
-  { kind: "terminal", label: "Terminal", icon: <SquareTerminal size={13} /> },
-  { kind: "files", label: "Files", icon: <FolderTree size={13} /> },
-  { kind: "browser", label: "Browser", icon: <Globe size={13} /> },
-  { kind: "blog", label: "Blog", icon: <NotebookPen size={13} /> },
-];
-
-/**
- * The strip's + button: drops a menu of tab types instead of opening a chat
- * straight away. Mirrors the theme picker's click-away behavior. The menu is
- * fixed-positioned from the button's rect — the tablist it lives in scrolls
- * horizontally (overflow-x: auto), which would clip an absolute child.
- */
-function NewTabMenu({ onNew }: { onNew: (kind: NewTabKind) => void }) {
-  const [menuAt, setMenuAt] = useState<{ left: number; top: number } | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!menuAt) return;
-    const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setMenuAt(null);
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [menuAt]);
-
-  const toggle = () => {
-    if (menuAt) {
-      setMenuAt(null);
-      return;
-    }
-    const rect = rootRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    // Keep the menu (w-44 = 176px) inside the viewport's right edge.
-    setMenuAt({
-      left: Math.min(rect.left, window.innerWidth - 184),
-      top: rect.bottom + 4,
-    });
-  };
-
-  return (
-    <div ref={rootRef} className="relative flex">
-      <IconButton title="New tab" pressed={menuAt !== null} onClick={toggle}>
-        <Plus size={14} />
-      </IconButton>
-      {menuAt && (
-        <div
-          style={{ left: menuAt.left, top: menuAt.top }}
-          className="fixed z-50 flex w-44 flex-col rounded-lg border border-line bg-card py-1 shadow-xl shadow-black/40"
-        >
-          {NEW_TAB_ITEMS.map((item) => (
-            <button
-              key={item.kind}
-              type="button"
-              onClick={() => {
-                setMenuAt(null);
-                onNew(item.kind);
-              }}
-              className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-1.5 text-left text-[12.5px] text-text transition-colors hover:bg-hover"
-            >
-              <span className="shrink-0 text-muted">{item.icon}</span>
-              <span className="min-w-0 flex-1 truncate">{item.label}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Once-per-window leading actions on the top-left strip. Each opens (or
- *  focuses) its singleton tab. */
-export function HistoryButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <IconButton title="History" onClick={onOpen}>
-      <Clock size={13} />
-    </IconButton>
-  );
-}
-
-export function ProjectButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <IconButton title="Project" onClick={onOpen}>
-      <Activity size={13} />
-    </IconButton>
-  );
-}
-
-export function SettingsButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <IconButton title="Settings" onClick={onOpen}>
-      <Settings size={13} />
-    </IconButton>
-  );
-}
-
-function IconButton({
-  title,
-  onClick,
-  pressed,
-  className,
-  children,
-}: {
-  title: string;
-  onClick: () => void;
-  pressed?: boolean;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Tooltip label={title}>
-      <button
-        type="button"
-        aria-label={title}
-        onClick={onClick}
-        className={`tap flex size-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-hover ${
-          pressed ? "bg-hover text-text" : "text-muted hover:text-text"
-        } ${className ?? ""}`}
-      >
-        {children}
-      </button>
-    </Tooltip>
-  );
-}
-
-function Tab({
-  tab,
-  active,
-  closable,
-  dragging,
-  indicator,
-  onActivate,
-  onClose,
-  onRename,
-  onDragStart,
-  onDragOverTab,
-  onDropTab,
-  onDragEnd,
-}: {
-  tab: TabInfo;
-  active: boolean;
-  closable: boolean;
-  /** This tab is the one currently being dragged (dim it). */
-  dragging: boolean;
-  /** Paint a drop line on this tab's left ("before") or right ("after") edge. */
-  indicator: "before" | "after" | null;
-  onActivate: () => void;
-  onClose: () => void;
-  onRename: (title: string) => void;
-  onDragStart: () => void;
-  /** Fired while a drag hovers this tab; before = cursor on the left half. */
-  onDragOverTab: (before: boolean) => void;
-  /** Fired when a tab is dropped on this tab; before = left half. */
-  onDropTab: (before: boolean) => void;
-  onDragEnd: () => void;
-}) {
-  // Double-click a tab to rename it: the label becomes an input seeded with the
-  // current title. Enter / blur commits a non-empty trim; Escape reverts.
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
+  }
 
   useLayoutEffect(() => {
-    if (editing) {
-      inputRef.current?.focus();
-      inputRef.current?.select();
+    if (!ref.current?.contains(document.activeElement)) setFocusKey(activeKey);
+    const active = document.getElementById(tabId(activeKey));
+    const list = ref.current;
+    if (!active || !list) return;
+    const tabRect = active.getBoundingClientRect();
+    const listRect = list.getBoundingClientRect();
+    if (tabRect.left < listRect.left) list.scrollLeft += tabRect.left - listRect.left;
+    else if (tabRect.right > listRect.right) list.scrollLeft += tabRect.right - listRect.right;
+  }, [activeKey]);
+
+  function tabKeys(event: KeyboardEvent<HTMLButtonElement>, tab: TabInfo) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const index = ordered.indexOf(tab);
+    const step = event.key === "ArrowLeft" ? -1 : 1;
+    if (event.altKey) {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const target = ordered[index + step];
+      if (target && isTool(tab) === isTool(target)) {
+        event.preventDefault();
+        onMove(tab.key, target.key, step < 0);
+        event.currentTarget.focus();
+      }
+      return;
     }
-  }, [editing]);
-
-  const startEdit = () => {
-    setDraft(tab.title ?? "");
-    setEditing(true);
-  };
-
-  const commit = () => {
-    const next = draft.trim();
-    if (next) onRename(next);
-    setEditing(false);
-  };
+    let next: TabInfo | undefined;
+    switch (event.key) {
+      case "ArrowLeft": case "ArrowRight":
+        next = ordered[(index + step + ordered.length) % ordered.length]; break;
+      case "Home": next = ordered[0]; break;
+      case "End": next = ordered.at(-1); break;
+      case "Delete":
+        if (canClose) { event.preventDefault(); onClose(tab.key, true); }
+        return;
+      case "F2":
+        event.preventDefault(); setEditingKey(tab.key); return;
+      default: return;
+    }
+    if (next) {
+      event.preventDefault();
+      document.getElementById(tabId(next.key))?.focus();
+    }
+  }
 
   return (
-    <div
-      role="tab"
-      aria-selected={active}
-      aria-label={tab.title || "New Agent"}
-      draggable={!editing}
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData("text/plain", ""); // Firefox needs payload
-        onDragStart();
+    <div className="shell-tab-strip relative flex h-9 select-none items-stretch bg-bar"
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes(TAB_MIME)) return;
+        event.preventDefault(); event.dataTransfer.dropEffect = "move";
       }}
-      onDragOver={(e) => {
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-        const rect = e.currentTarget.getBoundingClientRect();
-        onDragOverTab(e.clientX < rect.left + rect.width / 2);
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIndicator(null);
       }}
-      onDrop={(e) => {
-        // Commit the move next to this tab, and keep the strip's background
-        // drop from ALSO appending it to the end of the pane.
-        e.preventDefault();
-        e.stopPropagation();
-        const rect = e.currentTarget.getBoundingClientRect();
-        onDropTab(e.clientX < rect.left + rect.width / 2);
-      }}
-      onDragEnd={onDragEnd}
-      onClick={onActivate}
-      onDoubleClick={startEdit}
-      title={tab.title || "New Agent"}
-      // min-w keeps a readable label floor when the strip is crowded — the
-      // tablist scrolls horizontally past that point instead of crushing
-      // every title down to one character.
-      className={`group flex min-w-[88px] max-w-[180px] cursor-pointer items-center gap-1.5 border-r border-line/40 px-3 text-[12px] ${
-        active ? "bg-canvas text-bright" : "text-muted hover:text-text"
-      } ${dragging ? "opacity-40" : ""} ${
-        // The drop line is an inset shadow, not an absolutely-positioned child:
-        // a `position: relative` flex item breaks the native drag image here.
-        indicator === "before"
-          ? "shadow-[inset_2px_0_0_0_var(--color-bright)]"
-          : indicator === "after"
-            ? "shadow-[inset_-2px_0_0_0_var(--color-bright)]"
-            : ""
-      }`}
-    >
-      {tab.busy ? (
-        <Loader2 size={11} className="shrink-0 animate-spin text-faint" />
-      ) : tab.kind === "surface" ? (
-        <AppWindow size={11} className="shrink-0 text-faint" />
-      ) : tab.kind === "run" ? (
-        <Orbit size={11} className="shrink-0 text-faint" />
-      ) : tab.kind === "terminal" ? (
-        <SquareTerminal size={11} className="shrink-0 text-faint" />
-      ) : tab.kind === "activity" ? (
-        <Activity size={11} className="shrink-0 text-faint" />
-      ) : tab.kind === "history" ? (
-        <Clock size={11} className="shrink-0 text-faint" />
-      ) : tab.kind === "settings" ? (
-        <Settings size={11} className="shrink-0 text-faint" />
-      ) : (
-        <MessageSquare size={11} className="shrink-0 text-faint" />
-      )}
-      {editing ? (
-        <input
-          ref={inputRef}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onClick={(e) => e.stopPropagation()}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commit();
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              setEditing(false);
-            }
-          }}
-          className="min-w-0 flex-1 bg-transparent text-bright outline-none"
-        />
-      ) : (
-        <span className="min-w-0 flex-1 truncate">{tab.title || "New Agent"}</span>
-      )}
-      {closable && !editing && (
-        <button
-          type="button"
-          title="Close"
-          onClick={(e) => {
-            e.stopPropagation();
-            onClose();
-          }}
-          className={`shrink-0 cursor-pointer rounded p-0.5 text-faint transition-opacity hover:bg-hover hover:text-text ${
-            active ? "" : "opacity-0 group-hover:opacity-100"
-          }`}
-        >
-          <X size={11} />
-        </button>
-      )}
+      onDrop={(event) => {
+        if (!event.dataTransfer.types.includes(TAB_MIME)) return;
+        event.preventDefault(); drag.onDropStrip(); clearDrag();
+      }}>
+      <div ref={ref} role="tablist" aria-label={label} className="flex min-w-0 flex-1 items-stretch overflow-x-auto"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setFocusKey(activeKey);
+        }}>
+        {ordered.map((tab, index) => {
+          const active = tab.key === activeKey;
+          const drop = indicator?.key === tab.key ? (indicator.before ? "before" : "after") : undefined;
+          const editing = editingKey === tab.key;
+          const title = tabLabel(tab);
+          const before = (event: React.DragEvent) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            return event.clientX < rect.left + rect.width / 2;
+          };
+          return (
+            <div key={tab.key} role="presentation" data-drop={drop} draggable={!editing}
+              className={`group flex min-w-[92px] max-w-[190px] items-stretch ${
+                index > 0 && index === firstTool ? "shell-tab-group-start ms-1" : ""
+              } ${active ? "shell-tab-active bg-canvas text-bright" : "text-muted hover:bg-hover hover:text-bright"}
+              ${draggingKey === tab.key ? "opacity-40" : ""}
+              ${!active && drop === "before" ? "shadow-[inset_2px_0_var(--color-bright)]" : ""}
+              ${!active && drop === "after" ? "shadow-[inset_-2px_0_var(--color-bright)]" : ""}`}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData(TAB_MIME, String(tab.key));
+                setDraggingKey(tab.key); drag.onStart(tab.key);
+              }}
+              onDragOver={(event) => {
+                if (!event.dataTransfer.types.includes(TAB_MIME)) return;
+                setIndicator({ key: tab.key, before: before(event) });
+              }}
+              onDrop={(event) => {
+                if (!event.dataTransfer.types.includes(TAB_MIME)) return;
+                event.preventDefault(); event.stopPropagation();
+                drag.onDropTab(tab.key, before(event)); clearDrag();
+              }}
+              onDragEnd={() => { drag.onEnd(); clearDrag(); }}>
+              <button type="button" role="tab" id={tabId(tab.key)} aria-controls={tabPanelId(tab.key)} aria-selected={active}
+                aria-label={`${title}${tab.busy ? ", live" : tab.draft ? ", draft" : ""}`} title={title}
+                tabIndex={tab.key === roving ? 0 : -1}
+                onClick={(event) => onActivate(tab.key, event.detail === 0)} onDoubleClick={() => setEditingKey(tab.key)}
+                onFocus={() => setFocusKey(tab.key)} onKeyDown={(event) => tabKeys(event, tab)}
+                className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-2.5 text-[13px] ${editing ? "sr-only" : ""}`}>
+                <TabIcon tab={tab} /><span className="truncate">{title}</span>
+              </button>
+              {editing ? <TabRename title={tab.title} onFinish={(value, restoreFocus) => {
+                if (value) onRename(tab.key, value);
+                setEditingKey(null);
+                if (restoreFocus) document.getElementById(tabId(tab.key))?.focus();
+              }} /> : canClose && (
+                <button type="button" aria-label={`Close ${title}`} title={`Close ${title}`}
+                  onClick={(event) => onClose(tab.key, event.detail === 0)}
+                  tabIndex={tab.key === roving ? 0 : -1}
+                  className={`my-auto me-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-hover ${
+                    active ? "" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+                  }`}><X size={13} aria-hidden="true" /></button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <NewTabMenu onNew={onNew} onSplit={onSplit} />
     </div>
   );
 }
 
+const TOOL_ICONS = {
+  surface: AppWindow, run: Orbit, terminal: SquareTerminal, activity: Activity,
+  history: Clock, settings: Settings, plan: ListTree,
+};
+
+function TabIcon({ tab }: { tab: TabInfo }) {
+  if (!tab.kind || tab.kind === "chat") {
+    return <span className="shell-session-dot" aria-hidden="true" data-state={tab.busy ? "live" : tab.draft ? "draft" : "saved"} />;
+  }
+  const Icon = tab.busy ? Loader2 : TOOL_ICONS[tab.kind];
+  return <Icon size={13} className={`shrink-0${tab.busy ? " motion-safe:animate-spin" : ""}`} aria-hidden="true" />;
+}
+
+function TabRename({ title, onFinish }: {
+  title: string | null;
+  onFinish: (value: string, restoreFocus: boolean) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const finished = useRef(false);
+  useLayoutEffect(() => { input.current?.focus(); input.current?.select(); }, []);
+  function finish(value: string, restoreFocus: boolean) {
+    if (finished.current) return;
+    finished.current = true;
+    onFinish(value.trim(), restoreFocus);
+  }
+  return <input ref={input} aria-label="Rename tab" defaultValue={title ?? ""}
+    onBlur={(event) => finish(event.currentTarget.value, false)} onKeyDown={(event) => {
+      if (event.key !== "Enter" && event.key !== "Escape") return;
+      event.preventDefault(); event.stopPropagation();
+      finish(event.key === "Escape" ? "" : event.currentTarget.value, true);
+    }} className="min-w-0 flex-1 px-2 text-[13px] text-bright" />;
+}
+
+function NewTabMenu({ onNew, onSplit }: {
+  onNew: (kind: NewTabKind) => void;
+  onSplit?: (dir: SplitDir) => void;
+}) {
+  const [position, setPosition] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const items = [
+    { label: "New agent", Icon: MessageSquare, action: () => onNew("chat") },
+    { label: "Terminal", Icon: SquareTerminal, action: () => onNew("terminal") },
+    { label: "Files", Icon: FolderTree, action: () => onNew("files") },
+    { label: "Browser", Icon: Globe, action: () => onNew("browser") },
+    { label: "Blog", Icon: NotebookPen, action: () => onNew("blog") },
+    ...(onSplit ? [
+      { label: "Split pane right", Icon: Columns2, action: () => onSplit("right") },
+      { label: "Split pane down", Icon: Rows2, action: () => onSplit("down") },
+    ] : []),
+  ];
+
+  function open() {
+    const anchor = trigger.current?.getBoundingClientRect();
+    if (!anchor) return;
+    const below = window.innerHeight - anchor.bottom;
+    setPosition({ left: Math.max(4, Math.min(anchor.left, window.innerWidth - 184)),
+      ...(below >= items.length * 34 + 12 || below >= anchor.top
+        ? { top: anchor.bottom + 4 } : { bottom: window.innerHeight - anchor.top + 4 }) });
+  }
+
+  useLayoutEffect(() => {
+    if (position) menu.current?.querySelector("button")?.focus();
+  }, [position]);
+
+  useEffect(() => {
+    if (!position) return;
+    function outside(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setPosition(null);
+    }
+    function resize() { setPosition(null); trigger.current?.focus(); }
+    document.addEventListener("pointerdown", outside);
+    window.addEventListener("resize", resize);
+    return () => { document.removeEventListener("pointerdown", outside); window.removeEventListener("resize", resize); };
+  }, [position]);
+
+  function close() { setPosition(null); trigger.current?.focus(); }
+
+  return (
+    <div ref={root} className="flex shrink-0 items-center px-1"
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPosition(null); }}>
+      <button ref={trigger} type="button" className="shell-button" aria-label="New tab" title="New tab"
+        aria-haspopup="menu" aria-expanded={position !== null} aria-controls={position ? id : undefined}
+        onClick={() => position ? close() : open()}
+        onKeyDown={(event) => { if (event.key === "ArrowDown") { event.preventDefault(); if (!position) open(); } }}>
+        <Plus size={16} aria-hidden="true" />
+      </button>
+      {position && <div ref={menu} role="menu" aria-label="New tab actions" id={id} style={position}
+        className="fixed z-50 flex max-h-[45vh] w-44 flex-col overflow-y-auto rounded-lg border border-line bg-card py-1 shadow-xl"
+        onKeyDown={(event) => {
+          const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+          const index = buttons.findIndex((button) => button === document.activeElement);
+          if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return; }
+          if (event.key === "Tab") { trigger.current?.focus(); setPosition(null); return; }
+          const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+            : event.key === "ArrowDown" ? (index + 1) % buttons.length
+            : event.key === "ArrowUp" ? (index - 1 + buttons.length) % buttons.length : -1;
+          if (next >= 0) { event.preventDefault(); buttons[next]?.focus(); }
+        }}>
+        {items.map(({ label, Icon, action }) => (
+          <button key={label} type="button" tabIndex={-1} role="menuitem" onClick={() => { close(); action(); }}
+            className="flex w-full shrink-0 cursor-pointer items-center gap-2 px-3 py-1.5 text-start text-[13px] text-text hover:bg-hover">
+            <Icon size={14} aria-hidden="true" /><span>{label}</span>
+          </button>
+        ))}
+      </div>}
+    </div>
+  );
+}

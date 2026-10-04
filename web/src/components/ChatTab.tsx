@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState, type Ref } from "react";
 import {
   ArrowUp,
   Check,
@@ -14,7 +14,10 @@ import {
 import { ApprovalCard } from "./ApprovalCard";
 import { BackgroundBar } from "./BackgroundBar";
 import { QuestionCard, type QuestionCardHandle } from "./QuestionCard";
-import { ChatView } from "./ChatView";
+import { ChatView, promptTitle } from "./ChatView";
+import { ChatSessionHeader, NewSessionHero, ResumeCards } from "./ChatSessionChrome";
+import forest from "@/assets/chat-forest.svg?no-inline";
+import "./chat-session.css";
 import { CheckEvidencePanel } from "./CheckEvidencePanel";
 import { CommandMenu } from "./CommandMenu";
 import { ContextCircle } from "./ContextCircle";
@@ -44,8 +47,10 @@ import {
   type ChildRun,
   type ModelOption,
   type ProviderView,
+  type SessionSummary,
 } from "@/lib/api";
 import { liveContext, replayContext, type ProjectedContext } from "@/lib/contextLabel";
+import { acceptedChatSend, cancelChatMotion } from "@/lib/chatMotion";
 import { notifyRunComplete } from "@/lib/notify";
 import {
   blobBase64,
@@ -239,6 +244,12 @@ export interface ChatTabHandle {
    *  a sibling tab beside the parent so the two threads run side by side. The
    *  label is the highlighted quote, truncated. */
   onOpenBranch?: (child: string, label: string) => void;
+  /** Open or focus a persisted chat; without this, use the existing split opener. */
+  onOpenSession?: (session: SessionSummary) => void;
+}
+
+export interface ChatDraftHandle {
+  insertSkill: (name: string) => void;
 }
 
 /**
@@ -259,6 +270,8 @@ export function ChatTab({
   focusTick,
   resumeId,
   handle,
+  draftSeed = "",
+  draftRef,
 }: {
   active: boolean;
   focused: boolean;
@@ -266,10 +279,13 @@ export function ChatTab({
   focusTick: number;
   resumeId: string | null;
   handle: ChatTabHandle;
+  draftSeed?: string;
+  draftRef?: Ref<ChatDraftHandle>;
 }) {
   const [chat, dispatch] = useReducer(chatReducer, initialChatState);
   const [connState, setConnState] = useState<ConnectionState>("idle");
-  const [text, setText] = useState("");
+  const [sessionReady, setSessionReady] = useState(false);
+  const [text, setText] = useState(draftSeed);
   // The chat's scheduled runs (plan node firings, from the gateway), for the
   // background bar's rows; clicking one opens it in a run tab beside us.
   const [runs, setRuns] = useState<ChildRun[]>([]);
@@ -363,7 +379,37 @@ export function ChatTab({
   const seamRef = useRef<SeamClient | null>(null);
   const sessionRef = useRef<string | null>(resumeId);
   const rootRef = useRef<HTMLDivElement>(null);
+  const afterSend = useRef<(() => void) | undefined>(undefined);
+  const echoAcceptedSend = useCallback((text: string, parts: ContentBlock[] | undefined, launch = false) => {
+    dispatch({ type: "user", text, parts });
+    const pane = rootRef.current;
+    afterSend.current = acceptedChatSend(pane, launch && pane?.hasAttribute("data-fresh") === true);
+  }, []);
+  useLayoutEffect(() => {
+    const pane = rootRef.current;
+    return () => {
+      afterSend.current = undefined;
+      if (pane) cancelChatMotion(pane);
+    };
+  }, [active, resumeId]);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  const draftCaret = useRef<number | null>(draftSeed ? draftSeed.length : null);
+  useImperativeHandle(draftRef, () => ({
+    insertSkill(name) {
+      const input = taRef.current;
+      if (!input) return;
+      const before = input.value.slice(0, input.selectionStart);
+      const after = input.value.slice(input.selectionStart);
+      const insertion = `${before && !/\s$/.test(before) ? " " : ""}${name}${/^\s/.test(after) ? "" : " "}`;
+      draftCaret.current = before.length + insertion.length;
+      setText(before + insertion + after);
+    },
+  }), []);
+  useLayoutEffect(() => {
+    if (draftCaret.current === null || !taRef.current) return;
+    taRef.current.setSelectionRange(draftCaret.current, draftCaret.current);
+    draftCaret.current = null;
+  }, [text]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const handleRef = useRef(handle);
   handleRef.current = handle;
@@ -454,6 +500,7 @@ export function ChatTab({
           seam.open(sessionRef.current ?? undefined);
         }
         if (s === "closed") {
+          if (!closed) setSessionReady(false);
           // Any fork awaiting confirmation died with the socket; the rebind
           // below reattaches the original session, transcript intact.
           pendingEditRef.current = null;
@@ -467,6 +514,7 @@ export function ChatTab({
         }
       },
       onSession: (id) => {
+        setSessionReady(true);
         rebinds = 0;
         setRebinding(false);
         const previous = sessionRef.current;
@@ -518,7 +566,7 @@ export function ChatTab({
         pendingEditRef.current = null;
         dispatch({ type: "replay", items: edit.keep });
         if (seam.prompt(edit.text, edit.parts)) {
-          dispatch({ type: "user", text: edit.text, parts: edit.parts });
+          echoAcceptedSend(edit.text, edit.parts);
         }
       },
       onBranched: (child) => {
@@ -694,7 +742,7 @@ export function ChatTab({
       if (!target || !rootRef.current?.contains(target)) return;
       if (
         target.closest(
-          'input, textarea, select, [contenteditable="true"], [data-keep-focus]',
+          'button, a[href], input, textarea, select, [contenteditable="true"], [data-keep-focus]',
         )
       ) {
         return;
@@ -718,6 +766,11 @@ export function ChatTab({
   // re-running on show keeps the empty composer from collapsing and letting the
   // placeholder overlap the model picker after a tab switch.
   useAutosize(taRef, text, COMPOSER_MAX_PX, active);
+  useLayoutEffect(() => {
+    const play = afterSend.current;
+    afterSend.current = undefined;
+    if (active) play?.();
+  });
 
   // Poll this chat's scheduled runs (plan-node agent firings) so they appear
   // as openable tabs. Scoped server-side: only runs whose node THIS chat
@@ -781,7 +834,7 @@ export function ChatTab({
   const connected = connState === "open";
   // Usable = socket open AND a session bound; while re-binding the seam is
   // open but frames addressed to the session would only error.
-  const usable = connected && !rebinding;
+  const usable = connected && sessionReady && !rebinding;
   // The thread was live and now isn't. Most drops heal in well under the
   // grace window (idle reaping by a proxy, a network blip), so the banner
   // waits it out — flashing "connection lost" for a self-healing hiccup
@@ -1082,22 +1135,22 @@ export function ChatTab({
       // flushes at turn end. Enter while idle starts a turn.
       if (turnActiveRef.current) {
         setQueue((q) => [...q, { qid: qidRef.current++, text: body, parts }]);
-        setText("");
+        setText((draft) => draft === text ? "" : draft);
         setAttachments([]);
         return;
       }
-      if (seamRef.current.prompt(body, parts)) {
+      if (usableRef.current && seamRef.current?.prompt(body, parts)) {
         if (chat.items.length === 0) {
           handleRef.current.onTitle?.(text.trim() || atts[0]?.name || echo);
         }
-        dispatch({ type: "user", text: body, parts });
-        setText("");
+        echoAcceptedSend(body, parts, true);
+        setText((draft) => draft === text ? "" : draft);
         setAttachments([]);
       }
     } finally {
       sendingRef.current = false;
     }
-  }, [text, attachments, chat.items.length]);
+  }, [text, attachments, chat.items.length, echoAcceptedSend]);
 
   // Flush the queue head when the turn ends: sending dispatches a user item
   // and re-arms turnActive, so exactly one queued message runs per turn.
@@ -1109,9 +1162,9 @@ export function ChatTab({
     const head = queue[0];
     if (seamRef.current?.prompt(head.text, head.parts)) {
       setQueue((q) => q.filter((m) => m.qid !== head.qid));
-      dispatch({ type: "user", text: head.text, parts: head.parts });
+      echoAcceptedSend(head.text, head.parts);
     }
-  }, [chat.turnActive, usable, queue]);
+  }, [chat.turnActive, usable, queue, echoAcceptedSend]);
 
   /** Push: send a queued message NOW, steering the in-flight turn onto it. */
   const pushQueued = useCallback(
@@ -1123,10 +1176,10 @@ export function ChatTab({
         : seamRef.current.prompt(msg.text, msg.parts);
       if (ok) {
         setQueue((q) => q.filter((m) => m.qid !== qid));
-        dispatch({ type: "user", text: msg.text, parts: msg.parts });
+        echoAcceptedSend(msg.text, msg.parts);
       }
     },
-    [queue, chat.turnActive],
+    [queue, chat.turnActive, echoAcceptedSend],
   );
 
   /**
@@ -1311,9 +1364,9 @@ export function ChatTab({
       .find((it) => it.kind === "user");
     if (!lastUser || lastUser.kind !== "user") return;
     if (seam.prompt(lastUser.text, lastUser.parts)) {
-      dispatch({ type: "user", text: lastUser.text, parts: lastUser.parts });
+      echoAcceptedSend(lastUser.text, lastUser.parts);
     }
-  }, []);
+  }, [echoAcceptedSend]);
   const transcriptHooks = useMemo(
     () => ({
       children: chat.children,
@@ -1403,6 +1456,11 @@ export function ChatTab({
   );
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Enter" && !e.shiftKey && e.repeat) {
+      e.preventDefault();
+      return;
+    }
     // The command menu owns navigation keys while it is open (Enter on a
     // fully typed command falls through and sends it).
     if (slash.handleKey(e)) return;
@@ -1462,15 +1520,35 @@ export function ChatTab({
         ? "queue a follow-up (enter) · stop (esc)"
         : "Plan, build, ask anything";
 
-  // A brand-new tab opens Cursor-style: the composer floats centered in the
-  // empty page (a touch larger), then drops to the bottom the instant the
-  // first transcript item lands (the optimistic user item on Enter). Resumed
-  // tabs never start fresh — their history is already on its way.
   const fresh = !resumeId && chat.items.length === 0;
+  const firstPrompt = useMemo(() => chat.items.find((item) => item.kind === "user"), [chat.items]);
+  const sessionTitle = firstPrompt ? promptTitle(firstPrompt.text) : "";
+  const status = !usable ? (down ? "Reconnecting" : "Connecting")
+    : approval ? "Awaiting approval"
+    : questions ? "Awaiting answers"
+    : chat.turnActive ? "Working"
+    : undefined;
+  const canExport = usable && !approval && !questions && !text.trim() && attachments.length === 0;
 
   return (
-    <div ref={rootRef} className="flex min-h-0 min-w-0 flex-1">
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    <div ref={rootRef} className="chat-primary relative flex min-h-0 min-w-0 flex-1 flex-col" data-fresh={fresh || undefined}>
+      <svg className="chat-forest" viewBox="0 0 1440 120" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <use className="chat-forest-far" href={`${forest}#chat-forest-far`} />
+        <use className="chat-forest-near" href={`${forest}#chat-forest-near`} />
+      </svg>
+      {!fresh && (
+        <ChatSessionHeader
+          title={sessionTitle || "Untitled session"}
+          status={status}
+          scheduled={chat.scheduled.length}
+          liveRuns={runs.filter((run) => run.active).length}
+          canExport={canExport}
+          onExport={() => {
+            setText("/canvas ");
+            focusComposer();
+          }}
+        />
+      )}
       {branchFragment && (
         <div className="flex shrink-0 items-start gap-2 border-b border-line/60 bg-panel px-3.5 py-2">
           <GitBranch size={13} className="mt-0.5 shrink-0 text-accent" />
@@ -1530,14 +1608,13 @@ export function ChatTab({
 
       <div
         className={
-          fresh
-            ? "flex min-h-0 flex-1 items-center justify-center overflow-y-auto py-10"
-            : "shrink-0"
+          fresh ? "chat-compose-scroll" : "shrink-0"
         }
         style={fresh ? undefined : { paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.25rem)" }}
       >
-        <div className="mx-auto w-full max-w-4xl space-y-2 px-3.5 pt-1">
-          {reconnecting && !fresh && (
+        <div className="chat-column space-y-2 pt-1">
+          {fresh && <NewSessionHero />}
+          {reconnecting && (
             <div className="flex items-center gap-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-1.5 text-[12px] text-warn">
               <Loader2 size={12} className="shrink-0 animate-spin" />
               {rebinding
@@ -1610,19 +1687,7 @@ export function ChatTab({
             />
           )}
 
-          <div className="relative -mx-3 rounded-[10px] border border-line bg-panel transition-colors focus-within:border-line/0 focus-within:ring-1 focus-within:ring-accent/40">
-            {slash.open && (
-              <CommandMenu
-                commands={slash.matches}
-                highlight={slash.highlight}
-                below={fresh}
-                createName={slash.createName}
-                onHover={slash.setHighlight}
-                onPick={slash.pick}
-                onEdit={slash.pickEdit}
-                onCreate={slash.pickCreate}
-              />
-            )}
+          <div className={`chat-composer relative${fresh ? " brackets" : ""}`}>
             {attachments.length > 0 && (
               <div className="flex flex-wrap gap-1.5 px-2 pt-2">
                 {attachments.map((a) => (
@@ -1664,12 +1729,26 @@ export function ChatTab({
               onPaste={onPaste}
               rows={1}
               placeholder={placeholder}
+              aria-label="Message bydlak"
               // composer-input forces >=16px on touch (index.css) so iOS Safari
               // doesn't zoom on focus; the denser desktop size is kept off touch.
               className={`composer-input block w-full resize-none bg-transparent px-3 pt-2.5 pb-1 leading-relaxed text-bright outline-none placeholder:text-faint ${
                 fresh ? "min-h-[76px] text-[15px]" : ""
               }`}
             />
+            {slash.open && (
+              <div className={fresh ? "chat-command-inline" : undefined}>
+                <CommandMenu
+                  commands={slash.matches}
+                  highlight={slash.highlight}
+                  createName={slash.createName}
+                  onHover={slash.setHighlight}
+                  onPick={slash.pick}
+                  onEdit={slash.pickEdit}
+                  onCreate={slash.pickCreate}
+                />
+              </div>
+            )}
             <input
               ref={fileInputRef}
               type="file"
@@ -1680,8 +1759,8 @@ export function ChatTab({
                 e.target.value = "";
               }}
             />
-            <div className="flex items-center justify-between px-2 pt-1 pb-2">
-              <span className="flex items-center gap-2 select-none">
+            <div className="chat-composer-actions justify-between px-2 pt-1 pb-2">
+              <span className="chat-composer-pickers flex flex-wrap items-center gap-2 select-none">
                 <ModelPicker current={model} onSelect={selectModel} />
                 {providerLabel && (
                   <ProviderPicker
@@ -1736,7 +1815,7 @@ export function ChatTab({
                       type="button"
                       aria-label="Stop"
                       onClick={() => seamRef.current?.interrupt()}
-                      className="tap flex size-6 cursor-pointer items-center justify-center rounded-full bg-btn text-canvas transition-opacity hover:opacity-90"
+                      className="chat-composer-submit tap flex size-8 cursor-pointer items-center justify-center hover:opacity-90"
                     >
                       <Square size={9} fill="currentColor" />
                     </button>
@@ -1748,7 +1827,7 @@ export function ChatTab({
                       aria-label="Send"
                       onClick={() => void submit()}
                       disabled={!usable || (!text.trim() && attachments.length === 0)}
-                      className="tap flex size-6 cursor-pointer items-center justify-center rounded-full bg-btn text-canvas transition-opacity disabled:cursor-default disabled:opacity-30"
+                      className="chat-composer-submit tap flex size-8 cursor-pointer items-center justify-center disabled:cursor-default disabled:opacity-45"
                     >
                       <ArrowUp size={14} strokeWidth={2.5} />
                     </button>
@@ -1757,9 +1836,19 @@ export function ChatTab({
               </span>
             </div>
           </div>
+          {fresh && (
+            <ResumeCards
+              active={active && docVisible}
+              draftId={boundSession}
+              onResume={handle.onOpenSession ?? (handle.onOpenBranch
+                ? (session) => handle.onOpenBranch?.(session.id, session.title || session.id)
+                : undefined)}
+              onHistory={handle.onControlUI ? () => handle.onControlUI?.({ action: "open", panel: "history" }) : undefined}
+            />
+          )}
         </div>
       </div>
-      </div>
+      <div className="chat-motion-layer" aria-hidden="true" inert />
     </div>
   );
 }
