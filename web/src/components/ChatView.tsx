@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 
+import { ChatMark } from "./ChatSessionChrome";
 import { ErrorCard } from "./ErrorCard";
 import { CopyButton, Highlight, Markdown } from "./Markdown";
 import { PartImages } from "./PartImages";
@@ -154,7 +155,7 @@ export function ChatView({
     <div
       ref={scrollRef}
       onScroll={onScroll}
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+      className="chat-motion-arrival min-h-0 min-w-0 flex-1 overflow-y-auto"
     >
       <TranscriptList items={items} working={working} hooks={hooks} />
     </div>
@@ -200,9 +201,9 @@ export function TranscriptList({
   const turns = groupTurns(items);
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-2 px-3.5 py-4">
+    <div className="chat-column mx-auto w-full max-w-4xl space-y-3 px-3.5 py-4">
       {turns.map((turn) => (
-        <div key={turn[0].id} className="space-y-2">
+        <div key={turn[0].id} className="chat-turn space-y-2">
           {turn.map((item) => (
             <Item key={item.id} item={item} hooks={hooks} />
           ))}
@@ -301,6 +302,9 @@ const Item = memo(function Item({
     case "assistant":
       return (
         <div className="group/msg min-w-0 break-words py-1">
+          <div className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-bright">
+            <ChatMark /> bydlak
+          </div>
           <BranchableText
             seq={item.seq}
             text={item.text}
@@ -328,7 +332,7 @@ const Item = memo(function Item({
             </div>
           )}
           {!item.streaming && item.text.trim() && (
-            <div className="mt-1 flex justify-end opacity-0 transition-opacity group-hover/msg:opacity-100">
+            <div className="mt-1 flex justify-end opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
               <CopyButton text={item.text} title="Copy message" />
             </div>
           )}
@@ -484,6 +488,11 @@ function splitAttachments(text: string): { body: string; files: AttachedFile[] }
     else rest.push(line);
   }
   return { body: rest.join("\n").trim(), files };
+}
+
+export function promptTitle(text: string): string {
+  const { body, files } = splitAttachments(text);
+  return body.trim().split("\n", 1)[0] || files[0]?.name || "";
 }
 
 /** The chips themselves: filename rows that open the spooled file in a
@@ -803,13 +812,20 @@ function UserItem({
             edit?.canEdit ? () => edit.onStart(item.id) : undefined
           }
           title={edit?.canEdit ? "Double-click to edit and resubmit from here" : undefined}
-          // Cursor's alignment: the card's TEXT shares the body prose column,
-          // while the rounded background bleeds outward by its own padding (the
-          // negative margin cancels the px), so a prompt and the answer beneath
-          // it line up on the same left edge instead of the card text sitting
-          // indented from the prose.
-          className="group relative -mx-3 min-w-0 space-y-1.5 rounded-md border border-line/70 bg-card px-3 py-2 text-bright"
+          className="relative min-w-0 space-y-1.5 rounded-lg border border-line bg-card px-3 py-2 text-bright"
         >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold">You</span>
+            {edit?.canEdit && (
+              <button
+                type="button"
+                onClick={() => edit.onStart(item.id)}
+                className="chat-quiet-action"
+              >
+                <Pencil size={12} /> Edit and resubmit
+              </button>
+            )}
+          </div>
           <AttachmentChips files={files} onOpenSurface={onOpenSurface} />
           {body && (
             <BranchableText
@@ -825,16 +841,6 @@ function UserItem({
             </BranchableText>
           )}
           <UserAttachments parts={item.parts} />
-          {edit?.canEdit && (
-            <button
-              type="button"
-              onClick={() => edit.onStart(item.id)}
-              title="Edit and resubmit from here"
-              className="absolute right-1.5 top-1.5 flex size-6 cursor-pointer items-center justify-center rounded bg-card text-faint opacity-0 transition-all group-hover:opacity-100 hover:bg-hover hover:text-text"
-            >
-              <Pencil size={12} />
-            </button>
-          )}
         </div>
       )}
     </div>
@@ -867,12 +873,14 @@ function UserEditCard({
   };
 
   return (
-    <div className="-mx-3 rounded-md border border-accent/50 bg-card px-3 py-2 text-bright ring-1 ring-accent/30">
+    <div className="rounded-lg border border-accent/50 bg-card px-3 py-2 text-bright ring-1 ring-accent/30">
       <textarea
         ref={taRef}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
+        aria-label="Edit message"
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             submit();
@@ -1476,12 +1484,13 @@ function SummaryRow({
   const { verb, arg } = summary(item.call);
 
   return (
-    <div className="text-muted">
+    <div className="chat-tool-summary text-muted">
       <div className="flex min-w-0 items-center gap-1.5">
         {running && (
-          <Loader2 size={12} className="shrink-0 animate-spin text-faint" />
+          <Loader2 size={12} className="shrink-0 animate-spin text-faint" aria-label="Running" />
         )}
-        {failed && <X size={12} className="shrink-0 text-red" />}
+        {failed && <X size={12} className="shrink-0 text-red" aria-label="Failed" />}
+        {!running && !failed && <Check size={12} className="chat-tool-success shrink-0 text-green" aria-label="Completed" />}
         <span className="shrink-0">{verb}</span>
         {arg && (onArg ? (
           <button
@@ -2084,7 +2093,7 @@ function DiffCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: Transcrip
       {open && !failed && shown.length > 0 && (
         <div
           ref={bodyRef}
-          className="max-h-56 overflow-y-auto py-1 font-mono text-[11.5px] leading-[1.5]"
+          className="chat-diff max-h-56 overflow-y-auto py-1 font-mono leading-[1.5]"
         >
           {streaming && lines.length > shown.length && (
             <div className="px-3 text-faint select-none">⋯</div>
