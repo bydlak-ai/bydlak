@@ -1,0 +1,62 @@
+/* Slash list. Commands are amber Space Mono, prose is Source Sans
+   (DESIGN.md: "Commands and file paths are amber mono"). */
+.cmd-menu-scroll { max-height: min(20rem, 45vh); }
+
+.cmd-row {
+  display: grid;
+  grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 0 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+.cmd-row[aria-selected="true"] { background: var(--selected); }
+.cmd-row-split { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; padding-top: 10px; }
+
+.cmd-name {
+  min-width: 0;
+  overflow: hidden;
+  font: 400 13px/1.4 var(--font-mono);
+  color: var(--accent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: translate 120ms;
+}
+.cmd-row[aria-selected="true"] .cmd-name { translate: 2px 0; }
+
+.cmd-desc {
+  min-width: 0;
+  overflow: hidden;
+  font: 400 13.5px/1.4 var(--font-sans);
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmd-meta { display: flex; align-items: center; gap: 6px; }
+.cmd-scope { font: 400 11.5px/1 var(--font-sans); color: var(--muted); }
+.cmd-edit {
+  display: flex;
+  padding: 3px;
+  border-radius: 4px;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.cmd-row[aria-selected="true"] .cmd-edit,
+.cmd-row:hover .cmd-edit,
+.cmd-edit:focus-visible { opacity: 1; }
+.cmd-edit:hover { color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) { .cmd-name { transition: none; } }
+html[data-focus] .cmd-name { transition: none; translate: none; }
+
+/* Narrow panes: the description drops under the command. */
+@container chat-pane (width < 560px) {
+  .cmd-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .cmd-desc { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+  .cmd-meta { grid-column: 2; grid-row: 1; }
+}

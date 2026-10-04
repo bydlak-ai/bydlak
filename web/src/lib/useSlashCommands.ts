@@ -46,7 +46,11 @@ export function useSlashCommands(
   const matches = useMemo(() => {
     if (query === null) return [];
     const q = query.toLowerCase();
-    return commands.filter((c) => c.name.toLowerCase().startsWith(q));
+    // Prefix matches first; from two letters on, also names that contain the
+    // query ("/view" finds /review), as the slash list spec asks.
+    const prefix = commands.filter((c) => c.name.toLowerCase().startsWith(q));
+    if (q.length < 2) return prefix;
+    return [...prefix, ...commands.filter((c) => !prefix.includes(c) && c.name.toLowerCase().includes(q))];
   }, [commands, query]);
 
   // A typed name matching no command exactly can become one: the menu offers
@@ -54,7 +58,10 @@ export function useSlashCommands(
   const createName = useMemo(() => {
     if (!query || !/^[\w-]+$/.test(query)) return undefined;
     const q = query.toLowerCase();
-    return matches.some((c) => c.name.toLowerCase() === q) ? undefined : query;
+    // Only when nothing matches: while real commands are listed, a "create
+    // /r" row on every keystroke is noise.
+    if (matches.length > 0) return undefined;
+    return commands.some((c) => c.name.toLowerCase() === q) ? undefined : query;
   }, [matches, query]);
   const rowCount = matches.length + (createName ? 1 : 0);
 

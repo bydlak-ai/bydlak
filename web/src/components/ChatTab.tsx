@@ -1739,7 +1739,7 @@ export function ChatTab({
               // composer-input forces >=16px on touch (index.css) so iOS Safari
               // doesn't zoom on focus; the denser desktop size is kept off touch.
               className={`composer-input block w-full resize-none bg-transparent px-3 pt-2.5 pb-1 leading-relaxed text-bright outline-none placeholder:text-faint ${
-                fresh ? "min-h-[76px] text-[15px]" : ""
+                fresh ? `${slash.open ? "" : "min-h-[76px] "}text-[15px]` : ""
               }`}
             />
             {slash.open && (
