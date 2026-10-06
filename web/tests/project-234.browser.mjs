@@ -153,7 +153,7 @@ try {
   await click('button[aria-label="Project"]');
   await evaluate(`(() => { const input = document.querySelector('[aria-label="Filter skills"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ''); input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   const edited = 'Keep my review draft\nwith two  spaces.';
-  await button('Mention in New Agent');
+  await button('Mention in New session');
   await wait('mention inserts without replacing selected text', focusedDraft(edited));
   assert.equal(await evaluate(`document.activeElement.closest('[role="tabpanel"]').id`), original);
   await click('button[aria-label="Project"]');
@@ -166,7 +166,7 @@ try {
   await click(`[role="tab"][aria-controls="${original}"]`);
   await wait('original draft survives the new session', focusedDraft(edited));
   await click('button[aria-label="Project"]');
-  await button('Mention in New Agent');
+  await button('Mention in New session');
   await wait('the same skill can be inserted again', focusedDraft('Keep my review review draft\nwith two  spaces.'));
   await click(`[role="tab"][aria-controls="${created}"]`);
   await wait('new draft survives switching sessions and is ready to send explicitly', `${focusedDraft('review the widget.')} && !!document.activeElement.closest('[role="tabpanel"]')?.querySelector('button[aria-label="Send"]:enabled')`);
