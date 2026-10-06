@@ -987,7 +987,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
   const openSessions = new Set(tabs.flatMap((tab) => directoryId(tab) ?? []));
   const panes = allPlaces.panes.map(({ pane }) => ({
     id: pane,
-    title: tabs.find((tab) => tab.key === activeKeyIn(tabs, pane, paneActive[pane]))?.title || "New Agent",
+    title: tabs.find((tab) => tab.key === activeKeyIn(tabs, pane, paneActive[pane]))?.title || "New session",
   }));
   const activeTool = selected?.kind === "activity" ? "project"
     : selected?.kind === "surface" ? selected.surface?.kind === "dir" ? "files" : selected.surface?.kind === "screencast" ? "browser" : undefined
@@ -1109,7 +1109,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
                 active={visible}
                 onUseSkill={(name) => newTab(undefined, tab.pane, `${name} `)}
                 mentionSkill={mentionTarget && {
-                  title: mentionTarget.title || "New Agent",
+                  title: mentionTarget.title || "New session",
                   insert: (name) => {
                     const draft = chatDrafts.current.get(mentionTarget.key);
                     if (!draft) return;

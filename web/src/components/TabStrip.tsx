@@ -26,7 +26,7 @@ const TAB_MIME = "application/x-bydlak-tab";
 const isTool = (tab: TabInfo) => !!tab.kind && tab.kind !== "chat";
 export const tabId = (key: number) => `workspace-tab-${key}`;
 export const tabPanelId = (key: number) => `workspace-tabpanel-${key}`;
-const tabLabel = (tab: TabInfo) => tab.title || "New Agent";
+const tabLabel = (tab: TabInfo) => tab.title || "New session";
 
 export function TabStrip({
   tabs, activeKey, label, canClose, onActivate, onClose, onRename, onNew, onSplit, onMove, drag,
