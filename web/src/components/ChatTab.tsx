@@ -1767,14 +1767,16 @@ export function ChatTab({
             />
             <div className="chat-composer-actions justify-between px-2 pt-1 pb-2">
               <span className="chat-composer-pickers flex flex-wrap items-center gap-2 select-none">
-                <ModelPicker current={model} onSelect={selectModel} />
-                {providerLabel && (
-                  <ProviderPicker
-                    providers={providers}
-                    activeId={activeProviderId}
-                    onSelect={selectProvider}
-                  />
-                )}
+                <span className="chat-model-group" data-single={providerLabel ? undefined : ""}>
+                  {providerLabel && (
+                    <ProviderPicker
+                      providers={providers}
+                      activeId={activeProviderId}
+                      onSelect={selectProvider}
+                    />
+                  )}
+                  <ModelPicker current={model} onSelect={selectModel} />
+                </span>
                 <ContextCircle id={model} model={selectedModel} projected={projectedTokens} />
               </span>
               <span className="flex items-center gap-1.5">
