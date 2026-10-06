@@ -146,7 +146,7 @@ export function ThemePicker() {
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
           onClick={() => setOpen((v) => !v)}
-          className={`flex size-6 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-hover ${
+          className={`flex size-[34px] cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-hover ${
             open ? "bg-hover text-text" : "text-muted hover:text-text"
           }`}
         >

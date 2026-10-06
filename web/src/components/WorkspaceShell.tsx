@@ -67,6 +67,8 @@ function useSessionDirectory(active: boolean) {
   return { sessions, runs, error, retry: () => retry((n) => n + 1) };
 }
 
+const modKey = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl ";
+
 export function WorkspaceShell({
   children, titleTabs, actions, activeSession, openSessions, busySessions, activeTool, panes, focusedPane, narrow,
 }: {
@@ -167,7 +169,10 @@ export function WorkspaceShell({
         )}
         {!narrow && <div className="shell-title-tabs">{titleTabs}</div>}
         <div className="shell-title-actions">
-          <ShellButton label="Search sessions" icon={Search} onClick={openSearch} />
+          {narrow ? <ShellButton label="Search sessions" icon={Search} onClick={openSearch} />
+            : <button type="button" className="shell-jump" aria-label="Search sessions" aria-keyshortcuts="Meta+K Control+K" onClick={openSearch}>
+              <Search size={14} aria-hidden="true" /><span>Search sessions…</span><kbd>{modKey}K</kbd>
+            </button>}
           {!narrow && <>
             <ShellButton label="Split pane right" icon={Columns2} onClick={() => navigate(() => actions.split("right"))} />
             <ShellButton label="Split pane down" icon={Rows2} onClick={() => navigate(() => actions.split("down"))} />
@@ -204,7 +209,7 @@ export function WorkspaceShell({
             </div>}
             {!error && sessions === null && <p className="shell-session-message" role="status">Loading sessions…</p>}
             {sessions && !groups.some((group) => group.rows.length) && !error && <p className="shell-session-message">
-              {query.trim() ? "No matching sessions." : "No saved sessions yet."}
+              {query.trim() ? "No matching sessions." : "No saved sessions yet. A session is saved once you send its first message."}
             </p>}
             {groups.map(({ label, rows }) => rows.length > 0 && (
               <section key={label} className="shell-session-group">
@@ -226,14 +231,13 @@ export function WorkspaceShell({
               </section>
             ))}
           </div>
-          <button type="button" className="shell-history" onClick={() => navigate(actions.history, true)}><Clock size={14} aria-hidden="true" /> Session history</button>
+          <button type="button" className="shell-history" onClick={() => navigate(actions.history, true)}><Clock size={14} aria-hidden="true" /> All sessions</button>
         </aside>
         {overlay && drawer && <div aria-hidden="true" className="shell-backdrop" onClick={() => closeSessions(true)} />}
         <main className="shell-workspace" aria-label="Open workspace" inert={overlay && drawer}>{children}</main>
       </div>
       <footer className="shell-status" aria-label="Workspace status">
         <span className="shell-origin" title={window.location.origin}>{window.location.host || window.location.origin}</span>
-        <span>{panes.length} {panes.length === 1 ? "pane" : "panes"}</span>
         {busySessions.size > 0 && <span>{busySessions.size} live {busySessions.size === 1 ? "chat" : "chats"}</span>}
         {focus && (host ? <button type="button" className="shell-focus" aria-label="Turn off Focus mode" disabled={saving}
           onClick={() => { void updateHostSettings({ focus: false }); }}>focus</button> : <span className="shell-focus">focus</span>)}
