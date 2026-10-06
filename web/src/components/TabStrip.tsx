@@ -114,7 +114,7 @@ export function TabStrip({
         if (!event.dataTransfer.types.includes(TAB_MIME)) return;
         event.preventDefault(); drag.onDropStrip(); clearDrag();
       }}>
-      <div ref={ref} role="tablist" aria-label={label} className="flex min-w-0 flex-1 items-stretch overflow-x-auto"
+      <div ref={ref} role="tablist" aria-label={label} className="flex min-w-0 shrink items-stretch overflow-x-auto"
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) setFocusKey(activeKey);
         }}>

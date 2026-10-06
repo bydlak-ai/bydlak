@@ -77,7 +77,33 @@
 }
 
 .shell-rail .shell-button { width: 40px; height: 40px; }
-.shell-button[aria-expanded="false"] { border: 1px dashed var(--color-line); }
+/* Dashed outline = the sessions sidebar is hidden (DESIGN.md: rail top button). Not for menus. */
+.shell-rail .shell-button[aria-expanded="false"] { border: 1px dashed var(--color-line); }
+
+.shell-jump {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: clamp(180px, 20vw, 260px);
+  height: 30px;
+  padding-inline: 10px 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 7px;
+  background: var(--color-canvas);
+  color: var(--color-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.shell-jump span { flex: 1; text-align: start; }
+.shell-jump kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--color-line);
+  border-radius: 4px;
+  font: 11px var(--font-mono);
+  color: var(--color-faint);
+}
+.shell-jump:hover { color: var(--color-bright); border-color: var(--line-strong); }
 .shell-button[aria-expanded="true"], .shell-button[aria-current="true"] {
   background: var(--selected, var(--color-panel));
   color: var(--color-accent);
