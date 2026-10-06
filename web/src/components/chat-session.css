@@ -181,8 +181,32 @@ html[data-focus] .chat-king-stamp { display: none; }
   background: var(--surface);
 }
 
-.chat-composer:focus-within { border-color: var(--accent); }
-.chat-composer .composer-input:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
+.chat-composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* The composer's own border shows focus; a second ring inside it read as a double border. */
+.chat-composer .composer-input:focus-visible { outline: none; }
+
+/* Provider and model read as one control: "openai / gpt-6.2-astra". They stay two
+   buttons because they do different things: the provider is host-wide, the model is per chat. */
+.chat-model-group {
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.chat-model-group > * { min-width: 0; }
+.chat-model-group button {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.chat-model-group > :first-child button { border-radius: 7px 0 0 7px; padding-right: 2px; color: var(--muted); }
+.chat-model-group > :last-child button { border-radius: 0 7px 7px 0; color: var(--text); font-family: var(--font-mono); }
+.chat-model-group[data-single] > :last-child button { border-radius: 7px; }
+.chat-model-group > :first-child:not(:last-child) button::after { content: "/"; margin-left: 4px; color: var(--faint); }
+.chat-model-group button:hover { background: var(--surface-2); }
 
 .chat-composer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .chat-composer-actions button { min-height: 28px; }
@@ -227,4 +251,4 @@ html[data-focus] .chat-king-stamp { display: none; }
 .chat-primary .chat-tool-summary .text-red\/80 { color: var(--danger); }
 
 .chat-tool-success { display: none; }
-.chat-primary .chat-tool-success { display: block; }
+.chat-primary .chat-tool-success { display: block; }.chat-model-group > :first-child:not(:last-child) button svg { display: none; }
