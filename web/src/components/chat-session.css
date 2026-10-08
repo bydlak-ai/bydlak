@@ -41,6 +41,7 @@
 
 .chat-new-hero p { color: var(--text-2); }
 .chat-new-hero kbd { color: var(--accent); }
+.chat-new-hero code { color: var(--accent); font: 0.95em var(--font-mono); overflow-wrap: anywhere; }
 
 .chat-king {
   position: relative;

@@ -4,6 +4,7 @@ import { ArrowUpRight, FileOutput, History } from "lucide-react";
 import { fetchSessions, type SessionSummary } from "@/lib/api";
 import { recentChatSessions } from "@/lib/chatSessions";
 import { snort } from "@/lib/chatMotion";
+import { useHostInfo } from "@/lib/host";
 
 export function ChatMark({ king = false }: { king?: boolean }) {
   return (
@@ -14,6 +15,7 @@ export function ChatMark({ king = false }: { king?: boolean }) {
 }
 
 export function NewSessionHero() {
+  const host = useHostInfo();
   return (
     <div className="chat-new-hero">
       <button type="button" className="chat-king" aria-label="Make the bison snort" data-keep-focus
@@ -26,7 +28,14 @@ export function NewSessionHero() {
         <span className="chat-king-stamp" aria-hidden="true">King of the wilderness</span>
       </button>
       <h1 className="wild-heading">What’s the job?</h1>
-      <p>Start a new session, or type <kbd>/</kbd> to browse commands.</p>
+      {host?.workspace ? (
+        <p>
+          In <code>{host.workspace}</code>{host.branch && <> on <code>{host.branch}</code></>}.
+          {" "}Type <kbd>/</kbd> for commands.
+        </p>
+      ) : (
+        <p>Start a new session, or type <kbd>/</kbd> to browse commands.</p>
+      )}
     </div>
   );
 }
