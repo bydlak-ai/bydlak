@@ -83,25 +83,25 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
       label: "Notifications",
       rows: [
         {
-          title: "System Notifications",
+          title: "System notifications",
           description:
             "Show a system notification when an agent finishes while the window is unfocused",
           control: (
             <Toggle
-              label="System Notifications"
+              label="System notifications"
               on={settings.systemNotifications}
               onChange={(on) => void toggleNotifications(on)}
             />
           ),
         },
         {
-          title: "Completion Sound",
+          title: "Completion sound",
           description: settings.speakResponses
             ? "Play a sound when an agent finishes responding · Replaced by spoken responses"
             : "Play a sound when an agent finishes responding",
           control: (
             <Toggle
-              label="Completion Sound"
+              label="Completion sound"
               on={settings.completionSound}
               disabled={settings.speakResponses}
               onChange={(on) => setSetting("completionSound", on)}
@@ -109,12 +109,12 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
           ),
         },
         {
-          title: "Spoken Responses",
+          title: "Spoken responses",
           description:
             "Read the agent's reply aloud when it finishes (replaces the completion sound)",
           control: (
             <Toggle
-              label="Spoken Responses"
+              label="Spoken responses"
               on={settings.speakResponses}
               onChange={(on) => setSetting("speakResponses", on)}
             />
@@ -129,7 +129,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
       label: "Agent",
       rows: [
         {
-          title: "Default Model",
+          title: "Default model",
           description:
             "Model new sessions start on (applies at the next bydlak start) — unset follows the launch environment",
           control: (
@@ -156,7 +156,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
           ),
         },
         {
-          title: "Subagent Model",
+          title: "Subagent model",
           description:
             "Model delegated sub-agents run on — unset follows the main model",
           control: (
@@ -242,7 +242,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
             {!searching && (
               <button type="button" className="settings-appearance-link" onClick={() => selectPage("appearance")}>
                 <ThemeSwatch theme={theme} />
-                <span>Theme moved to Appearance · <strong>{theme.name}</strong></span>
+                <span>Theme · <strong>{theme.name}</strong></span>
                 <span>Appearance <ArrowRight size={14} aria-hidden="true" /></span>
               </button>
             )}
