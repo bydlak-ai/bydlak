@@ -19,6 +19,7 @@ import { PanelNavigation } from "./PanelNavigation";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderSettings } from "./ProviderSettings";
 import { SecretsSettings } from "./SecretsSettings";
+import { HeadingStops } from "./HeadingStops";
 
 interface Row {
   title: string;
@@ -261,7 +262,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
 }
 
 function SettingsTitle({ title, description }: { title: string; description: string }) {
-  return <header className="settings-title"><h1 className="wild-heading">{title}.</h1><p>{description}</p></header>;
+  return <header className="settings-title"><h1 className="wild-heading"><HeadingStops text={`${title}.`} /></h1><p>{description}</p></header>;
 }
 
 function filterRows({ label, rows }: Section, query: string, page: string) {
