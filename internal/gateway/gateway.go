@@ -552,6 +552,8 @@ func writeJSON(w http.ResponseWriter, v any) {
 type sessionJSON struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`
+	Model     string `json:"model,omitempty"`
+	CreatedAt int64  `json:"created_at"` // unix milliseconds
 	UpdatedAt int64  `json:"updated_at"` // unix milliseconds
 }
 
@@ -567,6 +569,8 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		out = append(out, sessionJSON{
 			ID:        string(sum.ID),
 			Title:     sum.Title,
+			Model:     sum.Model,
+			CreatedAt: sum.CreatedAt.UnixMilli(),
 			UpdatedAt: sum.UpdatedAt.UnixMilli(),
 		})
 	}
