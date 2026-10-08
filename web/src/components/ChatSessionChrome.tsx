@@ -59,6 +59,8 @@ export function ResumeCards({
   }, [active, attempt]);
 
   const sessions = history.kind === "ready" ? recentChatSessions(history.sessions, draftId) : [];
+  // First run: nothing to pick up, so no heading over an empty list.
+  if (history.kind === "ready" && sessions.length === 0) return null;
   return (
     <section className="chat-resume" data-keep-focus aria-label="Recent sessions">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -79,7 +81,6 @@ export function ResumeCards({
           }}>Retry</button>
         </div>
       )}
-      {history.kind === "ready" && sessions.length === 0 && <p className="text-muted">No previous sessions yet.</p>}
       {sessions.length > 0 && (
         <ul className="chat-resume-grid">
           {sessions.map((session) => {
