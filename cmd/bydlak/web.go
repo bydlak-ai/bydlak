@@ -195,6 +195,7 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		// The surface panels (show's canvases, code, docs) read workspace
 		// files back through the gateway, rooted where the tools run.
 		Root:          cwd,
+		Version:       buildVersion(),
 		CheckEvidence: webCheckEvidence(cwd),
 		KillJob: func(id string) error {
 			_, err := codingspec.KillJob(cwd, id)
