@@ -77,7 +77,9 @@ type Server struct {
 	// the session's tools use), so a surface the agent presented with show
 	// is fetchable back by the panel that renders it. Empty disables the
 	// file routes.
-	Root          string
+	Root string
+	// Version is the running build's version, shown in the status bar.
+	Version       string
 	CheckEvidence func(context.Context) CheckEvidence
 	Missions      *plan.MissionService
 	// Secrets is the managed-secret vault behind the Settings tab's CRUD
@@ -241,6 +243,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /api/commands", s.handleCommands)
 	}
 	mux.HandleFunc("GET /api/skills", sameOrigin(s.handleSkills))
+	// Same-origin: it names a local path, which a drive-by page should not read.
+	mux.HandleFunc("GET /api/host", sameOrigin(s.handleHost))
 	if s.Missions != nil {
 		mux.HandleFunc("GET /api/sessions/{id}/mission", sameOrigin(s.handleMission))
 		mux.HandleFunc("POST /api/sessions/{id}/mission", sameOrigin(s.handleMission))
