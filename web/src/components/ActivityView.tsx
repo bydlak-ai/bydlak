@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { GitBranch, MessageSquare, Repeat, Square, X } from "lucide-react";
+import { Link2, MessageSquare, Repeat, Square, X } from "lucide-react";
 import { cancelPlanNode, fetchPlan, stopRun, type Activity, type ActivityRun, type PlanNode } from "@/lib/api";
 import { conditionHeld, groupActivityRuns, isRunning, runAttempt, runState, useActivityFeed } from "@/lib/activity";
 import "./projectView.css";
@@ -124,19 +124,33 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
   const standing = activity?.standing.filter(task => !cancelled.has(task.node));
   const groups = activity ? groupActivityRuns(activity.runs) : [];
   const planLink = (id: number) => details?.has(id) ? onOpenPlan : undefined;
+  // Nothing scheduled and nothing ran: say so plainly, and say how to get started,
+  // instead of shouting "0 STANDING. 0 RUNNING." over two empty columns.
+  const quiet = activity !== undefined && standing?.length === 0 && activity.runs.length === 0;
 
   return (
     <div className="project-page">
       <header className="project-heading">
         <p className="project-kicker">Night watch · standing obligations</p>
-        <h1>{standing ? `${standing.length} standing. ${running} running.` : "Night watch."}</h1>
-        <p>Scheduled obligations and recent agent runs from this host.</p>
+        <h1>{quiet ? "All quiet." : standing ? `${standing.length} standing. ${running} running.` : "Night watch."}</h1>
+        <p>{quiet ? "Nothing is scheduled on this host, and no agent has run on its own yet."
+          : "Scheduled obligations and recent agent runs from this host."}</p>
       </header>
       {feedback && <p className="project-feedback" role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
       {!activity ? (
         <p className="project-message" role={feed.status === "unavailable" ? "alert" : "status"}>
           {feed.status === "unavailable" ? "Activity unavailable. Retrying while this window is visible." : "Loading activity…"}
         </p>
+      ) : quiet ? (
+        <div className="project-empty">
+          <svg className="project-empty-zubr" aria-hidden="true"><use href="#bydlak-zubr" /></svg>
+          <p>A standing obligation is work that runs without you: on a timer, or when other work finishes. Start one from any session:</p>
+          <ul>
+            <li><code>/recurring</code> runs something on a schedule until you cancel it.</li>
+            <li><code>/goal</code> pursues an outcome; when it outlives the session, it plants the follow-up work here.</li>
+          </ul>
+          <p>Each one shows up here with its runs, and you can open or cancel it.</p>
+        </div>
       ) : (
         <div className="project-watch-grid">
           <Section title="Standing obligations">
@@ -146,7 +160,7 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
               return <article className="project-card" key={task.node}>
                 <div className="project-row">
                   <NodeRef node={task.node} open={planLink(task.node)} />
-                  {task.when && <span className="project-chip"><GitBranch size={12} aria-hidden="true" />{task.when}</span>}
+                  {task.when && <span className="project-chip">{task.when === "on deps" ? <Link2 size={12} aria-hidden="true" /> : <Repeat size={12} aria-hidden="true" />}{task.when}</span>}
                   <span className="project-chip" data-state={task.status}>{task.status}</span>
                   {conditionHeld(task.outcome) && <span className="project-chip project-condition">condition held</span>}
                   <div className="project-actions">
