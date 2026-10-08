@@ -5,7 +5,29 @@ import type { Citation, ContentBlock, ToolCall } from "./types";
 export interface SessionSummary {
   id: string;
   title: string;
+  /** The session's durable model; absent when never stamped or on an older host. */
+  model?: string;
+  /** When the session started, unix milliseconds. Absent on an older host. */
+  created_at?: number;
   updated_at: number; // unix milliseconds
+}
+
+/** Where the host works, on which branch, and which build it is (/api/host).
+ *  Every field is optional: unknown values are omitted, never guessed. */
+export interface HostInfo {
+  workspace?: string;
+  branch?: string;
+  version?: string;
+}
+
+/** Null when the host predates /api/host (404) or the request fails. */
+export async function fetchHost(): Promise<HostInfo | null> {
+  try {
+    const res = await fetch("/api/host");
+    return res.ok ? ((await res.json()) as HostInfo) : null;
+  } catch {
+    return null;
+  }
 }
 
 export type ReplayEvent =
