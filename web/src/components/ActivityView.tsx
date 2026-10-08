@@ -3,6 +3,7 @@ import { Link2, MessageSquare, Repeat, Square, X } from "lucide-react";
 import { cancelPlanNode, fetchPlan, stopRun, type Activity, type ActivityRun, type PlanNode } from "@/lib/api";
 import { conditionHeld, groupActivityRuns, isRunning, runAttempt, runState, useActivityFeed } from "@/lib/activity";
 import "./projectView.css";
+import { HeadingStops } from "./HeadingStops";
 
 interface ActivityProps {
   onOpenChat: (chat: string) => void;
@@ -132,7 +133,7 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
     <div className="project-page">
       <header className="project-heading">
         <p className="project-kicker">Night watch · standing obligations</p>
-        <h1>{quiet ? "All quiet." : standing ? `${standing.length} standing. ${running} running.` : "Night watch."}</h1>
+        <h1><HeadingStops text={quiet ? "All quiet." : standing ? `${standing.length} standing. ${running} running.` : "Night watch."} /></h1>
         <p>{quiet ? "Nothing is scheduled on this host, and no agent has run on its own yet."
           : "Scheduled obligations and recent agent runs from this host."}</p>
       </header>
