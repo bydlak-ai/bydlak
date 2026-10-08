@@ -105,12 +105,12 @@ try {
   await wait('Focus saved', `${root}.hasAttribute('data-focus') && ${setting('Focus mode')}?.getAttribute('aria-disabled') === null`);
   assert.deepEqual(writes, [{ focus: true, juice: 'wild', default_model: 'fixture/chat' }]);
   assert.equal(await evaluate(`${root}.dataset.juice`), 'off');
-  await click(setting('Completion Sound'));
-  await click(setting('Spoken Responses'));
-  await wait('sound replaced', `${setting('Completion Sound')}.getAttribute('aria-disabled') === 'true' && document.body.innerText.includes('Replaced by spoken responses')`);
-  await click(setting('Completion Sound'));
-  await click(setting('Spoken Responses'));
-  assert.equal(await evaluate(`${setting('Completion Sound')}.getAttribute('aria-checked')`), 'true');
+  await click(setting('Completion sound'));
+  await click(setting('Spoken responses'));
+  await wait('sound replaced', `${setting('Completion sound')}.getAttribute('aria-disabled') === 'true' && document.body.innerText.includes('Replaced by spoken responses')`);
+  await click(setting('Completion sound'));
+  await click(setting('Spoken responses'));
+  assert.equal(await evaluate(`${setting('Completion sound')}.getAttribute('aria-checked')`), 'true');
   console.log('PASS General: persisted Focus, independent juice, notification controls');
 
   await click(el('.settings-appearance-link'));
