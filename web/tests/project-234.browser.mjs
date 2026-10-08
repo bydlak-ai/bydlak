@@ -122,9 +122,9 @@ try {
   assert.equal(fixture.requests.filter(r => r === 'POST /api/plan/7/cancel').length, 2);
 
   activityResponse = 503;
-  await wait('poll failure is not empty or running', `${text('Activity unavailable')} && !${text('0 standing. 0 running.')} && !document.querySelector('.project-raw')`);
+  await wait('poll failure is not empty or running', `${text('Activity unavailable')} && !${text('All quiet.')} && !document.querySelector('.project-raw')`);
   activityResponse = { standing: [], runs: [] };
-  await wait('empty activity after recovery', `${text('0 standing. 0 running.')} && ${text('No standing obligations.')} && ${text('No recent runs.')}`);
+  await wait('empty activity after recovery', `${text('All quiet.')} && ${text('Nothing is scheduled on this host')} && !!document.querySelector('.project-empty') && !document.querySelector('.project-watch-grid')`);
 
   await button('Skills');
   await wait('skills route unavailable', text('Skills unavailable.'));
