@@ -117,8 +117,33 @@ export function ResumeCards({
   );
 }
 
+const startedAt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+const startedOn = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** "started 14:02" today, "started 3 Dec 2026, 14:02" on an earlier day. */
+function startedLabel(ms: number, now = new Date()): string {
+  const at = new Date(ms);
+  return `started ${at.toDateString() === now.toDateString() ? startedAt.format(at) : startedOn.format(at)}`;
+}
+
+/** When the session started, from the session list. Looked up again when the
+ *  title changes, since a new session joins the list with its first prompt. */
+function useSessionStart(sessionId: string | null | undefined, title: string): number | undefined {
+  const [start, setStart] = useState<number>();
+  useEffect(() => {
+    setStart(undefined);
+    if (!sessionId) return;
+    let live = true;
+    fetchSessions()
+      .then((sessions) => { if (live) setStart(sessions.find((s) => s.id === sessionId)?.created_at); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [sessionId, title]);
+  return start;
+}
+
 export function ChatSessionHeader({
-  title, status, scheduled, liveRuns, onExport, canExport,
+  title, status, scheduled, liveRuns, onExport, canExport, sessionId,
 }: {
   title: string;
   status?: string;
@@ -126,12 +151,14 @@ export function ChatSessionHeader({
   liveRuns: number;
   onExport: () => void;
   canExport: boolean;
+  sessionId?: string | null;
 }) {
+  const start = useSessionStart(sessionId, title);
   return (
     <header className="chat-session-header" data-keep-focus>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] font-semibold">
-          <span className="text-accent">Session</span>
+          <span className="text-accent">Session{start !== undefined && <> · {startedLabel(start)}</>}</span>
           {status && <span className="text-muted" role="status">{status}</span>}
         </div>
         <h1 className="truncate text-lg leading-tight font-semibold text-bright" title={title}>{title}</h1>

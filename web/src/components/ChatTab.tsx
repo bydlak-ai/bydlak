@@ -1545,6 +1545,7 @@ export function ChatTab({
       {!fresh && (
         <ChatSessionHeader
           title={sessionTitle || "Untitled session"}
+          sessionId={boundSession}
           status={status}
           scheduled={chat.scheduled.length}
           liveRuns={runs.filter((run) => run.active).length}
