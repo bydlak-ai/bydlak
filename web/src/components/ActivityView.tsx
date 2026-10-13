@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link2, MessageSquare, Repeat, Square, X } from "lucide-react";
 import { cancelPlanNode, fetchPlan, stopRun, type Activity, type ActivityRun, type PlanNode } from "@/lib/api";
-import { conditionHeld, groupActivityRuns, isRunning, runAttempt, runState, useActivityFeed } from "@/lib/activity";
+import { conditionMet, conditionOutput, groupActivityRuns, isRunning, runAttempt, runState, useActivityFeed } from "@/lib/activity";
 import "./projectView.css";
 import { HeadingStops } from "./HeadingStops";
 
@@ -163,7 +163,7 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
                   <NodeRef node={task.node} open={planLink(task.node)} />
                   {task.when && <span className="project-chip">{task.when === "on deps" ? <Link2 size={12} aria-hidden="true" /> : <Repeat size={12} aria-hidden="true" />}{task.when}</span>}
                   <span className="project-chip" data-state={task.status}>{task.status}</span>
-                  {conditionHeld(task.outcome) && <span className="project-chip project-condition">condition held</span>}
+                  {conditionMet(task.outcome) && <span className="project-chip project-condition" title="Its check passed, so the work ran.">condition met</span>}
                   <div className="project-actions">
                     {task.chat && <button type="button" className="project-action" onClick={() => onOpenChat(task.chat!)} aria-label={`Open owning chat for #${task.node}`} title="Open owning chat"><MessageSquare size={15} /></button>}
                     <button type="button" className="project-action" disabled={inflight} onClick={() => void perform(() => cancel(task.node))} aria-label={`Cancel schedule #${task.node}`} title="Cancel schedule"><X size={15} /></button>
@@ -172,7 +172,9 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
                 <Goal text={task.goal} known={details} open={onOpenPlan} />
                 {detail?.cond && <p className="project-meta">Condition <code>{detail.cond}</code></p>}
                 {detail?.check && <p className="project-meta">Check <span className="project-verbatim">{detail.check}</span></p>}
-                {task.outcome && <p className="project-meta project-verbatim">{task.outcome}</p>}
+                {conditionMet(task.outcome)
+                  ? conditionOutput(task.outcome) && <p className="project-meta">Check output <span className="project-verbatim">{conditionOutput(task.outcome)}</span></p>
+                  : task.outcome && <p className="project-meta project-verbatim">{task.outcome}</p>}
               </article>;
             })}
           </Section>

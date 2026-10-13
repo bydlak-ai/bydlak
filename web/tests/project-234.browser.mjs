@@ -94,7 +94,7 @@ try {
   assert.equal(await evaluate(`document.querySelector('.project-section .project-verbatim button').textContent`), '#7');
   assert.equal(await evaluate(`document.querySelectorAll('.project-section .project-verbatim button').length`), 1);
   for (const state of ['Idle', 'Stale', 'Running']) await wait(state, `!!document.querySelector('.project-raw [data-state="${state}"]')`);
-  await wait('neutral gate and blocked state', `${text('condition held')} && ${text('blocked')} && ${text('test -f receipt')}`);
+  await wait('neutral gate and blocked state', `${text('condition met')} && ${text('Check output gate output')} && ${text('blocked')} && ${text('test -f receipt')}`);
   assert.equal(await evaluate(`document.querySelectorAll('.project-slot').length`), activity.runs.length);
   assert.equal(await evaluate(`document.querySelectorAll('button[aria-label^="Stop run"]').length`), 1);
   assert.equal(await evaluate(`document.querySelectorAll('.project-view [data-spark]').length`), 0);
