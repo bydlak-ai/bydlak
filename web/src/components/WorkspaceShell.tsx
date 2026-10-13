@@ -4,6 +4,7 @@ import {
   Search, Settings, SquareTerminal, X, type LucideIcon,
 } from "lucide-react";
 import { fetchActivity, fetchSessions, type ActivityRun, type SessionSummary } from "../lib/api";
+import { useHostInfo } from "../lib/host";
 import { updateHostSettings, useHostPreferences } from "../lib/hostSettings";
 import type { SplitDir } from "../lib/layout";
 import { groupSessions } from "../lib/shellSessions";
@@ -91,6 +92,7 @@ export function WorkspaceShell({
   const showSessions = overlay ? drawer : (desktopPreference ?? desktopDefault);
   const { sessions, runs, error, retry } = useSessionDirectory(showSessions);
   const groups = groupSessions(sessions ?? [], runs, busySessions, query);
+  const hostInfo = useHostInfo();
   const runIds = new Set(runs.map((run) => run.id));
   const search = useRef<HTMLInputElement>(null);
   const sidebar = useRef<HTMLElement>(null);
@@ -238,10 +240,12 @@ export function WorkspaceShell({
       </div>
       <footer className="shell-status" aria-label="Workspace status">
         <span className="shell-origin" title={window.location.origin}>{window.location.host || window.location.origin}</span>
+        {hostInfo?.branch && <span className="shell-branch" title={hostInfo.workspace ? `${hostInfo.workspace} on ${hostInfo.branch}` : undefined}>{hostInfo.branch}</span>}
         {busySessions.size > 0 && <span>{busySessions.size} live {busySessions.size === 1 ? "chat" : "chats"}</span>}
         {focus && (host ? <button type="button" className="shell-focus" aria-label="Turn off Focus mode" disabled={saving}
           onClick={() => { void updateHostSettings({ focus: false }); }}>focus</button> : <span className="shell-focus">focus</span>)}
         {saveError && <span role="status">Could not save preferences</span>}
+        {hostInfo?.version && <span className="shell-version">bydlak {hostInfo.version}</span>}
       </footer>
     </div>
   );

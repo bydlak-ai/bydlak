@@ -190,6 +190,9 @@
 }
 .shell-status > * { white-space: nowrap; }
 .shell-origin { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shell-branch { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.shell-version { margin-inline-start: auto; }
+.shell-focus ~ .shell-version { margin-inline-start: 0; }
 .shell-focus {
   border: 1px solid var(--color-green);
   border-radius: 4px;
