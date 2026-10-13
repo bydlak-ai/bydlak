@@ -8,7 +8,7 @@ execution: code
 
 # Bydlak — a local coding workspace
 
-For the current implementation state and where to resume, see the [maintainer handoff](bydlak-handoff.md).
+For the current implementation state and where to resume, see the [maintainer handoff](bydlak-handoff.md). For R2’s unattended-work behavior, see the proposed [mission continuity implementation plan and release gates](mission-continuity.md).
 
 ## Goal Capsule
 
