@@ -84,6 +84,7 @@ export async function chatFixture(root, handleApi = () => false) {
       if (req.method === 'GET') {
         switch (pathname) {
           case '/api/settings': return json({ focus: false, juice: 'off' });
+          case '/api/host': return json({ workspace: '~/code/fixture', branch: 'main', version: 'v0.0.0-fixture' });
           case '/api/llm': return json({ key_set: true, providers: [] });
           case '/api/models': return json({ models: [model], current: model.id });
           case '/api/commands': return json({ commands: [] });
