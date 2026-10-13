@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { activity, plan, skills } from './fixtures/project-234.mjs';
-import { groupActivityRuns, runState } from '../src/lib/activity.ts';
+import { conditionMet, conditionOutput, groupActivityRuns, runState } from '../src/lib/activity.ts';
 import { describeSkill, filterSkills } from '../src/lib/skills.ts';
 
 test('groups actual runs by owning chat and node, not by nearby update times', () => {
@@ -20,7 +20,20 @@ test('run state comes from activity and exact session attempts, not the owner or
   assert.equal(runState(stale, node), 'Stale');
   assert.equal(runState({ ...current, stale: true }, node), 'Stale');
   assert.equal(runState(failed, { ...node, node: 21 }), 'Idle');
-  assert.equal(runState(idle, { ...node, attempts: [{ ...node.attempts[0], session: idle.id }] }), 'Condition held');
+  assert.equal(runState(idle, { ...node, attempts: [{ ...node.attempts[0], session: idle.id }] }), 'Condition met');
+  const met = { ...node.attempts[0], session: idle.id, outcome: 'condition met: ready' };
+  assert.equal(runState(idle, { ...node, attempts: [met] }), 'Condition met');
+});
+
+test('a met condition reads the same before and after the rename from "condition held"', () => {
+  for (const prefix of ['condition met', 'condition held']) {
+    assert.equal(conditionMet(prefix), true);
+    assert.equal(conditionMet(`${prefix}: gate output`), true);
+    assert.equal(conditionOutput(`${prefix}: gate output`), 'gate output');
+    assert.equal(conditionOutput(prefix), '');
+  }
+  assert.equal(conditionMet('condition metadata'), false);
+  assert.equal(conditionMet('verified by tests'), false);
 });
 
 test('catalog filters by supplied scope and description and preserves section text', () => {

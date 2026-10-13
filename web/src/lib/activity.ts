@@ -123,15 +123,27 @@ export function runAttempt(run: ActivityRun, node?: PlanNode) {
   );
 }
 
-export function conditionHeld(outcome?: string): boolean {
-  return outcome === "condition held" || outcome?.startsWith("condition held: ") === true;
+// A gated obligation's check passed (exit 0), so its work ran. The scheduler
+// wrote "condition held" before the rename to "condition met"; both mean this.
+const CONDITION_MET = ["condition met", "condition held"];
+
+export function conditionMet(outcome?: string): boolean {
+  return CONDITION_MET.some((prefix) => outcome === prefix || outcome?.startsWith(`${prefix}: `) === true);
+}
+
+/** The check's output recorded with a met condition, or "" when it printed nothing. */
+export function conditionOutput(outcome?: string): string {
+  for (const prefix of CONDITION_MET) {
+    if (outcome?.startsWith(`${prefix}: `)) return outcome.slice(prefix.length + 2);
+  }
+  return "";
 }
 
 export function runState(run: ActivityRun, node?: PlanNode): string {
   if (isRunning(run)) return "Running";
   if (run.stale) return "Stale";
   const attempt = runAttempt(run, node);
-  if (conditionHeld(attempt?.outcome)) return "Condition held";
+  if (conditionMet(attempt?.outcome)) return "Condition met";
   if (attempt?.verdict === "fail") return "Failed";
   if (attempt?.verdict === "inconclusive") return "Inconclusive";
   if (attempt?.verdict === "success") return "Success recorded";
