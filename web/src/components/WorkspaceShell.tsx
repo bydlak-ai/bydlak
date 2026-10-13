@@ -223,7 +223,10 @@ export function WorkspaceShell({
                         onClick={() => chatOrRun(session)} title={session.title || session.id}>
                         {depth > 0 ? <svg className="shell-herd" width="17" height="14" aria-hidden="true"><use href="#bydlak-zubr" /></svg>
                           : <span className="shell-session-dot" data-state={live ? "live" : "saved"} aria-hidden="true" />}
-                        <span className="shell-session-name">{session.title || session.id}</span>
+                        <span className="shell-session-text">
+                          <span className="shell-session-name">{session.title || session.id}</span>
+                          {session.model && <span className="shell-session-meta">{session.model}</span>}
+                        </span>
                         {live && <span className="shell-session-live">live</span>}
                         {openSessions.has(session.id) && <span className="shell-session-open">open</span>}
                       </button>
