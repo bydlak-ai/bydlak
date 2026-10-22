@@ -47,3 +47,9 @@ web/tsconfig.tsbuildinfo
 # Node deps / build info anywhere
 node_modules/
 *.tsbuildinfo
+
+# macOS and Python droppings
+.DS_Store
+__pycache__/
+# Legacy pre-cutover arbos executable; not part of Bydlak
+/arbos
