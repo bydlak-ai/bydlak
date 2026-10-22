@@ -1,0 +1,183 @@
+/* bydlak design tokens.
+   Lantern is the default and matches bydlak.dev's own CSS variables where they exist
+   (--bg, --surface, --text, --muted, --accent, --accent-2, --line and the type settings).
+   Moss, Ember, Fog and Birch are proposed themes; their values are derived from the same
+   seven base colours as in the Appearance screen. The 24 classic editor themes are not here:
+   they recolour surfaces and syntax only, see DESIGN.md. */
+
+@import url("assets/fonts/fonts.css"); /* bundled Rubik Mono One, Source Sans 3, Space Mono (OFL) */
+
+:root,
+[data-theme="lantern"] {
+  /* surfaces */
+  --bg: #0b0a08;             /* site --bg: page, thread */
+  --chrome: #0e0c0a;         /* title bar, rail, sidebars, status bar */
+  --surface: #16130f;        /* site --surface: cards, inputs, menus */
+  --surface-2: #1d1913;      /* hover, selected sidebar row */
+  --selected: #221d16;       /* active rail item, chips, menu highlight */
+  --line: #2b261e;           /* site --line */
+  --line-strong: #3a3328;    /* outlined buttons, composer border */
+  --line-dashed: #4a4134;    /* "not checked" / "still open" items */
+
+  /* text */
+  --text: #f3e9d6;           /* site --text */
+  --text-2: #c9bfac;
+  --muted: #9b9282;          /* site --muted */
+  --faint: #8a8273;          /* smallest text, still >= 4.5:1 on --bg and --surface */
+
+  /* accents: amber = act / attention / live, teal = verified. Nothing else gets a hue. */
+  --accent: #ffa600;         /* site --accent ("lantern") */
+  --accent-hover: #ffc04d;
+  --accent-ink: #0b0a08;     /* text and icons on --accent */
+  --accent-2: #3fb3a6;       /* site --accent-2: passed, local */
+  --accent-2-text: #5fd0c2;  /* teal as text on a tinted badge */
+  --danger: #ff8a6b;         /* failed */
+
+  /* tints */
+  --tint-accent: rgba(255, 166, 0, .10);
+  --tint-accent-2: rgba(63, 179, 166, .14);
+  --tint-danger: rgba(255, 138, 107, .14);
+  --diff-add-bg: rgba(63, 179, 166, .12);
+  --diff-add-text: #8fe3d8;
+  --diff-del-bg: rgba(255, 122, 92, .10);
+  --diff-del-text: #ffb3a1;
+
+  /* type */
+  --font: "Source Sans 3", system-ui, sans-serif;        /* site --font: body, UI */
+  --font-head: "Rubik Mono One", ui-monospace, monospace; /* site --font-head: titles, panel labels */
+  --font-mono: "Space Mono", ui-monospace, monospace;     /* site --font-mono: code, ids, metadata */
+  --head-tracking: -.05em;   /* site --ht */
+  --head-leading: 1.02;      /* site --hlh */
+  --label-tracking: .04em;   /* 11-13px Rubik Mono panel labels */
+  --hero-shadow: 0 3px 12px rgba(5, 4, 3, .7);
+  --size-body: 15px;         /* line-height 1.5 */
+  --size-small: 13px;
+  --size-code: 12px;         /* 12-13 */
+  --size-title: 22px;        /* session title; card titles 15-17 */
+  --size-display: 40px;      /* page heads 36-44, empty state 60, system sheet 72 */
+
+  /* shape */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius: 8px;             /* buttons, inputs */
+  --radius-md: 10px;         /* tool rows, sidebar rows */
+  --radius-lg: 12px;         /* cards, composer */
+  --radius-xl: 14px;
+  --radius-pill: 999px;
+
+  /* layout */
+  --titlebar-h: 46px;
+  --rail-w: 56px;
+  --sidebar-w: 248px;
+  --panel-w: 320px;
+  --statusbar-h: 26px;
+  --thread-max: 780px;
+  --target-min: 40px;        /* icon buttons in the rail; 32px minimum elsewhere */
+
+  /* signatures (see DESIGN.md) */
+  --bracket-size: 2px;
+  --bracket-w: 34px;
+  --bracket-h: 22px;
+  --ember-duration: 1.8s;
+  --glow-composer: 0 -18px 50px -20px rgba(255, 166, 0, .14);
+  --glow-empty: radial-gradient(ellipse 620px 380px at 50% 34%, rgba(255, 166, 0, .10), rgba(255, 166, 0, 0) 70%);
+}
+
+/* The ember: the only thing that pulses, and only while work is running. */
+@keyframes bydlak-ember {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 166, 0, .55); }
+  50% { box-shadow: 0 0 0 6px rgba(255, 166, 0, 0); }
+}
+.ember { animation: bydlak-ember var(--ember-duration) ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ember { animation: none; } }
+
+/* Corner brackets: two 2px L shapes, top-left and bottom-right, on the one thing about to act. */
+.brackets { position: relative; }
+.brackets::before,
+.brackets::after {
+  content: ""; position: absolute; width: var(--bracket-w); height: var(--bracket-h);
+  border: 0 solid var(--accent); pointer-events: none;
+}
+.brackets::before { top: -1px; left: -1px; border-top-width: var(--bracket-size); border-left-width: var(--bracket-size); border-top-left-radius: inherit; }
+.brackets::after { bottom: -1px; right: -1px; border-bottom-width: var(--bracket-size); border-right-width: var(--bracket-size); border-bottom-right-radius: inherit; }
+
+/* Proposed themes */
+[data-theme="moss"] {
+  --bg: #0b100c;
+  --chrome: #0d130f;
+  --surface: #131b15;
+  --surface-2: #1a221c;
+  --selected: #1e281b;
+  --line: #253026;
+  --line-strong: #364136;
+  --line-dashed: #444e42;
+  --text: #e4ebd8;
+  --text-2: #b9bfaf;
+  --muted: #93a08e;
+  --faint: #859281;
+  --accent: #b5d96b;
+  --accent-hover: #c8e290;
+  --accent-ink: #0b0a08;
+  --accent-2: #ffa600;
+  --accent-2-text: #ffa600;
+}
+
+[data-theme="ember"] {
+  --bg: #110807;
+  --chrome: #140a08;
+  --surface: #1c0f0c;
+  --surface-2: #241613;
+  --selected: #2c150e;
+  --line: #3a1f18;
+  --line-strong: #4b3129;
+  --line-dashed: #583e36;
+  --text: #f6e3d3;
+  --text-2: #c8b7aa;
+  --muted: #a98f80;
+  --faint: #9a8274;
+  --accent: #ff6a2b;
+  --accent-hover: #ff8f60;
+  --accent-ink: #ffffff;
+  --accent-2: #ffc46b;
+  --accent-2-text: #ffc46b;
+}
+
+[data-theme="fog"] {
+  --bg: #0e1214;
+  --chrome: #101517;
+  --surface: #161c1f;
+  --surface-2: #1d2326;
+  --selected: #1c292b;
+  --line: #263035;
+  --line-strong: #374145;
+  --line-dashed: #444d52;
+  --text: #e2e8ea;
+  --text-2: #b8bdbf;
+  --muted: #8d9a9f;
+  --faint: #808c91;
+  --accent: #6fd3c4;
+  --accent-hover: #93ded3;
+  --accent-ink: #0b0a08;
+  --accent-2: #ffa600;
+  --accent-2-text: #ffa600;
+}
+
+[data-theme="birch"] {
+  --bg: #f3e9d6;
+  --chrome: #f5eddd;
+  --surface: #fbf6ec;
+  --surface-2: #f3eee4;
+  --selected: #f4ebdb;
+  --line: #ddcfb6;
+  --line-strong: #ccbfa7;
+  --line-dashed: #beb29c;
+  --text: #1c1813;
+  --text-2: #47423a;
+  --muted: #6b604f;
+  --faint: #6b604f;
+  --accent: #9a5200;
+  --accent-hover: #743e00;
+  --accent-ink: #ffffff;
+  --accent-2: #1d7a70;
+  --accent-2-text: #1d7a70;
+}
