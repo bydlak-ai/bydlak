@@ -12,8 +12,21 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title>Bydlak</title>
-    <script type="module" crossorigin src="/assets/index-DKqcWUf2.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-BFuhg-AS.css">
+    <script src="/theme-bootstrap.js"></script>
+    <script id="motion-bootstrap">
+      (() => {
+        let saved;
+        try { saved = JSON.parse(localStorage.getItem("bydlak.motion") || "null"); } catch {}
+        const focus = saved?.focus === true;
+        const juice = saved?.juice === "off" || saved?.juice === "calm" ? saved.juice : "wild";
+        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        const root = document.documentElement;
+        root.toggleAttribute("data-focus", focus);
+        root.dataset.juice = focus || reduced ? "off" : juice;
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-khOlUFGY.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DbkcPewJ.css">
   </head>
   <body>
     <div id="root"></div>
