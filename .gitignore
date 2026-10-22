@@ -47,3 +47,7 @@ web/tsconfig.tsbuildinfo
 # Node deps / build info anywhere
 node_modules/
 *.tsbuildinfo
+
+# macOS and Python droppings
+.DS_Store
+__pycache__/
