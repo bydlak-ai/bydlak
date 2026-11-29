@@ -15,6 +15,8 @@ import "./workspaceShell.css";
 
 interface ShellActions {
   newSession: () => void;
+  /** The landing screen: an unused New session tab, or a new one. */
+  home: () => void;
   session: (session: SessionSummary) => void;
   run: (session: SessionSummary) => void;
   project: () => void;
@@ -169,10 +171,11 @@ export function WorkspaceShell({
   return (
     <div className="workspace-shell">
       <header className="shell-title">
-        <div className="shell-brand">
+        <button type="button" className="shell-brand" title="Home: start a new session" aria-label="Bydlak home"
+          onClick={() => navigate(actions.home)}>
           <svg width="25" height="25" aria-hidden="true"><use href="#bydlak-mark" /></svg>
           <span>BYDLAK</span>
-        </div>
+        </button>
         {narrow && panes.length > 1 && (
           <select className="shell-pane-picker" aria-label="Active pane" value={focusedPane}
             onChange={(event) => actions.pane(Number(event.target.value))}>
