@@ -68,6 +68,8 @@ func TestStepWindowContinuation(t *testing.T) {
 						users++
 					case core.EventToolResult:
 						results++
+					default:
+						// Only user messages and tool results are counted.
 					}
 				}
 				if users != 1 || results != tc.wantStarts {
