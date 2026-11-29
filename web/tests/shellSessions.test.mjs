@@ -33,3 +33,12 @@ test("includes owned runs omitted by the history endpoint regardless of activity
     ["root", 0], ["child", 1], ["grandchild", 2],
   ]);
 });
+
+test("counts each session's nested sub-agents and live ones, and lists their ancestors", () => {
+  const groups = groupSessions([session("root", +now)], [
+    owner("grandchild", "child", true), owner("child", "root", false), owner("sibling", "root", false),
+  ], new Set(), "", now);
+  assert.deepEqual(groups[0].rows.map(({ session, ancestors, herd, liveHerd }) => [session.id, ancestors, herd, liveHerd]), [
+    ["root", [], 3, 1], ["child", ["root"], 1, 1], ["grandchild", ["root", "child"], 0, 0], ["sibling", ["root"], 0, 0],
+  ]);
+});
