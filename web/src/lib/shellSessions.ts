@@ -1,9 +1,15 @@
 import type { ActivityRun, SessionSummary } from "./api";
 
-interface SessionRow {
+export interface SessionRow {
   session: SessionSummary;
   depth: number;
   live: boolean;
+  /** Ids of the sessions this one is nested under, outermost first. */
+  ancestors: string[];
+  /** Sub-agent rows nested under this one, at any depth. */
+  herd: number;
+  /** How many of those are live. */
+  liveHerd: number;
 }
 
 type Group = "Live" | "Today" | "This week" | "Older";
@@ -47,15 +53,19 @@ export function groupSessions(
   const q = query.trim().toLowerCase();
   const groups = new Map<Group, SessionRow[]>([["Live", []], ["Today", []], ["This week", []], ["Older", []]]);
   const seen = new Set<string>();
-  function collect(session: SessionSummary, depth: number): SessionRow[] {
+  function collect(session: SessionSummary, ancestors: string[]): SessionRow[] {
     if (seen.has(session.id)) return [];
     seen.add(session.id);
-    const descendants = children.get(session.id)?.flatMap((child) => collect(child, depth + 1)) ?? [];
+    const inner = [...ancestors, session.id];
+    const descendants = children.get(session.id)?.flatMap((child) => collect(child, inner)) ?? [];
     if (descendants.length === 0 && !session.title.toLowerCase().includes(q) && !session.id.toLowerCase().includes(q)) return [];
-    return [{ session, depth, live: live.has(session.id) }, ...descendants];
+    return [{
+      session, depth: ancestors.length, live: live.has(session.id), ancestors,
+      herd: descendants.length, liveHerd: descendants.filter((row) => row.live).length,
+    }, ...descendants];
   }
   function add(session: SessionSummary) {
-    const rows = collect(session, 0);
+    const rows = collect(session, []);
     if (!rows.length) return;
     const newest = Math.max(...rows.map((row) => row.session.updated_at));
     const group = rows.some((row) => row.live) ? "Live" : newest >= +today ? "Today" : newest >= +week ? "This week" : "Older";

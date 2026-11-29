@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Activity, Clock, Columns2, FolderTree, Globe, PanelLeft, Plus, Rows2,
+  Activity, ChevronRight, Clock, Columns2, FolderTree, Globe, PanelLeft, Plus, Rows2,
   Search, Settings, SquareTerminal, X, type LucideIcon,
 } from "lucide-react";
 import { fetchActivity, fetchSessions, type ActivityRun, type SessionSummary } from "../lib/api";
@@ -88,6 +88,16 @@ export function WorkspaceShell({
   const [desktopPreference, setDesktopPreference] = useState<boolean>();
   const [drawer, setDrawer] = useState(false);
   const [query, setQuery] = useState("");
+  // Sub-agents fold under their session; a filter shows every match.
+  const [openHerds, setOpenHerds] = useState<ReadonlySet<string>>(() => new Set());
+  const showHerds = query.trim() !== "";
+  function toggleHerd(id: string) {
+    setOpenHerds((open) => {
+      const next = new Set(open);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
   const desktopDefault = activeTool !== "settings" && activeTool !== "terminal" && activeTool !== "browser" && activeTool !== "run";
   const showSessions = overlay ? drawer : (desktopPreference ?? desktopDefault);
   const { sessions, runs, error, retry } = useSessionDirectory(showSessions);
@@ -217,7 +227,10 @@ export function WorkspaceShell({
               <section key={label} className="shell-session-group">
                 <h3>{label}</h3>
                 <ul>
-                  {rows.map(({ session, depth, live }) => (
+                  {rows.map(({ session, depth, live, ancestors, herd, liveHerd }) => {
+                    if (!showHerds && ancestors.some((id) => !openHerds.has(id))) return null;
+                    const herdOpen = showHerds || openHerds.has(session.id);
+                    return (
                     <li key={session.id} style={{ marginInlineStart: Math.min(depth, 3) * 10 }} data-nested={depth > 0 || undefined}>
                       <button type="button" className="shell-session" aria-current={activeSession === session.id || undefined}
                         onClick={() => chatOrRun(session)} title={session.title || session.id}>
@@ -230,8 +243,17 @@ export function WorkspaceShell({
                         {live && <span className="shell-session-live">live</span>}
                         {openSessions.has(session.id) && <span className="shell-session-open">open</span>}
                       </button>
+                      {herd > 0 && !showHerds && (
+                        <button type="button" className="shell-herd-toggle" aria-expanded={herdOpen}
+                          onClick={() => toggleHerd(session.id)}>
+                          <ChevronRight size={12} aria-hidden="true" />
+                          {herd} sub-agent{herd === 1 ? "" : "s"}
+                          {liveHerd > 0 && <span className="shell-session-live">{liveHerd} live</span>}
+                        </button>
+                      )}
                     </li>
-                  ))}
+                    );
+                  })}
                 </ul>
               </section>
             ))}
