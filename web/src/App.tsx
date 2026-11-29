@@ -702,6 +702,16 @@ export default function App({ workspace }: { workspace: Workspace }) {
     [openSingleton],
   );
 
+  /** The landing screen behind the header logo: the first chat tab nobody has
+   *  prompted yet, or a new one if every chat is in use. */
+  const openHome = useCallback(
+    () => openSingleton(
+      (t) => (t.kind === undefined || t.kind === "chat") && t.draft === true,
+      (key, pane) => freshTab(key, pane),
+    ),
+    [openSingleton],
+  );
+
   /** Session history as a singleton tab — the searchable list of past
    *  agents, picking one opens (or focuses) its chat. */
   const openHistoryTab = useCallback(
@@ -1022,7 +1032,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
   return (
     <WorkspaceShell
       titleTabs={titlePane === null ? null : strip(titlePane)}
-      actions={{ newSession: newTab, session: openSession, run: openDirectoryRun, project: openProjectTab, files: openFilesTab,
+      actions={{ newSession: newTab, home: openHome, session: openSession, run: openDirectoryRun, project: openProjectTab, files: openFilesTab,
         terminal: newShellTab, browser: openBrowserTab, history: openHistoryTab,
         settings: openSettingsTab, split: splitFocused, pane: focusPane }}
       activeSession={selected ? directoryId(selected) ?? null : null}

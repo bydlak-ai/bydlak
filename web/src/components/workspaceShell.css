@@ -35,8 +35,11 @@
   color: var(--color-bright);
   font: 13px var(--font-head, var(--font-mono));
   letter-spacing: .03em;
-  padding-inline: 5px 7px;
+  padding: 4px 7px 4px 5px;
+  border-radius: 6px;
+  cursor: pointer;
 }
+.shell-brand:hover { background: var(--color-hover); }
 
 .shell-title-actions { margin-inline-start: auto; }
 .shell-title-actions > :last-child [role="tooltip"] { left: auto; right: 0; translate: none; }
