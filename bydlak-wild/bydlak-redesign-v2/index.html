@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bydlak redesign v2 — screens</title>
+<link rel="icon" href="assets/bison.svg">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { margin: 0; background: var(--bg); color: var(--text); font: var(--size-body)/1.5 var(--font); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { color: var(--accent-hover); }
+  .wrap { max-width: 1312px; margin: 0 auto; padding: 56px 32px 80px; display: flex; flex-direction: column; gap: 36px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; flex-wrap: wrap; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+  .eyebrow { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--accent); }
+  h1 { margin: 10px 0 0; font-family: var(--font-head); font-weight: 400; font-size: 64px; line-height: var(--head-leading); letter-spacing: var(--head-tracking); text-shadow: var(--hero-shadow); }
+  header p { margin: 0; max-width: 480px; color: var(--text-2); }
+  code { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+  h2 { margin: 0 0 14px; font-family: var(--font-head); font-weight: 400; font-size: 13px; letter-spacing: var(--label-tracking); color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 20px; }
+  .card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; color: var(--text); }
+  .card:hover { border-color: var(--line-strong); color: var(--text); }
+  .card img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; object-position: top left; border-bottom: 1px solid var(--line); }
+  .card div { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .card strong { font-size: 16px; }
+  .card span { font-size: 14px; color: var(--muted); }
+  .card small { font-family: var(--font-mono); font-size: 11px; color: var(--faint); }
+  ul { margin: 0; padding-left: 18px; color: var(--text-2); }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <span class="eyebrow"><img src="assets/bison.svg" alt="" width="28" height="28">bydlak redesign · v2</span>
+      <h1 style="font-family: var(--font); font-weight: 700; font-size: 40px; letter-spacing: 0; line-height: 1.15; text-shadow: none">The screens, v2</h1>
+    </div>
+    <p>Built on the real data from your running bydlak. Start with <code>CHANGES.md</code>, the numbered work list for your agents; <code>DESIGN.md</code> explains the thinking.</p>
+  </header>
+
+  <section>
+    <h2>CORE LOOP</h2>
+    <div class="grid">
+      <a class="card" href="screens/session.html"><img src="previews/session.png" alt="Session screen"><div><strong>Session</strong><span>Your real "what is in this repo?" thread: 10 tool steps folded into one line, answer with table, quiet message box.</span><small>CHANGES #2–#8 · screens/session.html</small></div></a>
+      <a class="card" href="screens/new-session.html"><img src="previews/new-session.png" alt="New session screen"><div><strong>New session</strong><span>Hero, real context, / menu with commands and skills, resume cards from real sessions.</span><small>CHANGES #12 · screens/new-session.html</small></div></a>
+      <a class="card" href="screens/states.html"><img src="previews/states.png" alt="Component states"><div><strong>Component states</strong><span>Work list, message box, sidebar folding, turn endings: every interactive state.</span><small>CHANGES #4 #6 #7 #8 · screens/states.html</small></div></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>PROJECT</h2>
+    <div class="grid">
+      <a class="card" href="screens/project-night-watch.html"><img src="previews/project-night-watch.png" alt="Night watch screen"><div><strong>Project › Night watch</strong><span>Missions with real step statuses, honest empty state, runs grouped by owning chat.</span><small>CHANGES #9 · screens/project-night-watch.html</small></div></a>
+      <a class="card" href="screens/project-skills.html"><img src="previews/project-skills.png" alt="Skills screen"><div><strong>Project › Skills</strong><span>One amber name, real actions, quieter detail.</span><small>CHANGES #10 · screens/project-skills.html</small></div></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>SETTINGS &amp; SYSTEM</h2>
+    <div class="grid">
+      <a class="card" href="screens/settings-general.html"><img src="previews/settings-general.png" alt="General settings screen"><div><strong>Settings › General</strong><span>Focus, notifications, agent models, as shipped, minus the amber headings.</span><small>CHANGES #11 · screens/settings-general.html</small></div></a>
+      <a class="card" href="screens/settings-appearance.html"><img src="previews/settings-appearance.png" alt="Appearance settings screen"><div><strong>Settings › Appearance</strong><span>Themes with corrected "passed" colours; Lantern default.</span><small>CHANGES #1 #11 · screens/settings-appearance.html</small></div></a>
+      <a class="card" href="screens/system.html"><img src="previews/system.png" alt="System sheet"><div><strong>System sheet</strong><span>Tokens, type, check states, controls.</span><small>screens/system.html</small></div></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>FOR AGENTS</h2>
+    <ul>
+      <li><code>CHANGES.md</code>: 12 numbered changes in priority order, each with exact values, the API fields it reads, and a “Done when” check. Includes a DevTools snippet that counts amber elements.</li>
+      <li><code>tokens.css</code>: drop-in tokens with the same names as v1, plus the type scale, the <code>.composer</code> focus brackets and the fixed theme colours.</li>
+      <li><code>DESIGN.md</code>: the six principles behind v2, for calls the list doesn’t cover.</li>
+      <li><code>screens/</code>: open in a browser; inline values are measurements. <code>source/</code> holds the canvas originals.</li>
+    </ul>
+  </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>bydlak — skills (v2)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&amp;family=Source+Sans+3:wght@400;600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0b0a08}
+a{color:#c9bfac;text-decoration:none}a:hover{color:#f3e9d6}
+button{font:inherit;color:inherit;cursor:pointer}
+textarea::placeholder,input::placeholder{color:#8a8273}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 760px; display: flex; flex-direction: column; background: #0b0a08; color: #f3e9d6; font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 15px; line-height: 1.5; overflow: hidden">
+
+  <!-- Title bar: one amber mark (the active tab underline) -->
+  <header style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 10px 0 14px; border-bottom: 1px solid #2b261e; background: #0e0c0a; flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <img src="/_blob/107257d2ecff64f59915a36bbc46270c" alt="" style="width: 20px; height: 20px">
+      <span style="font-family: 'Rubik Mono One', monospace; font-size: 11px; letter-spacing: .02em">BYDLAK</span>
+    </div>
+    <nav aria-label="Open tabs" style="display: flex; align-items: flex-end; gap: 0; align-self: stretch; flex: 1; min-width: 280px; padding-left: 8px">
+      <span style="display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; height: 44px; box-sizing: border-box; font-size: 14px"><a href="Main.dc.html" style="color: #9b9282">what is in this repo?</a><button type="button" aria-label="Close tab; the session stays in the sidebar" style="width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: #8a8273"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+      <span aria-hidden="true" style="align-self: center; width: 1px; height: 16px; margin: 0 8px; background: #2b261e"></span>
+      <a href="NightWatch.dc.html" style="display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 44px; box-sizing: border-box; border-bottom: 2px solid #ffa600; color: #f3e9d6; font-size: 14px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>Project</a>
+      <a href="SettingsGeneral.dc.html" style="display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 44px; color: #9b9282; font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Settings</a>
+      <a href="Workbench.dc.html" aria-label="Open something new" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 44px; color: #8a8273"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    </nav>
+    <button type="button" style="display: flex; align-items: center; gap: 10px; width: 240px; height: 30px; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #8a8273; font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span style="flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Search or jump to…</span><span style="font-family: 'Space Mono', monospace; font-size: 10px; padding: 1px 5px; border: 1px solid #2b261e; border-radius: 4px">⌘K</span></button>
+  </header>
+
+  <div style="display: flex; flex: 1; min-height: 0">
+    <!-- Rail -->
+    <nav aria-label="Workspace" style="width: 52px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; border-right: 1px solid #2b261e; background: #0e0c0a">
+      <button type="button" aria-pressed="true" aria-label="Sessions sidebar, ⌘B" title="Sessions  ⌘B" style="width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 9px; background: #1d1913; color: #f3e9d6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>
+      <span aria-hidden="true" style="width: 22px; height: 1px; margin: 6px 0; background: #2b261e"></span>
+      <a href="NightWatch.dc.html" aria-label="Project: night watch and skills" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; background: #1d1913; color: #f3e9d6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></a>
+      <a href="#" aria-label="Files" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></a>
+      <a href="Workbench.dc.html" aria-label="Terminal" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"></path></svg></a>
+      <a href="Workbench.dc.html" aria-label="Browser" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></a>
+      <div style="flex: 1"></div>
+      <a href="SettingsGeneral.dc.html" aria-label="Settings" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></a>
+    </nav>
+
+    <!-- Sessions sidebar: no boxes, no dots on idle rows, runs folded -->
+    <aside style="width: 260px; display: flex; flex-direction: column; gap: 18px; padding: 14px 10px 10px; border-right: 1px solid #2b261e; background: #0e0c0a">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 0 4px">
+        <label style="flex: 1; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #8a8273"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Filter sessions" aria-label="Filter sessions" style="flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #f3e9d6; font: inherit; font-size: 13px"></label>
+        <a href="NewSession.dc.html" aria-label="New session" title="New session  ⌘N" style="width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: #1d1913; color: #f3e9d6"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 1px">
+        <span style="padding: 0 10px 6px; font-size: 12px; font-weight: 600; color: #8a8273">Today</span>
+        <a href="Main.dc.html" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">what is in this repo? <span style="font-family: 'Space Mono', monospace; font-size: 10px; color: #8a8273">· open</span></span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-sol · 00:53</span>
+        </a>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow-y: auto">
+        <span style="padding: 0 10px 6px; font-size: 12px; font-weight: 600; color: #8a8273">This week</span>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">I added a bydlak-wild directory here, with a new design for bydlak</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-sol · 12 sub-agents ›</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">I started the mission #230, but it seems like it stuck</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-astra</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">what have left in our roadmap?</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-astra · 11 sub-agents ›</span>
+        </a>
+        <a href="NightWatch.dc.html" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #9b9282">
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 14px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"></path><path d="M21 13v2a3 3 0 0 1-3 3H3"></path></svg>Scheduled runs · mission #205</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">7 runs, folded · last 23h ago ›</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">version</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-astra</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">could you analyze the `analyze where we are with the roadmap</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-sol</span>
+        </a>
+      </div>
+      <div style="flex: 1"></div>
+      <a href="#" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid #2b261e; font-size: 13px; color: #9b9282"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>All sessions</a>
+    </aside>
+
+<main style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0">
+      <nav aria-label="Project" style="display: flex; align-items: flex-end; gap: 4px; min-height: 44px; padding: 0 32px; border-bottom: 1px solid #2b261e">
+        <a href="NightWatch.dc.html" style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; color: #9b9282; font-size: 14px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>Night watch</a>
+        <a href="#" aria-current="page" style="display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 12px; border-bottom: 2px solid #f3e9d6; color: #f3e9d6; font-size: 14px; font-weight: 600"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5a2.5 2.5 0 0 0 0 5H20"></path></svg>Skills</a>
+        <span style="flex: 1"></span>
+        
+      </nav>
+
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; padding: 22px 32px 18px; border-bottom: 1px solid #2b261e">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700">Skills</h1>
+          <p style="margin: 0; color: #9b9282">Each says when it applies. Call one by name, or from a schedule.</p>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+          <label style="display: flex; align-items: center; gap: 8px; width: 240px; height: 34px; box-sizing: border-box; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #9b9282"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" aria-label="Filter skills" placeholder="Filter by name or use" value="{{ q }}" onChange="{{ onQ }}" style="flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #f3e9d6; font: inherit; font-size: 14px"></label>
+          <div role="group" aria-label="Scope" style="display: flex; padding: 2px; background: #0b0a08; border: 1px solid #2b261e; border-radius: 8px">
+            <sc-for list="{{ scopes }}" as="s" hint-placeholder-count="3">
+              <button type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; font-size: 13px; font-weight: 600; background: {{ s.bg }}; color: {{ s.fg }}">{{ s.label }}</button>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+
+      <div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap">
+        <!-- List -->
+        <div style="flex: 0 1 380px; min-width: 300px; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 14px 14px 20px; border-right: 1px solid #2b261e; display: flex; flex-direction: column; gap: 4px">
+          <sc-for list="{{ rows }}" as="r" hint-placeholder-count="9">
+            <sc-if value="{{ r.isHead }}" hint-placeholder-val="{{ false }}">
+              <span style="display: flex; justify-content: space-between; padding: 10px 6px 4px; font-size: 12px; font-weight: 700; color: #9b9282"><span>{{ r.label }}</span><span style="font-family: 'Space Mono', monospace; font-weight: 400; color: #8a8273">{{ r.count }}</span></span>
+            </sc-if>
+            <sc-if value="{{ r.isItem }}" hint-placeholder-val="{{ true }}">
+              <button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; overflow: hidden; padding: 9px 12px; text-align: left; background: {{ r.bg }}; border: 1px solid {{ r.border }}; border-radius: 9px">
+                <span style="display: flex; align-items: center; gap: 8px"><code style="font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: {{ r.nameColor }}">{{ r.name }}</code><span style="font-size: 11px; line-height: 16px; padding: 0 6px; border: 1px solid #3a3328; border-radius: 4px; color: #9b9282">{{ r.scope }}</span></span>
+                <span style="display: block; width: 100%; font-size: 13px; color: #9b9282; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.summary }}</span>
+              </button>
+            </sc-if>
+          </sc-for>
+          <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+            <div style="margin-top: 8px; padding: 16px; border: 1px dashed #3a3328; border-radius: 10px; font-size: 14px; color: #9b9282">{{ emptyText }}</div>
+          </sc-if>
+        </div>
+
+        <!-- Detail -->
+        <section aria-label="Skill detail" style="flex: 1 1 460px; min-width: 0; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 26px 36px 32px">
+          <div style="max-width: 700px; display: flex; flex-direction: column; gap: 20px">
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+                <h2 style="margin: 0; font-family: 'Space Mono', monospace; font-size: 26px; font-weight: 700; line-height: 1.15">{{ d.name }}</h2>
+                <span style="font-size: 12px; line-height: 18px; padding: 0 8px; border: 1px solid #3a3328; border-radius: 999px; color: #c9bfac">{{ d.scope }}</span>
+              </div>
+              <p style="margin: 0; font-size: 19px; line-height: 1.45">{{ d.summary }}</p>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <a href="NewSession.dc.html" style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; background: #ffa600; border-radius: 8px; color: #0b0a08; font-size: 14px; font-weight: 700">Use in a new session</a>
+              <a href="Main.dc.html" style="display: inline-flex; align-items: center; gap: 8px; height: 40px; box-sizing: border-box; padding: 0 16px; border: 1px solid #3a3328; border-radius: 8px; color: #f3e9d6; font-size: 14px; font-weight: 600">Mention in “what is in this repo?”</a>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px">
+              <sc-if value="{{ d.hasUse }}" hint-placeholder-val="{{ true }}">
+                <div style="padding: 14px 16px; background: #16130f; border: 1px solid #2b261e; border-radius: 12px; display: flex; flex-direction: column; gap: 8px">
+                  <span style="font-size: 13px; font-weight: 600; color: #c9bfac">Use it when</span>
+                  <sc-for list="{{ d.useWhen }}" as="u" hint-placeholder-count="2">
+                    <span style="display: flex; gap: 8px; font-size: 14px; color: #f3e9d6"><span aria-hidden="true" style="color: #8a8273">→</span><span>{{ u.text }}</span></span>
+                  </sc-for>
+                </div>
+              </sc-if>
+              <sc-if value="{{ d.hasNot }}" hint-placeholder-val="{{ false }}">
+                <div style="padding: 14px 16px; border: 1px dashed #3a3328; border-radius: 12px; display: flex; flex-direction: column; gap: 8px">
+                  <span style="font-size: 13px; font-weight: 700; color: #9b9282">Not for</span>
+                  <sc-for list="{{ d.notFor }}" as="n" hint-placeholder-count="1">
+                    <span style="display: flex; gap: 8px; font-size: 14px; color: #c9bfac"><span aria-hidden="true" style="color: #9b9282">✕</span><span>{{ n.text }}</span></span>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+
+            <sc-if value="{{ d.hasInstead }}" hint-placeholder-val="{{ true }}">
+              <div style="display: flex; flex-direction: column; gap: 10px">
+                <span style="font-size: 13px; font-weight: 700; color: #9b9282">Reach for another skill</span>
+                <sc-for list="{{ d.instead }}" as="i" hint-placeholder-count="1">
+                  <span style="font-size: 14px; color: #c9bfac">{{ i.text }}</span>
+                </sc-for>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                  <sc-for list="{{ d.related }}" as="c" hint-placeholder-count="2">
+                    <button type="button" onClick="{{ c.pick }}" title="{{ c.hint }}" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: #0e0c0a; border: 1px solid {{ c.border }}; border-radius: 7px; font-family: 'Space Mono', monospace; font-size: 12px; color: {{ c.color }}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5a2.5 2.5 0 0 0 0 5H20"></path></svg>{{ c.name }}</button>
+                  </sc-for>
+                </div>
+              </div>
+            </sc-if>
+
+            <sc-if value="{{ d.hasNotes }}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; flex-direction: column; gap: 6px">
+                <span style="font-size: 13px; font-weight: 700; color: #9b9282">Limits</span>
+                <sc-for list="{{ d.notes }}" as="o" hint-placeholder-count="1">
+                  <span style="font-size: 14px; color: #c9bfac">{{ o.text }}</span>
+                </sc-for>
+              </div>
+            </sc-if>
+
+            <div style="padding: 14px 16px; border: 1px dashed #3a3328; border-radius: 12px; display: flex; flex-direction: column; gap: 8px">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap">
+                <span style="font-size: 13px; font-weight: 700; color: #9b9282">Version &amp; updates</span>
+                <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #c9bfac; padding: 1px 7px; border: 1px dashed #4a4134; border-radius: 6px">○ R7 · not built yet</span>
+              </div>
+              <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 14px; font-size: 14px">
+                <span style="color: #9b9282">Pinned revision</span><span style="color: #c9bfac">Pin, and roll back to the last good one</span>
+                <span style="color: #9b9282">Updates</span><span style="color: #c9bfac">At startup only, never mid-run</span>
+                <span style="color: #9b9282">Repo hooks</span><span style="color: #c9bfac">Never run automatically</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <footer style="display: flex; align-items: center; gap: 16px; min-height: 24px; padding: 0 14px; border-top: 1px solid #2b261e; background: #0e0c0a; font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273; flex-wrap: wrap">
+    <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #3fb3a6"></span>127.0.0.1:8420</span>
+    <span>wild-redesign</span>
+    <span style="flex: 1"></span>
+    <span>bydlak v0.0.0-20261207000410</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: "ce-code-review", q: "", scope: "all" }; }
+  renderVals() {
+    const skills = [
+      { name: "afg", scope: "Global", desc: "Autonomous mode for a repository: one scheduled run picks the next enabled job, delegates it, and lands, babysits, closes, or parks the result within saved tolerances. Use only when the user or a schedule invokes it by name, or asks to set up or change a repository's autonomous mode, its contract for contributors, or the token budget. Use lfg for one named request." },
+      { name: "ce-babysit-pr", scope: "Global", desc: "Babysits an open GitHub PR until merge-ready, first judging whether an old PR still belongs. Use when asked to watch a PR over time or update an old one — not for one-shot comment resolution or one CI failure. GitHub (incl. Enterprise) only." },
+      { name: "ce-bakeoff", scope: "Global", desc: "Develop independent competing solutions to a defined brief, compare them, and synthesize a winning approach. Use when choosing well requires developing alternatives beyond their current form. Use ce-pov to judge developed material and ce-ideate to discover opportunities." },
+      { name: "ce-brainstorm", scope: "Global", desc: "Explore vague or ambitious ideas into a right-sized requirements-only unified plan. Use when the user wants to brainstorm or scope what to build. Not for executing already-specified work. Use ce-pov for a verdict on adopting a named external technology." },
+      { name: "ce-code-review", scope: "Global", desc: "Review a named diff or PR for bugs, regressions, tests, and standards. Use when asked to review code or when a shipping skill needs a review receipt. Use when asked to apply this review's findings locally. Use ce-resolve-pr-feedback for feedback already left on a PR." },
+      { name: "ce-commit", scope: "Global", desc: "Create a git commit with a clear, value-communicating message. Use when the user asks to commit/save staged or unstaged changes with a repo-appropriate message." },
+      { name: "ce-commit-push-pr", scope: "Global", desc: "Commit, push, and open a PR. Use when asked to ship/open a PR, or for PR-description-only flows like writing, rewriting, or describing a PR body." },
+      { name: "ce-compound", scope: "Global", desc: "Capture a solved problem's lesson in its cheapest durable form, a test or lint rule, a coding standard, or a repo learning, or refresh existing learnings against the codebase. Use when verified work corrected a wrong belief about how something behaves, such as a failed approach, a real defect a review caught, or a wrong assumption or …" }
+    ];
+    const names = skills.map((s) => s.name);
+    const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    const split = (desc) => desc.replace(/incl\. /g, "incl.\u0001").split(/\. (?=[A-Z])/)
+      .map((t) => t.replace(/\u0001/g, " ").trim())
+      .map((t) => (/[.…]$/.test(t) ? t : t + "."));
+    const parse = (s) => {
+      const parts = split(s.desc);
+      const out = { useWhen: [], notFor: [], instead: [], notes: [], related: [] };
+      parts.slice(1).forEach((t) => {
+        if (t.indexOf(" — not for ") > -1) {
+          const [a, b] = t.split(" — not for ");
+          out.useWhen.push(a + ".");
+          out.notFor.push(cap(b));
+          return;
+        }
+        if (/^Not for /.test(t)) { out.notFor.push(cap(t.replace(/^Not for /, ""))); return; }
+        const refs = (t.match(/\b(?:ce-[a-z]+(?:-[a-z]+)*|lfg|afg)\b/g) || []).filter((n) => n !== s.name);
+        if (refs.length) { out.instead.push(t); refs.forEach((n) => { if (out.related.indexOf(n) < 0) out.related.push(n); }); return; }
+        if (/^Use /.test(t)) { out.useWhen.push(t); return; }
+        out.notes.push(t);
+      });
+      out.useWhen = out.useWhen.map((t) => cap(t.replace(/^Use (only )?when /, (m, only) => (only ? "only when " : ""))));
+      return { summary: parts[0], ...out };
+    };
+
+    const { sel, q, scope } = this.state;
+    const ql = q.trim().toLowerCase();
+    const shown = skills.filter((s) => (scope === "repo" ? s.scope === "Repo" : true))
+      .filter((s) => !ql || s.name.indexOf(ql) > -1 || s.desc.toLowerCase().indexOf(ql) > -1);
+
+    const groups = [
+      { label: "Standalone", items: shown.filter((s) => s.name.indexOf("ce-") !== 0) },
+      { label: "Compound engineering · ce-", items: shown.filter((s) => s.name.indexOf("ce-") === 0) }
+    ].filter((g) => g.items.length);
+    const rows = [];
+    groups.forEach((g) => {
+      rows.push({ isHead: true, isItem: false, label: g.label, count: String(g.items.length) });
+      g.items.forEach((s) => {
+        const on = s.name === sel;
+        rows.push({
+          isHead: false, isItem: true, name: s.name, scope: s.scope, summary: split(s.desc)[0],
+          on: on ? "true" : "false", bg: on ? "#1d1913" : "transparent", border: on ? "#3a3328" : "transparent",
+          nameColor: on ? "#ffa600" : "#f3e9d6", pick: () => this.setState({ sel: s.name })
+        });
+      });
+    });
+
+    const cur = skills.find((s) => s.name === sel) || skills[0];
+    const p = parse(cur);
+    const wrap = (arr) => arr.map((text) => ({ text }));
+    const d = {
+      name: cur.name, scope: cur.scope, summary: p.summary,
+      useWhen: wrap(p.useWhen), notFor: wrap(p.notFor), instead: wrap(p.instead), notes: wrap(p.notes),
+      hasUse: p.useWhen.length > 0, hasNot: p.notFor.length > 0, hasInstead: p.instead.length > 0, hasNotes: p.notes.length > 0,
+      related: p.related.map((n) => {
+        const known = names.indexOf(n) > -1;
+        return {
+          name: n, color: known ? "#ffa600" : "#c9bfac", border: known ? "rgba(255,166,0,.45)" : "#3a3328",
+          hint: known ? "Open " + n : n + " is named in the description",
+          pick: () => { if (known) this.setState({ sel: n }); }
+        };
+      })
+    };
+
+    const scopes = [["all", "All"], ["global", "Global"], ["repo", "This repo"]].map(([id, label]) => ({
+      label, on: id === scope ? "true" : "false",
+      bg: id === scope ? "#2b261e" : "transparent", fg: id === scope ? "#f3e9d6" : "#9b9282",
+      pick: () => this.setState({ scope: id })
+    }));
+
+    return {
+      q, onQ: (e) => this.setState({ q: e.target.value }), scopes, rows, d,
+      empty: rows.length === 0,
+      emptyText: scope === "repo" ? "No skills scoped to this repo yet. Everything here is global." : "No skill matches “" + q + "”."
+    };
+  }
+}
+</script>
+</body>
+</html>

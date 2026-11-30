@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bydlak — session (v2)</title>
+<!-- bydlak redesign · exported from the design canvas.
+     Static snapshot of the default state. Interactive states and component specs: ../DESIGN.md
+     Tokens: ../tokens.css · Original templated source: ../source/Main.dc.html -->
+<link rel="stylesheet" href="../assets/fonts/fonts.css">
+<style>
+body{margin:0;background:#0b0a08}
+a{color:#c9bfac;text-decoration:none}a:hover{color:#f3e9d6}
+button{font:inherit;color:inherit;cursor:pointer}
+textarea::placeholder,input::placeholder{color:#8a8273}
+</style>
+</head>
+<body>
+<div style="height: 100vh; min-height: 760px; display: flex; flex-direction: column; background: #0b0a08; color: #f3e9d6; font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 15px; line-height: 1.5; overflow: hidden">
+
+  <!-- Title bar: one amber mark (the active tab underline) -->
+  <header style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 10px 0 14px; border-bottom: 1px solid #2b261e; background: #0e0c0a; flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <img src="../assets/bison.svg" alt="" style="width: 20px; height: 20px">
+      <span style="font-family: 'Rubik Mono One', monospace; font-size: 11px; letter-spacing: .02em">BYDLAK</span>
+    </div>
+    <nav aria-label="Open tabs" style="display: flex; align-items: flex-end; gap: 0; align-self: stretch; flex: 1; min-width: 280px; padding-left: 8px">
+      <span style="display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; height: 44px; box-sizing: border-box; border-bottom: 2px solid #ffa600; font-size: 14px; font-weight: 600"><a href="#" style="color: #f3e9d6">what is in this repo?</a><button type="button" aria-label="Close tab; the session stays in the sidebar" style="width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: #8a8273"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+      <span aria-hidden="true" style="align-self: center; width: 1px; height: 16px; margin: 0 8px; background: #2b261e"></span>
+      <a href="project-night-watch.html" style="display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 44px; color: #9b9282; font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>Project</a>
+      <a href="settings-general.html" style="display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 44px; color: #9b9282; font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Settings</a>
+      <a href="#" aria-label="Open something new" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 44px; color: #8a8273"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    </nav>
+    <button type="button" style="display: flex; align-items: center; gap: 10px; width: 240px; height: 30px; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #8a8273; font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span style="flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Search or jump to…</span><span style="font-family: 'Space Mono', monospace; font-size: 10px; padding: 1px 5px; border: 1px solid #2b261e; border-radius: 4px">⌘K</span></button>
+  </header>
+
+  <div style="display: flex; flex: 1; min-height: 0">
+
+    <!-- Rail -->
+    <nav aria-label="Workspace" style="width: 52px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; border-right: 1px solid #2b261e; background: #0e0c0a">
+      <button type="button" aria-pressed="true" aria-label="Sessions sidebar, ⌘B" title="Sessions  ⌘B" style="width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 9px; background: #1d1913; color: #f3e9d6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>
+      <span aria-hidden="true" style="width: 22px; height: 1px; margin: 6px 0; background: #2b261e"></span>
+      <a href="project-night-watch.html" aria-label="Project: night watch and skills" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></a>
+      <a href="#" aria-label="Files" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></a>
+      <a href="#" aria-label="Terminal" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"></path></svg></a>
+      <a href="#" aria-label="Browser" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></a>
+      <div style="flex: 1"></div>
+      <a href="settings-general.html" aria-label="Settings" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></a>
+    </nav>
+
+    <!-- Sessions sidebar: no boxes, no dots on idle rows, runs folded -->
+    <aside style="width: 260px; display: flex; flex-direction: column; gap: 18px; padding: 14px 10px 10px; border-right: 1px solid #2b261e; background: #0e0c0a">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 0 4px">
+        <label style="flex: 1; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #8a8273"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Filter sessions" aria-label="Filter sessions" style="flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #f3e9d6; font: inherit; font-size: 13px"></label>
+        <a href="new-session.html" aria-label="New session" title="New session  ⌘N" style="width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: #1d1913; color: #f3e9d6"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 1px">
+        <span style="padding: 0 10px 6px; font-size: 12px; font-weight: 600; color: #8a8273">Today</span>
+        <a href="#" aria-current="page" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; background: #1d1913; color: #f3e9d6">
+          <span style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">what is in this repo?</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-sol · 00:53</span>
+        </a>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow-y: auto">
+        <span style="padding: 0 10px 6px; font-size: 12px; font-weight: 600; color: #8a8273">This week</span>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">I added a bydlak-wild directory here, with a new design for bydlak</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-sol · 12 sub-agents ›</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">I started the mission #230, but it seems like it stuck</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-astra</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">what have left in our roadmap?</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-astra · 11 sub-agents ›</span>
+        </a>
+        <a href="project-night-watch.html" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #9b9282">
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 14px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"></path><path d="M21 13v2a3 3 0 0 1-3 3H3"></path></svg>Scheduled runs · mission #205</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">7 runs, folded · last 23h ago ›</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">version</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-astra</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">could you analyze the `analyze where we are with the roadmap</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-sol</span>
+        </a>
+      </div>
+      <div style="flex: 1"></div>
+      <a href="#" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid #2b261e; font-size: 13px; color: #9b9282"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>All sessions</a>
+    </aside>
+
+    <!-- Session -->
+    <main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; min-height: 0">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 32px 14px; border-bottom: 1px solid #2b261e">
+        <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+          <h1 style="margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700">what is in this repo?</h1>
+          <span style="font-family: 'Space Mono', monospace; font-size: 12px; color: #8a8273">gpt-6.2-sol · started 00:53 · ~/devel/michalbe/arbos · wild-redesign</span>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center">
+          <button type="button" title="Current worktree check" style="display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; background: none; border: 1px dashed #3a3328; border-radius: 999px; font-size: 12px; color: #c9bfac"><span style="font-family: 'Space Mono', monospace">○</span>Worktree not checked<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg></button>
+          <button type="button" style="display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; background: none; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"></path></svg>Export</button>
+        </div>
+      </div>
+
+      <!-- Thread: content sits on the canvas, no cards -->
+      <div style="flex: 1; min-height: 0; overflow-y: auto">
+        <div style="max-width: 820px; margin: 0 auto; box-sizing: border-box; padding: 28px 32px 24px; display: flex; flex-direction: column; gap: 26px">
+
+          <section style="display: flex; flex-direction: column; gap: 6px; align-items: flex-end">
+            <div style="max-width: 80%; padding: 10px 14px; background: #16130f; border-radius: 12px 12px 4px 12px; font-size: 15px">what is in this repo?</div>
+            <span style="display: inline-flex; gap: 12px; font-size: 12px; color: #8a8273"><span>You · 00:53</span><button type="button" title="Double-click the message to edit and resubmit from here" style="padding: 0; background: none; border: 0; font-size: 12px; color: #8a8273">Edit and resubmit</button></span>
+          </section>
+
+          <section style="display: flex; flex-direction: column; gap: 14px">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #9b9282"><img src="../assets/bison.svg" alt="" style="width: 18px; height: 18px"><strong style="color: #f3e9d6; font-weight: 600">bydlak</strong></div>
+            <p style="margin: 0; line-height: 1.6">I’ll check the README and source layout, then summarize what the repo builds and where the main pieces live.</p>
+
+            <button type="button" aria-expanded="false" style="align-self: flex-start; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; margin-left: -6px; background: none; border: 0; border-radius: 8px; color: #c9bfac; font-size: 14px">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8273" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+              <span style="color: #3fb3a6">✓</span>
+              <span style="font-weight: 600">Worked through 10 steps</span>
+              <span style="font-family: 'Space Mono', monospace; font-size: 12px; color: #8a8273">2 lists · 6 reads · 2 commands</span>
+            </button>
+
+            <p style="margin: 0; line-height: 1.6">This is <strong>Bydlak</strong>, a local AI coding harness with a browser-based workspace. The checkout directory is named <code style="padding: 1px 5px; background: #1d1913; border-radius: 4px; font-family: 'Space Mono', monospace; font-size: 13px; color: #f3e9d6">arbos</code>, but the product and CLI are named <code style="padding: 1px 5px; background: #1d1913; border-radius: 4px; font-family: 'Space Mono', monospace; font-size: 13px; color: #f3e9d6">bydlak</code>. Running it in a repo starts a web server on loopback; model endpoints are configured separately, and no Bydlak account or relay is required.</p>
+
+            <table style="width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5">
+              <thead><tr><th style="text-align: left; padding: 8px 14px 8px 0; border-bottom: 1px solid #3a3328; font-size: 12px; font-weight: 600; color: #8a8273; width: 30%">Where</th><th style="text-align: left; padding: 8px 0; border-bottom: 1px solid #3a3328; font-size: 12px; font-weight: 600; color: #8a8273">What’s there</th></tr></thead>
+              <tbody>
+                <tr><td style="padding: 9px 14px 9px 0; border-bottom: 1px solid #2b261e; vertical-align: top"><code style="font-family: 'Space Mono', monospace; font-size: 13px; color: #f3e9d6">cmd/bydlak/</code></td><td style="padding: 9px 0; border-bottom: 1px solid #2b261e; color: #c9bfac">The CLI entry point, including a one-shot <code style="font-family: 'Space Mono', monospace; font-size: 13px; color: #f3e9d6">inspect</code> mode limited to read-only tools.</td></tr>
+                <tr><td style="padding: 9px 14px 9px 0; border-bottom: 1px solid #2b261e; vertical-align: top"><code style="font-family: 'Space Mono', monospace; font-size: 13px; color: #f3e9d6">internal/</code></td><td style="padding: 9px 0; border-bottom: 1px solid #2b261e; color: #c9bfac">The Go backend: agent turn loop, model providers, tools, SQLite session storage, scheduling, delegation, and memory. Sessions are persisted as an append-only event log.</td></tr>
+                <tr><td style="padding: 9px 14px 9px 0; border-bottom: 1px solid #2b261e; vertical-align: top"><code style="font-family: 'Space Mono', monospace; font-size: 13px; color: #f3e9d6">web/</code></td><td style="padding: 9px 0; border-bottom: 1px solid #2b261e; color: #c9bfac">The actual browser UI, built with React, TypeScript, and Vite. Its compiled assets are embedded in the Go binary.</td></tr>
+                <tr><td style="padding: 9px 14px 9px 0; border-bottom: 1px solid #2b261e; vertical-align: top"><code style="font-family: 'Space Mono', monospace; font-size: 13px; color: #f3e9d6">bydlak-wild/</code></td><td style="padding: 9px 0; border-bottom: 1px solid #2b261e; color: #c9bfac">The UI redesign spec, with static mockups, screenshots, and design tokens. This is separate from the shipping UI.</td></tr>
+                <tr><td style="padding: 9px 14px 9px 0; vertical-align: top"><code style="font-family: 'Space Mono', monospace; font-size: 13px; color: #f3e9d6">docs/ examples/ benchmark/ scripts/</code></td><td style="padding: 9px 0; color: #c9bfac">Architecture and roadmap docs, a bubble-sort example, coding benchmarks, and development and release tooling.</td></tr>
+              </tbody>
+            </table>
+
+            <p style="margin: 0; line-height: 1.6">Start with the README for running and building it, or the architecture overview for how the backend fits together. The checkout is on <code style="padding: 1px 5px; background: #1d1913; border-radius: 4px; font-family: 'Space Mono', monospace; font-size: 13px; color: #f3e9d6">wild-redesign</code> with a clean working tree.</p>
+
+            <div style="display: flex; align-items: center; gap: 12px; padding-top: 4px; font-size: 12px; color: #8a8273">
+              <span style="font-family: 'Space Mono', monospace">Answered · 10 steps</span>
+              <button type="button" aria-label="Copy answer" style="padding: 0; background: none; border: 0; color: #8a8273; font-size: 12px">Copy</button>
+              <button type="button" style="padding: 0; background: none; border: 0; color: #8a8273; font-size: 12px">/canvas</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Composer: idle state. Neutral border; brackets only while focused (see States) -->
+      <div style="width: 100%; max-width: 820px; margin: 0 auto; box-sizing: border-box; padding: 0 32px 18px">
+        <div style="background: #16130f; border: 1px solid #3a3328; border-radius: 12px; padding: 12px 10px 8px 14px; display: flex; flex-direction: column; gap: 6px">
+          <label for="msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message bydlak</label>
+          <textarea id="msg" rows="1" placeholder="Plan, build, ask anything" style="width: 100%; box-sizing: border-box; resize: none; background: none; border: 0; outline: none; color: #f3e9d6; font: inherit; font-size: 15px; padding: 0"></textarea>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <button type="button" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; background: none; border: 0; border-radius: 7px; font-size: 13px; color: #c9bfac"><span style="color: #8a8273">openai /</span>gpt-6.2-sol<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+            <span style="flex: 1"></span>
+            <span title="Context headroom: est. 23k in, 477k left of 500k" style="display: inline-flex; align-items: center; gap: 6px; font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273"><svg width="16" height="16" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14" fill="none" stroke="#2b261e" stroke-width="5"></circle><circle cx="18" cy="18" r="14" fill="none" stroke="#9b9282" stroke-width="5" stroke-linecap="round" stroke-dasharray="4 88" transform="rotate(-90 18 18)"></circle></svg>23k / 500k</span>
+            <button type="button" aria-label="Attach file" style="width: 30px; height: 30px; display: grid; place-items: center; background: none; border: 0; color: #8a8273"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"></path></svg></button>
+            <button type="button" aria-label="Dictate" style="width: 30px; height: 30px; display: grid; place-items: center; background: none; border: 0; color: #8a8273"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button>
+            <button type="button" aria-label="Send" disabled="" style="width: 32px; height: 32px; display: grid; place-items: center; background: #2b261e; border: 0; border-radius: 8px; color: #8a8273"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer style="display: flex; align-items: center; gap: 16px; min-height: 24px; padding: 0 14px; border-top: 1px solid #2b261e; background: #0e0c0a; font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273; flex-wrap: wrap">
+    <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #3fb3a6"></span>127.0.0.1:8420</span>
+    <span>wild-redesign</span>
+    <span style="flex: 1"></span>
+    <span>bydlak v0.0.0-20261207000410</span>
+  </footer>
+</div>
+</body>
+</html>

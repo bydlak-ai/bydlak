@@ -1,0 +1,169 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 960,
+      "is_interactive": true,
+      "title": "v2 · Session",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "NewSession.dc.html": {
+      "expand": "fill",
+      "h": 960,
+      "title": "v2 · New session",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "NightWatch.dc.html": {
+      "expand": "fill",
+      "h": 960,
+      "title": "v2 · Project › Night watch",
+      "w": 1440,
+      "x": 0,
+      "y": 1320
+    },
+    "Settings.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "title": "v2 · Settings › Appearance",
+      "w": 1440,
+      "x": 0,
+      "y": 2640
+    },
+    "Skills.dc.html": {
+      "expand": "fill",
+      "h": 960,
+      "is_interactive": true,
+      "title": "v2 · Project › Skills",
+      "w": 1440,
+      "x": 3040,
+      "y": 1320
+    },
+    "System.dc.html": {
+      "expand": "fill",
+      "h": 1560,
+      "title": "System sheet",
+      "w": 1440,
+      "x": 1520,
+      "y": 2640
+    },
+    "Workbench.dc.html": {
+      "expand": "fill",
+      "h": 960,
+      "title": "Workbench (v1, not revised)",
+      "w": 1440,
+      "x": 1520,
+      "y": 1320
+    },
+    "SettingsGeneral.dc.html": {
+      "x": 3040,
+      "y": 2640,
+      "w": 1440,
+      "h": 960,
+      "title": "v2 · Settings › General",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "States.dc.html": {
+      "x": 0,
+      "y": 4560,
+      "w": 1440,
+      "h": 1920,
+      "title": "v2 · component states",
+      "expand": "fill"
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-05T02:52:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "row1",
+    "row2",
+    "row3",
+    "tabsModel",
+    "skillsNote",
+    "row4",
+    "v2"
+  ],
+  "notes": {
+    "row1": {
+      "kind": "title1",
+      "maxW": 2960,
+      "text": "Core loop",
+      "w": 240,
+      "x": 0,
+      "y": -280
+    },
+    "row2": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "Oversight & workbench",
+      "w": 240,
+      "x": 0,
+      "y": 1040
+    },
+    "row3": {
+      "kind": "title1",
+      "maxW": 4480,
+      "text": "Appearance & system",
+      "w": 240,
+      "x": 0,
+      "y": 2360
+    },
+    "skillsNote": {
+      "fill": "teal",
+      "size": 24,
+      "text": "Skills: real vs proposed\n\nReal, from your Skills tab: the 8 names, Global scope, the descriptions word for word, Project tab holding Agent activity + Skills.\n\nDerived from the text: summary, “Use it when”, “Not for”, “Limits” and related skills are split out of each description by sentence. Nothing added.\n\nProposed: filter + scope switch, a This-repo scope (R7 says scope/version), the two Use / Mention buttons, skills in the / menu.\n\nNot built: version, pinning, startup-only updates (R7). Shown dashed.\n\nce-compound's text is cut off in your screenshot, so it ends in …",
+      "w": 400,
+      "x": 4560,
+      "y": 1320
+    },
+    "tabsModel": {
+      "fill": "orange",
+      "size": 24,
+      "text": "Sessions + tabs\n\nSidebar = every session, grouped Live / Today / This week. Sub-agents nest under the session that spawned them.\n\nTabs = your working set. Sessions first, then a divider, then tools (Project, Workbench, Settings). Project holds Night watch and Skills, like your app.\n\nClick a sidebar row → opens or focuses its tab. Rows already in a tab show “open”.\n\nClose a tab → the session stays in the sidebar. Nothing ends.\n\nTop rail button or ⌘B hides the sidebar. Shown open on Session, New session, Project; hidden on Workbench and Settings, which need the width.",
+      "w": 400,
+      "x": 3040,
+      "y": 0
+    },
+    "row4": {
+      "x": 0,
+      "y": 4300,
+      "text": "v2 states",
+      "kind": "title1",
+      "maxW": 1440
+    },
+    "v2": {
+      "x": 3500,
+      "y": 0,
+      "w": 420,
+      "fill": "green",
+      "size": "m",
+      "text": "v2, after seeing the real build\n\n1. 15px body, 22px titles. Rubik Mono only for the logo, 11px panel labels and empty states.\n2. No boxes around regions: content sits on the canvas, separated by space and hairlines.\n3. One amber thing per area. Commands, skill names, links and inline code are parchment; amber marks the active tab, the selected item, the send button and live work.\n4. Tool calls in a turn collapse into one line.\n5. Message box: neutral border, brackets only when focused.\n6. Designed on real data: missions with step statuses, runs grouped by owning chat, empty states that say what to do.\n\nFull list for agents: CHANGES.md in the export."
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "NewSession.dc.html",
+    "NightWatch.dc.html",
+    "Workbench.dc.html",
+    "Skills.dc.html",
+    "Settings.dc.html",
+    "System.dc.html",
+    "SettingsGeneral.dc.html",
+    "States.dc.html"
+  ],
+  "pages": [],
+  "title": "bydlak — harness redesign"
+}
