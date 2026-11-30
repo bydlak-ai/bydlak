@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bydlak — system sheet</title>
+<!-- bydlak redesign · exported from the design canvas.
+     Static snapshot of the default state. Interactive states and component specs: ../DESIGN.md
+     Tokens: ../tokens.css · Original templated source: ../source/System.dc.html -->
+<link rel="stylesheet" href="../assets/fonts/fonts.css">
+<style>
+body{margin:0;background:#0b0a08}
+a{color:#ffa600;text-decoration:none}a:hover{color:#ffc04d}
+button{font:inherit;color:inherit;cursor:pointer}
+@keyframes ember{0%,100%{box-shadow:0 0 0 0 rgba(255,166,0,.55)}50%{box-shadow:0 0 0 6px rgba(255,166,0,0)}}
+.ember{animation:ember 1.8s ease-in-out infinite}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; background: #0b0a08; color: #f3e9d6; font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+  <div style="max-width: 1312px; margin: 0 auto; padding: 56px 64px 64px; display: flex; flex-direction: column; gap: 28px">
+
+    <header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; flex-wrap: wrap; padding-bottom: 24px; border-bottom: 1px solid #2b261e">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="display: flex; align-items: center; gap: 10px"><img src="../assets/bison.svg" alt="" style="width: 28px; height: 28px"><span style="font-size: 15px; font-weight: 700; color: #ffa600">bydlak UI system · Lantern theme</span></span>
+        <h1 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 72px; line-height: 1.02; letter-spacing: -.05em; text-shadow: 0 3px 12px rgba(5,4,3,.7)">THE PARTS.</h1>
+      </div>
+      <p style="margin: 0; max-width: 460px; color: #c9bfac">v2: one amber thing per area, no boxes around regions, 15px body. Token names map one to one to tokens.css.</p>
+    </header>
+
+    <!-- Color -->
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: #9b9282">COLOR</h2>
+      <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px">
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #0b0a08; border: 1px solid #3a3328"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--bg</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#0b0a08</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #0e0c0a; border: 1px solid #3a3328"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--chrome</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#0e0c0a</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #16130f; border: 1px solid #3a3328"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--surface</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#16130f</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #1d1913; border: 1px solid #3a3328"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--surface-2</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#1d1913</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #221d16; border: 1px solid #3a3328"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--selected</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#221d16</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #2b261e"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--line</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#2b261e</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #3a3328"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--line-strong</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#3a3328</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #f3e9d6"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--text</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#f3e9d6</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #c9bfac"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--text-2</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#c9bfac</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #9b9282"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--muted</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#9b9282</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #8a8273"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--faint</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#8a8273 · ≥4.5:1</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #ffa600"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--accent</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#ffa600 · lantern</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #ffc04d"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--accent-hover</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#ffc04d</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #3fb3a6"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--accent-2</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#3fb3a6 · passed</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: #ff8a6b"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--danger</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">#ff8a6b · failed</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; justify-content: center; padding: 0 4px; font-size: 13px; color: #9b9282">Amber means act or attention. Teal means verified. Nothing else gets a hue.</div>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px">
+      <!-- Type -->
+      <section style="display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; background: #16130f; border: 1px solid #2b261e; border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: #9b9282">TYPE</h2>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px 20px; align-items: baseline">
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">Display · Rubik Mono One · empty states only</span><span style="font-family: 'Rubik Mono One', monospace; font-size: 34px; line-height: 1; letter-spacing: -.05em">WHAT'S THE JOB?</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">Panel label · Rubik Mono One 11 · +0.04em</span><span style="font-family: 'Rubik Mono One', monospace; font-size: 11px; letter-spacing: .04em; color: #9b9282">OVERNIGHT RUN</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">Eyebrow · Source Sans 3 700 · accent</span><span style="font-size: 14px; font-weight: 700; color: #ffa600">Night watch · standing obligations</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">Title · Source Sans 3 700 · 22 pages, 17 cards</span><span style="font-size: 20px; font-weight: 700; line-height: 1.2">Publish verified overnight changes</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">Body · Source Sans 3 400 · 15/1.5</span><span>Checkout compiles again and the full uncached Go suite passes.</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #9b9282">Code · Space Mono 12–13</span><span style="font-family: 'Space Mono', monospace; font-size: 13px"><span style="color: #ffa600">/plan</span> · <span style="color: #ffa600">bydlak update</span> · node #31</span>
+        </div>
+      </section>
+
+      <!-- States -->
+      <section style="display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; background: #16130f; border: 1px solid #2b261e; border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: #9b9282">CHECK STATES</h2>
+        <p style="margin: 0; font-size: 14px; color: #c9bfac">One vocabulary for tests, gates, steps and runs. Shape and word always travel with color.</p>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid #2b261e; border-radius: 10px"><span style="align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: rgba(63,179,166,.14); color: #5fd0c2; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700">✓ PASSED</span><span style="font-size: 13px; color: #9b9282">Verified against the current bytes.</span></span>
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid #2b261e; border-radius: 10px"><span style="align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: rgba(255,138,107,.14); color: #ff8a6b; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700">✕ FAILED</span><span style="font-size: 13px; color: #9b9282">Ran, and the check said no.</span></span>
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid #2b261e; border-radius: 10px"><span style="align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: rgba(255,166,0,.12); color: #ffa600; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700">⊘ BLOCKED</span><span style="font-size: 13px; color: #9b9282">Couldn't run; a dep or gate is missing.</span></span>
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px dashed #3a3328; border-radius: 10px"><span style="align-self: flex-start; padding: 1px 7px; border-radius: 6px; border: 1px dashed #4a4134; color: #c9bfac; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700">○ NOT CHECKED</span><span style="font-size: 13px; color: #9b9282">Never shown as passed. Stale after a byte change.</span></span>
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid #ffa600; border-radius: 10px; background: #1d1913"><span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; color: #ffa600"><span class="ember" style="width: 7px; height: 7px; border-radius: 50%; background: #ffa600"></span>LIVE</span><span style="font-size: 13px; color: #9b9282">Running now. The only thing that pulses.</span></span>
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px dashed #3a3328; border-radius: 10px"><span style="align-self: flex-start; padding: 1px 7px; border: 1px dashed #4a4134; border-radius: 999px; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; color: #c9bfac">❚❚ CONDITION HELD</span><span style="font-size: 13px; color: #9b9282">The scheduler's own words, shown as-is. Neutral, not a warning.</span></span>
+        </div>
+      </section>
+
+      <!-- Controls -->
+      <section style="display: flex; flex-direction: column; gap: 16px; padding: 22px 24px; background: #16130f; border: 1px solid #2b261e; border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: #9b9282">CONTROLS</h2>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center">
+          <button type="button" style="height: 40px; padding: 0 18px; background: #ffa600; border: 0; border-radius: 8px; color: #0b0a08; font-weight: 700">Add obligation</button>
+          <button type="button" style="height: 40px; padding: 0 18px; background: none; border: 1px solid #3a3328; border-radius: 8px; font-weight: 600">Pause run</button>
+          <button type="button" style="height: 40px; padding: 0 12px; background: none; border: 0; color: #ffa600; font-weight: 600">Full instruction</button>
+          <button type="button" aria-label="Send" style="width: 34px; height: 34px; display: grid; place-items: center; background: #ffa600; border: 0; border-radius: 9px; color: #0b0a08"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+        </div>
+        <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center">
+          <div role="group" aria-label="Mode" style="display: flex; padding: 2px; background: #0b0a08; border: 1px solid #2b261e; border-radius: 8px"><button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #9b9282; font-size: 13px; font-weight: 600">Inspect</button><button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #9b9282; font-size: 13px; font-weight: 600">Approve</button><button type="button" aria-pressed="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: #ffa600; color: #0b0a08; font-size: 13px; font-weight: 600">Run</button></div>
+          <span style="font-size: 13px; color: #9b9282">Run turns amber: unrestricted is a choice you should see.</span>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+          <span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; background: #221d16; border-radius: 6px; font-family: 'Space Mono', monospace; font-size: 12px; color: #ffa600">@internal/gateway/ws.go</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #c9bfac; padding: 2px 8px; border: 1px solid #3a3328; border-radius: 999px">runs on deps</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #c9bfac; padding: 2px 8px; border: 1px solid #3a3328; border-radius: 999px">↻ every 5m0s</span>
+          <span style="padding: 2px 10px; border: 1px dashed #4a4134; border-radius: 999px; font-size: 13px; color: #c9bfac">○ Still open</span>
+          <button type="button" role="switch" aria-checked="true" aria-label="Example switch, on" style="width: 40px; height: 22px; padding: 2px; border: 0; border-radius: 999px; background: #ffa600; display: flex; justify-content: flex-end"><span style="width: 18px; height: 18px; border-radius: 50%; background: #0b0a08"></span></button>
+          <button type="button" role="switch" aria-checked="false" aria-label="Example switch, off" style="width: 40px; height: 22px; padding: 2px; border: 1px solid #3a3328; border-radius: 999px; background: #0b0a08; display: flex; justify-content: flex-start; box-sizing: border-box"><span style="width: 16px; height: 16px; border-radius: 50%; background: #9b9282"></span></button>
+        </div>
+      </section>
+
+      <!-- Signatures -->
+      <section style="display: flex; flex-direction: column; gap: 16px; padding: 22px 24px; background: #16130f; border: 1px solid #2b261e; border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: #9b9282">SIGNATURES, FROM THE SITE</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <span style="position: relative; height: 64px; border-radius: 10px; background: #0e0c0a; border: 1px solid #2b261e; display: grid; place-items: center; font-family: 'Space Mono', monospace; font-size: 11px; color: #ffa600"><span aria-hidden="true" style="position: absolute; top: -1px; left: -1px; width: 30px; height: 20px; border-top: 2px solid #ffa600; border-left: 2px solid #ffa600; border-top-left-radius: 10px"></span><span aria-hidden="true" style="position: absolute; bottom: -1px; right: -1px; width: 30px; height: 20px; border-bottom: 2px solid #ffa600; border-right: 2px solid #ffa600; border-bottom-right-radius: 10px"></span>$ bydlak</span>
+            <strong style="font-size: 14px">Corner brackets</strong>
+            <span style="font-size: 13px; color: #9b9282">2px accent L at two corners, only while the composer is focused or a diff is being applied. Never a full ring.</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <span style="height: 64px; border-radius: 10px; background: #0e0c0a; border: 1px solid #2b261e; display: grid; place-items: center"><span class="ember" style="width: 10px; height: 10px; border-radius: 50%; background: #ffa600"></span></span>
+            <strong style="font-size: 14px">Ember</strong>
+            <span style="font-size: 13px; color: #9b9282">1.8s pulse. Only for work running right now; it stops the moment the run ends.</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <span style="height: 64px; border-radius: 10px; border: 1px solid #2b261e; background: radial-gradient(ellipse 80% 90% at 50% 80%, rgba(255,166,0,.22), rgba(255,166,0,0) 70%), #0e0c0a"></span>
+            <strong style="font-size: 14px">Lantern glow</strong>
+            <span style="font-size: 13px; color: #9b9282">One soft amber light, low and warm, behind the composer. Switch it off in Appearance.</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px">
+      <!-- Context ring -->
+      <section style="display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; background: #16130f; border: 1px solid #2b261e; border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: #9b9282">CONTEXT RING</h2>
+        <div style="display: flex; align-items: flex-start; gap: 14px">
+          <svg width="44" height="44" viewBox="0 0 36 36" role="img" aria-label="37 percent of context used" style="flex: none; margin-top: 4px"><circle cx="18" cy="18" r="14" fill="none" stroke="#2b261e" stroke-width="4"></circle><circle cx="18" cy="18" r="14" fill="none" stroke="#ffa600" stroke-width="4" stroke-linecap="round" stroke-dasharray="33 88" transform="rotate(-90 18 18)"></circle></svg>
+          <div style="flex: 1; padding: 12px 14px; background: #0e0c0a; border: 1px solid #3a3328; border-radius: 10px; box-shadow: 0 16px 40px -12px rgba(0,0,0,.8); display: grid; grid-template-columns: auto auto; gap: 4px 16px; font-size: 13px">
+            <strong style="grid-column: 1 / -1; font-size: 13px; margin-bottom: 2px">Context headroom</strong>
+            <span style="color: #9b9282">Input, est.</span><span style="font-family: 'Space Mono', monospace; text-align: right">74k</span>
+            <span style="color: #9b9282">Headroom</span><span style="font-family: 'Space Mono', monospace; text-align: right">126k</span>
+            <span style="color: #9b9282">Window</span><span style="font-family: 'Space Mono', monospace; text-align: right">200k</span>
+            <span style="color: #9b9282">Auto-compact</span><span style="font-family: 'Space Mono', monospace; text-align: right">85%</span>
+          </div>
+        </div>
+        <span style="font-size: 13px; color: #9b9282">Hover shows the estimate, independent of billing. Unknown stays unknown, never zero.</span>
+      </section>
+
+      <!-- Report anatomy -->
+      <section style="display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; background: #16130f; border: 1px solid #2b261e; border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: #9b9282">RUN REPORT</h2>
+        <div style="background: #0e0c0a; border: 1px solid #2b261e; border-radius: 10px; font-size: 13px">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px"><span style="padding: 1px 6px; border-radius: 5px; background: rgba(63,179,166,.14); color: #5fd0c2; font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700">✓ PASSED</span><strong>R6 · Usage integration</strong><span style="margin-left: auto; font-family: 'Space Mono', monospace; font-size: 10px; color: #8a8273">#29</span></div>
+          <div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); border-top: 1px solid #2b261e"><code style="padding: 7px 12px; font-family: 'Space Mono', monospace; font-size: 11px; color: #ffa600">go test ./...</code><span style="padding: 7px 12px 7px 0; color: #c9bfac">Passing, uncached</span></div>
+          <div style="margin: 0 8px 8px; padding: 7px 10px; border-radius: 7px; background: rgba(255,166,0,.08)">△ Billing unknown for one call.</div>
+          <div style="padding: 8px 12px; border-top: 1px solid #2b261e; color: #c9bfac">Still open: <span style="color: #9b9282">○ cost conversion</span></div>
+        </div>
+        <span style="font-size: 13px; color: #9b9282">Order is fixed: status, what was claimed, evidence with its command, warnings, what's still open.</span>
+      </section>
+
+      <!-- Voice -->
+      <section style="display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; background: #16130f; border: 1px solid #2b261e; border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: #9b9282">VOICE</h2>
+        <p style="margin: 0; font-size: 14px; color: #c9bfac">Dry, short, exact. The site's voice, inside the app.</p>
+        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+          <span style="padding: 8px 10px; border: 1px solid #2b261e; border-radius: 8px"><span style="color: #5fd0c2; font-weight: 700">Say</span> · Nothing pushed. Tests failed on R8.</span>
+          <span style="padding: 8px 10px; border: 1px solid #2b261e; border-radius: 8px; color: #9b9282"><span style="color: #ff8a6b; font-weight: 700">Not</span> · Oops, something went wrong!</span>
+          <span style="padding: 8px 10px; border: 1px solid #2b261e; border-radius: 8px"><span style="color: #5fd0c2; font-weight: 700">Say</span> · Billing unknown.</span>
+          <span style="padding: 8px 10px; border: 1px solid #2b261e; border-radius: 8px; color: #9b9282"><span style="color: #ff8a6b; font-weight: 700">Not</span> · Cost: $0.00</span>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</body>
+</html>
