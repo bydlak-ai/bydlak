@@ -52,6 +52,14 @@
   --head-tracking: -0.05em;
   --head-leading: 1.02;
   --label-tracking: 0.04em;
+  /* Type scale (v2): 15px to read, 22px for where you are, 11-14px around them. */
+  --size-body: 15px;
+  --size-secondary: 13px;
+  --size-meta: 12px;
+  --size-meta-sm: 11px;
+  --size-row-title: 14px;
+  --size-card-title: 17px;
+  --size-title: 22px;
   --bg: var(--color-canvas);
   --chrome: var(--color-bar);
   --surface: var(--color-panel);
@@ -224,8 +232,8 @@ body,
   background: var(--color-canvas);
   color: var(--color-text);
   font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: var(--size-body);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   /* Disable WebKit/Chromium text autosizing ("font boosting"): a long,
      unbroken block (e.g. a pasted/attached transcript that is one huge line)
