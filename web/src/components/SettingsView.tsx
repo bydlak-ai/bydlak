@@ -13,13 +13,14 @@ import { updateHostSettings, useHostPreferences } from "@/lib/hostSettings";
 import { ensureNotifyPermission } from "@/lib/notify";
 import { setSetting, useSettings, type Settings as LocalSettings } from "@/lib/settings";
 import { useTheme } from "@/lib/theme";
+import { DEFAULT_THEME_ID } from "@/lib/themes";
 import { AppearanceThemes, ThemeSwatch } from "./ThemePicker";
 import "./settings.css";
 import { PanelNavigation } from "./PanelNavigation";
 import { ModelPicker } from "./ModelPicker";
 import { ProviderSettings } from "./ProviderSettings";
 import { SecretsSettings } from "./SecretsSettings";
-import { HeadingStops } from "./HeadingStops";
+import { SettingsTitle } from "./SettingsTitle";
 
 interface Row {
   title: string;
@@ -202,6 +203,19 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
         value={query} onChange={(event) => setQuery(event.target.value)} />
     </label>
   );
+  const onOff = (on: boolean) => (on ? "on" : "off");
+  const generalFacts = [
+    `focus ${onOff(focus)}`,
+    `notifications ${onOff(settings.systemNotifications)}`,
+    settings.speakResponses ? "spoken responses" : `sound ${onOff(settings.completionSound)}`,
+    host && `model ${host.default_model || "launch default"}`,
+  ].filter(Boolean).join(" · ");
+  const appearanceFacts = [
+    `${theme.name}${theme.id === DEFAULT_THEME_ID ? " (default)" : ""}`,
+    settings.density,
+    `code ${settings.codeSize}px`,
+    `glow ${onOff(settings.lanternGlow)}`,
+  ].join(" · ");
   const selectPage = (next: SettingsPage) => {
     setQuery("");
     setPage(next);
@@ -236,7 +250,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
       <div className={searching ? "settings-results" : undefined}>
         {(page === "general" || searching) && visible.length > 0 && (
           <div className="settings-general settings-stack">
-            {!searching && <SettingsTitle title="General" description="How calm bydlak is, how it tells you an agent is done, and which models it starts on." />}
+            {!searching && <SettingsTitle title="General" facts={generalFacts} />}
             {saveError && <p role="alert" className="text-red">Could not save host settings. Try again.</p>}
             {visible.map((section) => <SettingRows key={section.label} section={section} />)}
             {!searching && (
@@ -250,7 +264,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
         )}
         {(page === "appearance" || searching) && (
           <AppearanceThemes query={q}
-            heading={!searching && <SettingsTitle title="Appearance" description="Pick a skin. The type, the layout and the bison stay put." />}
+            heading={!searching && <SettingsTitle title="Appearance" facts={appearanceFacts} />}
             display={displayRows.length > 0 && <SettingRows section={{ ...display, rows: displayRows }} />} />
         )}
         {(page === "provider" || searching) && <ProviderSettings query={query} />}
@@ -259,10 +273,6 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
       </div>
     </PanelNavigation>
   );
-}
-
-function SettingsTitle({ title, description }: { title: string; description: string }) {
-  return <header className="settings-title"><h1 className="wild-heading"><HeadingStops text={`${title}.`} /></h1><p>{description}</p></header>;
 }
 
 function filterRows({ label, rows }: Section, query: string, page: string) {
@@ -291,7 +301,7 @@ function displaySection(settings: LocalSettings): Section {
     rows: [
       { title: "Lantern glow", description: "A low light behind the composer and anything live.",
         control: <Toggle label="Lantern glow" on={settings.lanternGlow} onChange={(on) => setSetting("lanternGlow", on)} /> },
-      { title: "Display type for headings", description: "Rubik Mono One on page titles and empty states.",
+      { title: "Display type for headings", description: "Rubik Mono One on the New session hero and panel labels.",
         control: <Toggle label="Display type for headings" on={settings.displayHeadings} onChange={(on) => setSetting("displayHeadings", on)} /> },
       { title: "Density", description: "Compact tightens rows in the thread and side panels.",
         control: <div className="settings-segments" role="group" aria-label="Density">

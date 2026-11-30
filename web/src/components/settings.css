@@ -17,11 +17,13 @@
 .settings-search input::placeholder { color: var(--color-muted); }
 .settings-stack { display: grid; min-width: 0; gap: 24px; }
 .settings-general { max-width: 53rem; }
-.settings-title { display: grid; gap: 8px; }
-.settings-title h1 { font-size: clamp(1.45rem, 5cqi, 2.375rem); text-transform: uppercase; overflow-wrap: anywhere; color: var(--color-bright); }
-.settings-title p, .settings-row p { color: var(--color-muted); }
+.settings-title { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.settings-title > div { display: grid; flex: 1 1 16rem; min-width: 0; gap: 6px; }
+.settings-title h1 { font-family: var(--font-sans); font-size: var(--size-title); line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; color: var(--color-bright); }
+.settings-title p { font-family: var(--font-mono); font-size: var(--size-meta); color: var(--color-faint); overflow-wrap: anywhere; }
+.settings-row p { color: var(--color-muted); }
 .settings-section { display: grid; gap: 10px; }
-.settings-section h2 { font-size: 15px; font-weight: 700; color: var(--color-accent); }
+.settings-section h2, .settings-heading { font-size: 15px; font-weight: 700; color: var(--color-accent); }
 .settings-rows { border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-card); }
 .settings-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 16px; }
 .settings-row + .settings-row { border-top: 1px solid var(--color-line); }
