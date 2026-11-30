@@ -58,7 +58,7 @@ function wildTheme(id: string, name: string, dark: boolean, palette: WildPalette
     colors: {
       canvas: bg, bar: chrome, card: surface, panel: surface, line,
       text, bright: text, muted, faint, accent,
-      green: verified, red: danger, warn: accent, btn: accent,
+      green: wild["accent-2"], red: danger, warn: accent, btn: accent,
       "add-bg": add, "del-bg": del,
       "syntax-comment": faint, "syntax-string": verified,
       "syntax-number": wild["diff-add-text"], "syntax-keyword": accent,
@@ -83,9 +83,9 @@ export const WILD_THEMES = [
     "line-strong": "#364136", "line-dashed": "#444e42",
     text: "#e4ebd8", "text-2": "#b9bfaf", muted: "#93a08e", faint: "#859281",
     accent: "#b5d96b", "accent-hover": "#c8e290", "accent-ink": "#0b0a08",
-    "accent-2": "#ffa600", "accent-2-text": "#ffa600", danger: "#ff8a6b",
-    "diff-add-bg": "#2f2c12", "diff-del-bg": "#2b261e",
-    "diff-add-text": "#ffc46b", "diff-del-text": "#ffb3a1",
+    "accent-2": "#4fb3a0", "accent-2-text": "#4fb3a0", danger: "#ff8a6b",
+    "diff-add-bg": "#15251f", "diff-del-bg": "#2b261e",
+    "diff-add-text": "#8fe3d0", "diff-del-text": "#ffb3a1",
   }),
   wildTheme("ember", "Ember", true, {
     bg: "#110807", chrome: "#140a08", surface: "#1c0f0c",
@@ -93,9 +93,9 @@ export const WILD_THEMES = [
     "line-strong": "#4b3129", "line-dashed": "#583e36",
     text: "#f6e3d3", "text-2": "#c8b7aa", muted: "#a98f80", faint: "#9a8274",
     accent: "#ff6a2b", "accent-hover": "#ff8f60", "accent-ink": "#110807",
-    "accent-2": "#ffc46b", "accent-2-text": "#ffc46b", danger: "#ff8a6b",
-    "diff-add-bg": "#372517", "diff-del-bg": "#331b16",
-    "diff-add-text": "#ffd391", "diff-del-text": "#ffb3a1",
+    "accent-2": "#6fd6c8", "accent-2-text": "#6fd6c8", danger: "#ff8a6b",
+    "diff-add-bg": "#172422", "diff-del-bg": "#331b16",
+    "diff-add-text": "#9fe6dc", "diff-del-text": "#ffb3a1",
   }),
   wildTheme("fog", "Fog", true, {
     bg: "#0e1214", chrome: "#101517", surface: "#161c1f",
@@ -103,9 +103,9 @@ export const WILD_THEMES = [
     "line-strong": "#374145", "line-dashed": "#444d52",
     text: "#e2e8ea", "text-2": "#b8bdbf", muted: "#8d9a9f", faint: "#808c91",
     accent: "#6fd3c4", "accent-hover": "#93ded3", "accent-ink": "#0b0a08",
-    "accent-2": "#ffa600", "accent-2-text": "#ffa600", danger: "#ff8a6b",
-    "diff-add-bg": "#322d1b", "diff-del-bg": "#2d2727",
-    "diff-add-text": "#ffc46b", "diff-del-text": "#ffb3a1",
+    "accent-2": "#7fb069", "accent-2-text": "#7fb069", danger: "#ff8a6b",
+    "diff-add-bg": "#1c2618", "diff-del-bg": "#2d2727",
+    "diff-add-text": "#a9d496", "diff-del-text": "#ffb3a1",
   }),
   wildTheme("birch", "Birch", false, {
     bg: "#f3e9d6", chrome: "#f5eddd", surface: "#fbf6ec",
@@ -119,7 +119,7 @@ export const WILD_THEMES = [
   }),
 ];
 
-export const CLASSIC_THEMES: Theme[] = [
+const CLASSIC_SOURCES: Theme[] = [
   {
     id: "cursor-dark",
     name: "Cursor Dark",
@@ -769,6 +769,14 @@ export const CLASSIC_THEMES: Theme[] = [
     },
   },
 ];
+
+/** Classic themes keep their own colours, except "passed": that is always the
+ *  bydlak teal (a darker one on light themes, for contrast), never a green or
+ *  accent that could be mistaken for the theme's highlight. */
+export const CLASSIC_THEMES: Theme[] = CLASSIC_SOURCES.map((theme) => ({
+  ...theme,
+  colors: { ...theme.colors, green: theme.dark ? "#3fb3a6" : "#1d7a70" },
+}));
 
 export const THEMES = [...WILD_THEMES, ...CLASSIC_THEMES];
 export const DEFAULT_THEME_ID = WILD_THEMES[0].id;
