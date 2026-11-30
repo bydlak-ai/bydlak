@@ -155,7 +155,7 @@ export function TabStrip({
                 tabIndex={tab.key === roving ? 0 : -1}
                 onClick={(event) => onActivate(tab.key, event.detail === 0)} onDoubleClick={() => setEditingKey(tab.key)}
                 onFocus={() => setFocusKey(tab.key)} onKeyDown={(event) => tabKeys(event, tab)}
-                className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-2.5 text-[13px] ${editing ? "sr-only" : ""}`}>
+                className={`flex min-w-0 flex-1 cursor-pointer items-center gap-2 px-2.5 text-[14px] ${active ? "font-semibold" : ""} ${editing ? "sr-only" : ""}`}>
                 <TabIcon tab={tab} /><span className="truncate">{title}</span>
               </button>
               {editing ? <TabRename title={tab.title} onFinish={(value, restoreFocus) => {
@@ -209,7 +209,7 @@ function TabRename({ title, onFinish }: {
       if (event.key !== "Enter" && event.key !== "Escape") return;
       event.preventDefault(); event.stopPropagation();
       finish(event.key === "Escape" ? "" : event.currentTarget.value, true);
-    }} className="min-w-0 flex-1 px-2 text-[13px] text-bright" />;
+    }} className="min-w-0 flex-1 px-2 text-[14px] text-bright" />;
 }
 
 function NewTabMenu({ onNew, onSplit }: {

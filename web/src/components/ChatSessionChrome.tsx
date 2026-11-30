@@ -161,7 +161,7 @@ export function ChatSessionHeader({
           <span className="text-accent">Session{start !== undefined && <> · {startedLabel(start)}</>}</span>
           {status && <span className="text-muted" role="status">{status}</span>}
         </div>
-        <h1 className="truncate text-lg leading-tight font-semibold text-bright" title={title}>{title}</h1>
+        <h1 className="truncate text-[22px] leading-[1.25] font-bold text-bright" title={title}>{title}</h1>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {(scheduled > 0 || liveRuns > 0) && (

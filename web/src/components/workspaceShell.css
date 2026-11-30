@@ -168,7 +168,7 @@
 }
 .shell-session[aria-current="true"] { background: var(--selected, var(--color-panel)); color: var(--color-bright); }
 .shell-session-text { display: grid; flex: 1; min-width: 0; text-align: start; }
-.shell-session-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.shell-session-name { font-size: var(--size-row-title); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .shell-session-meta { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 11px var(--font-mono); color: var(--color-muted); }
 .shell-session-live, .shell-session-open { font: 10px var(--font-mono); color: var(--color-muted); }
 .shell-session-live { color: var(--color-accent); }
