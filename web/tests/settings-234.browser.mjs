@@ -49,7 +49,7 @@ const el = (selector) => `document.querySelector(${JSON.stringify(selector)})`;
 const button = (text, selector = 'button') => `[...document.querySelectorAll(${JSON.stringify(selector)})].find(b => b.getClientRects().length && (b.textContent.trim() === ${JSON.stringify(text)} || b.getAttribute('aria-label') === ${JSON.stringify(text)}))`;
 const click = (expression) => wait(`click ${expression}`, `(() => { const el = ${expression}; if (!el) return false; el.click(); return true; })()`);
 const view = (name) => click(button(name, 'nav[aria-label="Settings"] button'));
-const heading = (name) => wait(`${name} heading`, `${el('.settings-title h1')}?.textContent === ${JSON.stringify(`${name}.`)}`);
+const heading = (name) => wait(`${name} heading`, `${el('.settings-title h1')}?.textContent === ${JSON.stringify(name)}`);
 const setting = (name) => button(name, '[role="switch"]');
 async function search(text) {
   await evaluate(`[...document.querySelectorAll('input[aria-label="Search settings"]')].find(e => e.getClientRects().length).focus()`);
@@ -100,6 +100,7 @@ try {
   await command('Page.navigate', { url: fixture.origin });
   await click(button('Settings', '.shell-rail button'));
   await heading('General');
+  assert.match(await evaluate(`getComputedStyle(${el('.settings-title h1')}).fontFamily`), /^"Source Sans 3"/);
   await wait('host settings loaded', `${setting('Focus mode')}?.getAttribute('aria-disabled') === null`);
   await click(setting('Focus mode'));
   await wait('Focus saved', `${root}.hasAttribute('data-focus') && ${setting('Focus mode')}?.getAttribute('aria-disabled') === null`);
@@ -139,18 +140,18 @@ try {
   await wait('preview follows quick picker', `${preview}.textContent === 'Nord'`);
   console.log('PASS appearance: five live Wild palettes, 24 classics, quick picker sync and focus');
 
-  const title = el('.settings-title h1');
+  const label = el('.theme-preview .wild-heading');
   const row = el('.settings-row');
   const comfortable = await evaluate(`parseFloat(getComputedStyle(${row}).paddingBlockStart)`);
   const glow = await evaluate(`getComputedStyle(${el('.theme-preview-composer')}).boxShadow`);
-  const font = await evaluate(`getComputedStyle(${title}).fontFamily`);
+  const font = await evaluate(`getComputedStyle(${label}).fontFamily`);
   await click(setting('Lantern glow'));
   await click(setting('Display type for headings'));
   await click(button('compact', '.settings-segments button'));
   await click(button('12', '.settings-segments button'));
   await wait('preferences apply to preview', `${root}.dataset.density === 'compact' && getComputedStyle(${el('.theme-preview-report code')}).fontSize === '12px'`);
   assert.notEqual(await evaluate(`getComputedStyle(${el('.theme-preview-composer')}).boxShadow`), glow);
-  assert.notEqual(await evaluate(`getComputedStyle(${title}).fontFamily`), font);
+  assert.notEqual(await evaluate(`getComputedStyle(${label}).fontFamily`), font);
   assert.ok(await evaluate(`parseFloat(getComputedStyle(${row}).paddingBlockStart)`) < comfortable);
   await click(button('14', '.settings-segments button'));
 
@@ -170,8 +171,10 @@ try {
   await search('no-such-setting');
   await wait('empty search', `${el('.settings-empty')}?.getClientRects().length > 0`);
   await view('Providers');
-  await wait('Provider management preserved', `document.body.innerText.includes('Model Providers')`);
+  await heading('Providers');
+  await wait('Provider management preserved', `document.body.innerText.includes('Add provider')`);
   await view('Secrets vault');
+  await heading('Secrets vault');
   await wait('Secrets management preserved', `document.body.innerText.includes('FIXTURE_METADATA')`);
   assert.deepEqual(fixture.errors, []);
   assert.deepEqual(errors, []);
