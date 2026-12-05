@@ -10,6 +10,8 @@ export interface SessionRow {
   herd: number;
   /** How many of those are live. */
   liveHerd: number;
+  /** The run this row stands for when it has no saved session of its own. */
+  run?: ActivityRun;
 }
 
 type Group = "Live" | "Today" | "This week" | "Older";
@@ -24,14 +26,12 @@ export function groupSessions(
   const byId = new Map(sessions.map((session) => [session.id, session]));
   const live = new Set(busySessions);
   const owners = new Map<string, string>();
+  const unsaved = new Map<string, ActivityRun>();
   for (const run of runs) {
     if (run.active) live.add(run.id);
     if (!byId.has(run.id)) {
-      byId.set(run.id, {
-        id: run.id,
-        title: run.node === undefined ? `Sub-agent ${run.id}` : `Run for #${run.node}`,
-        updated_at: run.updated_at,
-      });
+      unsaved.set(run.id, run);
+      byId.set(run.id, { id: run.id, title: runTitle(run), updated_at: run.updated_at });
     }
   }
   for (const run of runs) {
@@ -61,6 +61,7 @@ export function groupSessions(
     return [{
       session, depth: ancestors.length, live: live.has(session.id), ancestors,
       herd: descendants.length, liveHerd: descendants.filter((row) => row.live).length,
+      ...(unsaved.has(session.id) && { run: unsaved.get(session.id) }),
     }, ...descendants];
   }
   function add(session: SessionSummary) {
@@ -73,6 +74,12 @@ export function groupSessions(
   for (const session of ordered) if (!owners.has(session.id)) add(session);
   for (const session of ordered) add(session);
   return Array.from(groups, ([label, rows]) => ({ label, rows })).filter(({ rows }) => rows.length > 0);
+}
+
+/** Runs carry no task text, so an unsaved run is named by what it is; its id stays in the tooltip. */
+function runTitle(run: ActivityRun) {
+  if (run.kind === "delegate") return "Sub-agent";
+  return run.node === undefined ? "Scheduled run" : `Scheduled run · plan #${run.node}`;
 }
 
 function startOfDay(now: Date) {
