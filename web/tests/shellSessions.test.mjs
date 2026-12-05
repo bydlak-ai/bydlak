@@ -63,3 +63,29 @@ test("names runs without a saved session by kind and keeps the run for its id an
   assert.equal(child.run.id, "sess-1796");
   assert.equal(root.run, undefined);
 });
+
+const scheduled = (id, chat, node, updated_at, extra = {}) => ({ id, chat, node, kind: "scheduled", active: false, updated_at, ...extra });
+
+test("folds scheduled runs whose chat is gone into one row per plan, placed by their newest run", () => {
+  const groups = groupSessions([session("today", +now - 1000), session("older", +now - 30 * 86400000)], [
+    ...Array.from({ length: 7 }, (_, i) => scheduled(`r${i}`, "gone", 205, +now - 3 * 86400000 - i, { stale: true })),
+    scheduled("s1", "gone", 206, +now - 5000, { active: true }),
+    scheduled("kept", "today", 207, +now - 2000),
+  ], new Set(), "", now);
+  const shape = (row) => row.kind === "plan" ? [row.key, row.total, row.runs.length, row.live] : [row.session.id, row.depth];
+  assert.deepEqual(groups.map(({ label, rows }) => [label, rows.map(shape)]), [
+    ["Live", [["plan:206", 1, 1, true]]],
+    ["Today", [["today", 0], ["kept", 1]]],
+    ["This week", [["plan:205", 7, 7, false]]],
+    ["Older", [["older", 0]]],
+  ]);
+  assert.deepEqual(groups[2].rows[0].runs.map((run) => run.id), ["r0", "r1", "r2", "r3", "r4", "r5", "r6"]);
+});
+
+test("a filter keeps a plan row for its label or for the runs it matches", () => {
+  const runs = [scheduled("sess-a", "gone", 205, 2), scheduled("sess-b", "gone", 205, 1)];
+  const rowsFor = (query) => groupSessions([], runs, new Set(), query, now).flatMap(({ rows }) => rows);
+  assert.deepEqual(rowsFor("plan #205").map((row) => [row.total, row.runs.length]), [[2, 2]]);
+  assert.deepEqual(rowsFor("SESS-B").map((row) => [row.total, row.runs.map((run) => run.id)]), [[2, ["sess-b"]]]);
+  assert.deepEqual(rowsFor("nothing"), []);
+});

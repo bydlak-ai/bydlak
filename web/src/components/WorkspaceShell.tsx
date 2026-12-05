@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  Activity, Clock, Columns2, FolderTree, Globe, PanelLeft, Plus, Rows2,
+  Activity, Clock, Columns2, FolderTree, Globe, PanelLeft, Plus, Repeat, Rows2,
   Search, Settings, SquareTerminal, X, type LucideIcon,
 } from "lucide-react";
 import { fetchActivity, fetchSessions, type ActivityRun, type SessionSummary } from "../lib/api";
 import { useHostInfo } from "../lib/host";
 import { updateHostSettings, useHostPreferences } from "../lib/hostSettings";
 import type { SplitDir } from "../lib/layout";
-import { groupSessions, relativeAge, rowTime } from "../lib/shellSessions";
+import { groupSessions, planLabel, relativeAge, rowTime, runTitle, type PlanRow } from "../lib/shellSessions";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { ThemePicker } from "./ThemePicker";
@@ -42,6 +42,49 @@ function ShellButton({ label, icon: Icon, onClick, expanded, current }: {
       aria-controls={expanded === undefined ? undefined : "shell-sessions"} onClick={onClick}>
       <Icon size={17} aria-hidden="true" />
     </button>
+  );
+}
+
+/** Scheduled runs whose chat is gone: one row per plan that opens Night watch, unfolding to the runs. */
+function PlanRuns({ row, open, filtering, onToggle, onOpenProject, onOpenRun }: {
+  row: PlanRow;
+  open: boolean;
+  filtering: boolean;
+  onToggle: () => void;
+  onOpenProject: () => void;
+  onOpenRun: (run: ActivityRun) => void;
+}) {
+  const label = planLabel(row.plan);
+  const meta = `${row.total} run${row.total === 1 ? "" : "s"}${open ? "" : ", folded"} · last ${relativeAge(row.updated_at)}`;
+  return (
+    <>
+      <li style={filtering ? undefined : { "--meta-ch": 0, "--toggle-ch": meta.length + 2 } as CSSProperties}>
+        <button type="button" className="shell-session" onClick={onOpenProject} title={`${label}: open Night watch`}>
+          <span className="shell-session-name">
+            {row.live && <span className="shell-session-dot shell-session-live ember" data-state="live" aria-hidden="true" />}
+            <Repeat size={13} aria-hidden="true" />
+            <span>{label}</span>
+          </span>
+          <span className="shell-session-meta" data-toggle={filtering ? undefined : ""}>{filtering ? meta : "\u00a0"}</span>
+        </button>
+        {!filtering && (
+          <button type="button" className="shell-herd-toggle" aria-expanded={open} aria-label={`${meta}, ${label}`} onClick={onToggle}>
+            {meta} <span aria-hidden="true">›</span>
+          </button>
+        )}
+      </li>
+      {open && row.runs.map((run) => (
+        <li key={run.id} data-nested="" style={{ marginInlineStart: 10 }}>
+          <button type="button" className="shell-session" data-run="" onClick={() => onOpenRun(run)} title={run.id}>
+            <span className="shell-session-name">
+              {run.active && <span className="shell-session-dot shell-session-live ember" data-state="live" aria-hidden="true" />}
+              <span>Run</span>
+            </span>
+            <span className="shell-session-meta">{run.active ? "working" : relativeAge(run.updated_at)}{run.stale && " · stale"}</span>
+          </button>
+        </li>
+      ))}
+    </>
   );
 }
 
@@ -229,7 +272,11 @@ export function WorkspaceShell({
               <section key={label} className="shell-session-group">
                 <h3>{label}</h3>
                 <ul>
-                  {rows.map(({ session, depth, live, ancestors, herd, liveHerd, run }) => {
+                  {rows.map((row) => {
+                    if (row.kind === "plan") return <PlanRuns key={row.key} row={row} open={showHerds || openHerds.has(row.key)}
+                      filtering={showHerds} onToggle={() => toggleHerd(row.key)} onOpenProject={() => navigate(actions.project)}
+                      onOpenRun={(run) => navigate(() => actions.run({ id: run.id, title: runTitle(run), updated_at: run.updated_at }), true)} />;
+                    const { session, depth, live, ancestors, herd, liveHerd, run } = row;
                     if (!showHerds && ancestors.some((id) => !openHerds.has(id))) return null;
                     const herdOpen = showHerds || openHerds.has(session.id);
                     const open = openSessions.has(session.id);

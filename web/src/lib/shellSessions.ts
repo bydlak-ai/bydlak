@@ -1,6 +1,7 @@
 import type { ActivityRun, SessionSummary } from "./api";
 
 export interface SessionRow {
+  kind: "session";
   session: SessionSummary;
   depth: number;
   live: boolean;
@@ -12,6 +13,26 @@ export interface SessionRow {
   liveHerd: number;
   /** The run this row stands for when it has no saved session of its own. */
   run?: ActivityRun;
+}
+
+/** Scheduled runs whose owning chat is gone, folded into one row per plan. */
+export interface PlanRow {
+  kind: "plan";
+  key: string;
+  plan?: number;
+  /** The runs to list when unfolded, newest first: all of them, or the ones a filter matched. */
+  runs: ActivityRun[];
+  /** Every run in the fold, matched or not. */
+  total: number;
+  live: boolean;
+  updated_at: number;
+}
+
+export type ShellRow = SessionRow | PlanRow;
+
+/** "Scheduled runs · plan #205", or without the plan when a run has none. */
+export function planLabel(plan?: number) {
+  return plan === undefined ? "Scheduled runs" : `Scheduled runs · plan #${plan}`;
 }
 
 type Group = "Live" | "Today" | "This week" | "Older";
@@ -34,8 +55,16 @@ export function groupSessions(
       byId.set(run.id, { id: run.id, title: runTitle(run), updated_at: run.updated_at });
     }
   }
+  // A scheduled run whose chat is gone never gets a row of its own: it folds under its plan.
+  const folds = new Map<string, ActivityRun[]>();
   for (const run of runs) {
-    if (run.id !== run.chat && byId.has(run.chat)) owners.set(run.id, run.chat);
+    if (run.kind !== "scheduled" || !unsaved.has(run.id) || byId.has(run.chat)) continue;
+    const key = run.node === undefined ? `chat:${run.chat}` : `plan:${run.node}`;
+    folds.set(key, [...folds.get(key) ?? [], run]);
+  }
+  for (const folded of folds.values()) for (const run of folded) { byId.delete(run.id); unsaved.delete(run.id); }
+  for (const run of runs) {
+    if (run.id !== run.chat && byId.has(run.id) && byId.has(run.chat)) owners.set(run.id, run.chat);
   }
   const today = startOfDay(now);
   const week = new Date(today);
@@ -50,7 +79,11 @@ export function groupSessions(
     children.set(owner, siblings);
   }
   const q = query.trim().toLowerCase();
-  const groups = new Map<Group, SessionRow[]>([["Live", []], ["Today", []], ["This week", []], ["Older", []]]);
+  const groups = new Map<Group, { at: number; rows: ShellRow[] }[]>([["Live", []], ["Today", []], ["This week", []], ["Older", []]]);
+  function place(at: number, newest: number, live: boolean, rows: ShellRow[]) {
+    const group = live ? "Live" : newest >= +today ? "Today" : newest >= +week ? "This week" : "Older";
+    groups.get(group)?.push({ at, rows });
+  }
   const seen = new Set<string>();
   function collect(session: SessionSummary, ancestors: string[]): SessionRow[] {
     if (seen.has(session.id)) return [];
@@ -59,7 +92,7 @@ export function groupSessions(
     const descendants = children.get(session.id)?.flatMap((child) => collect(child, inner)) ?? [];
     if (descendants.length === 0 && !session.title.toLowerCase().includes(q) && !session.id.toLowerCase().includes(q)) return [];
     return [{
-      session, depth: ancestors.length, live: live.has(session.id), ancestors,
+      kind: "session", session, depth: ancestors.length, live: live.has(session.id), ancestors,
       herd: descendants.length, liveHerd: descendants.filter((row) => row.live).length,
       ...(unsaved.has(session.id) && { run: unsaved.get(session.id) }),
     }, ...descendants];
@@ -67,17 +100,26 @@ export function groupSessions(
   function add(session: SessionSummary) {
     const rows = collect(session, []);
     if (!rows.length) return;
-    const newest = Math.max(...rows.map((row) => row.session.updated_at));
-    const group = rows.some((row) => row.live) ? "Live" : newest >= +today ? "Today" : newest >= +week ? "This week" : "Older";
-    groups.get(group)?.push(...rows);
+    place(session.updated_at, Math.max(...rows.map((row) => row.session.updated_at)), rows.some((row) => row.live), rows);
   }
   for (const session of ordered) if (!owners.has(session.id)) add(session);
   for (const session of ordered) add(session);
-  return Array.from(groups, ([label, rows]) => ({ label, rows })).filter(({ rows }) => rows.length > 0);
+  for (const [key, folded] of folds) {
+    folded.sort((a, b) => b.updated_at - a.updated_at);
+    const plan = folded[0].node;
+    const matched = planLabel(plan).toLowerCase().includes(q) ? folded : folded.filter((run) => run.id.toLowerCase().includes(q));
+    if (!matched.length) continue;
+    const updated_at = folded[0].updated_at;
+    const live = folded.some((run) => run.active);
+    place(updated_at, updated_at, live, [{ kind: "plan", key, plan, runs: matched, total: folded.length, live, updated_at }]);
+  }
+  return Array.from(groups, ([label, blocks]) => ({
+    label, rows: blocks.sort((a, b) => b.at - a.at).flatMap((block) => block.rows),
+  })).filter(({ rows }) => rows.length > 0);
 }
 
 /** Runs carry no task text, so an unsaved run is named by what it is; its id stays in the tooltip. */
-function runTitle(run: ActivityRun) {
+export function runTitle(run: ActivityRun) {
   if (run.kind === "delegate") return "Sub-agent";
   return run.node === undefined ? "Scheduled run" : `Scheduled run · plan #${run.node}`;
 }
