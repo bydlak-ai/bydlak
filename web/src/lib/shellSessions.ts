@@ -37,8 +37,7 @@ export function groupSessions(
   for (const run of runs) {
     if (run.id !== run.chat && byId.has(run.chat)) owners.set(run.id, run.chat);
   }
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
+  const today = startOfDay(now);
   const week = new Date(today);
   week.setDate(week.getDate() - 6);
   const ordered = [...byId.values()].sort((a, b) => b.updated_at - a.updated_at);
@@ -74,4 +73,30 @@ export function groupSessions(
   for (const session of ordered) if (!owners.has(session.id)) add(session);
   for (const session of ordered) add(session);
   return Array.from(groups, ([label, rows]) => ({ label, rows })).filter(({ rows }) => rows.length > 0);
+}
+
+function startOfDay(now: Date) {
+  const day = new Date(now);
+  day.setHours(0, 0, 0, 0);
+  return day;
+}
+
+/** When a session last moved, as short as the sidebar's meta line allows: 00:53 today, a weekday this week, a date before. */
+export function rowTime(ms: number, now = new Date()): string {
+  const at = new Date(ms);
+  const today = startOfDay(now);
+  if (ms >= +today) return `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  const week = new Date(today);
+  week.setDate(week.getDate() - 6);
+  if (ms >= +week) return at.toLocaleDateString("en", { weekday: "short" });
+  return at.toLocaleDateString("en", { month: "short", day: "numeric" });
+}
+
+/** How long ago something happened: just now, 5m ago, 23h ago, 3d ago. */
+export function relativeAge(ms: number, now = new Date()): string {
+  const sec = Math.max(0, (+now - ms) / 1000);
+  if (sec < 60) return "just now";
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
+  return `${Math.floor(sec / 86400)}d ago`;
 }
