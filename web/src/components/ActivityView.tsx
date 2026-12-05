@@ -1,7 +1,10 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link2, MessageSquare, Repeat, Square, X } from "lucide-react";
-import { cancelPlanNode, fetchPlan, stopRun, type Activity, type ActivityRun, type PlanNode } from "@/lib/api";
-import { conditionMet, conditionOutput, groupActivityRuns, isRunning, runAttempt, runState, useActivityFeed, watchFacts } from "@/lib/activity";
+import { cancelPlanNode, fetchPlan, fetchSessions, stopRun, type Activity, type ActivityRun, type Plan, type PlanNode } from "@/lib/api";
+import {
+  conditionMet, conditionOutput, groupActivityRuns, isRunning, nodeStatus, planCounts, planOrder, runAttempt, runState,
+  splitPlanTitle, summarizeRunGroup, timeAgo, useActivityFeed, watchFacts, type NodeStatus,
+} from "@/lib/activity";
 import "./projectView.css";
 
 interface ActivityProps {
@@ -23,32 +26,65 @@ function planRequests(activity: Activity | undefined): string {
   return JSON.stringify([...nodes]);
 }
 
-function usePlanDetails(requests: string) {
-  const [detail, setDetail] = useState<{ requests: string; nodes: Map<number, PlanNode> }>({ requests: "", nodes: new Map() });
+interface PlanDetails {
+  nodes: Map<number, PlanNode>;
+  /** Each plan once, whichever of its nodes it was fetched through. */
+  plans: Plan[];
+  /** The plan a node belongs to. */
+  planOf: Map<number, number>;
+}
+
+function usePlanDetails(requests: string): PlanDetails | undefined {
+  const [detail, setDetail] = useState<{ requests: string } & PlanDetails>({ requests: "", nodes: new Map(), plans: [], planOf: new Map() });
   useEffect(() => {
     if (!requests) return;
     let current = true;
     const ids = (JSON.parse(requests) as [number, unknown[]][]).map(([id]) => id);
     void Promise.allSettled(ids.map(async id => {
       const plan = await fetchPlan(id);
-      if (!Array.isArray(plan?.nodes) || !plan.nodes.some(node => node?.node === id)) return [];
-      return plan.nodes;
+      if (!Array.isArray(plan?.nodes) || !plan.nodes.some(node => node?.node === id)) return undefined;
+      return plan;
     })).then(results => {
       if (!current) return;
       const nodes = new Map<number, PlanNode>();
+      const plans = new Map<number, Plan>();
+      const planOf = new Map<number, number>();
       for (const result of results) {
-        if (result.status !== "fulfilled") continue;
-        for (const node of result.value) if (Number.isSafeInteger(node?.node)) nodes.set(node.node, node);
+        if (result.status !== "fulfilled" || !result.value) continue;
+        const plan = result.value;
+        const valid = plan.nodes.filter(node => Number.isSafeInteger(node?.node));
+        for (const node of valid) {
+          nodes.set(node.node, node);
+          planOf.set(node.node, plan.plan);
+        }
+        if (Number.isSafeInteger(plan.plan) && !plans.has(plan.plan)) plans.set(plan.plan, { ...plan, nodes: valid });
       }
-      setDetail({ requests, nodes });
+      setDetail({ requests, nodes, plans: [...plans.values()], planOf });
     });
     return () => { current = false; };
   }, [requests]);
-  return detail.requests === requests ? detail.nodes : undefined;
+  return detail.requests === requests ? detail : undefined;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="project-section"><h2>{title}</h2>{children}</section>;
+/** Titles of listed sessions, refetched when the set of chats on the page changes. */
+function useSessionTitles(chats: string): Map<string, string> {
+  const [titles, setTitles] = useState<Map<string, string>>(() => new Map());
+  useEffect(() => {
+    if (!chats) return;
+    let current = true;
+    fetchSessions().then(sessions => {
+      if (current && Array.isArray(sessions)) setTitles(new Map(sessions.filter(s => s?.title).map(s => [s.id, s.title])));
+    }, () => {});
+    return () => { current = false; };
+  }, [chats]);
+  return titles;
+}
+
+function Section({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
+  return <section className={`project-section${className ? ` ${className}` : ""}`}>
+    <div className="project-section-head"><h2>{title}</h2>{action}</div>
+    {children}
+  </section>;
 }
 
 function NodeRef({ node, children, open }: { node: number; children?: ReactNode; open?: (node: number) => void }) {
@@ -68,6 +104,74 @@ function runLabel(run: ActivityRun) {
   return `${run.kind === "scheduled" ? "Scheduled" : "Delegated"} run${run.node ? ` · node #${run.node}` : ""}`;
 }
 
+const GLYPH: Record<NodeStatus, string> = { done: "✓", failed: "✕", cancelled: "–", running: "●", blocked: "○", pending: "○" };
+
+function Counts({ nodes }: { nodes: PlanNode[] }) {
+  return <span className="project-plan-counts">{planCounts(nodes).map(({ status, count }, i) => <Fragment key={status}>
+    {i > 0 && " · "}<span data-status={status}>{count} {status}</span>
+  </Fragment>)}</span>;
+}
+
+function PlanBlock({ plan, chatTitle, onOpenChat, onOpenPlan }: {
+  plan: Plan;
+  chatTitle?: string;
+  onOpenChat: (chat: string) => void;
+  onOpenPlan?: (node: number) => void;
+}) {
+  const nodes = planOrder(plan.nodes);
+  const { title, source } = splitPlanTitle(plan.title || nodes[0]?.goal || "");
+  if (nodes.length === 1) {
+    const [node] = nodes;
+    const body = <>
+      <span className="project-plan-chevron" aria-hidden="true">›</span>
+      <code>#{node.node}</code>
+      <span className="project-plan-line">{plan.title || node.goal}</span>
+      <Counts nodes={nodes} />
+    </>;
+    return onOpenPlan
+      ? <button type="button" className="project-plan-single" title={`View plan #${plan.plan}`} onClick={() => onOpenPlan(node.node)}>{body}</button>
+      : <div className="project-plan-single">{body}</div>;
+  }
+  const counts = planCounts(nodes).map(({ status, count }) => `${count} ${status}`).join(", ");
+  return <article className="project-plan" aria-label={`Plan #${plan.plan}`}>
+    <div className="project-plan-head">
+      <span className="project-plan-from">plan #{plan.plan}{plan.chat && <> · from <button type="button" className="project-link" title={plan.chat}
+        onClick={() => onOpenChat(plan.chat!)}>{chatTitle || "its chat"}</button></>}</span>
+      <h3>{title}</h3>
+      {source && <span className="project-plan-source">{source}</span>}
+    </div>
+    <div className="project-plan-status">
+      <div className="project-plan-bar" role="img" aria-label={counts}>
+        {nodes.map(node => <span key={node.node} data-status={nodeStatus(node.status)} />)}
+      </div>
+      <Counts nodes={nodes} />
+    </div>
+    <ol className="project-plan-nodes">
+      {nodes.map(node => {
+        const status = nodeStatus(node.status);
+        const outcome = status === "failed" || status === "cancelled"
+          ? [status, node.outcome].filter(Boolean).join(" · ") : node.outcome;
+        const body = <>
+          <code>#{node.node}</code>
+          <span className="project-plan-glyph" aria-hidden="true">{GLYPH[status]}</span>
+          <span className="project-plan-line"><span className="sr-only">{status}: </span>{node.goal}</span>
+          {outcome && <span className="project-plan-outcome">{outcome}</span>}
+        </>;
+        return <li key={node.node} data-status={status}>
+          {onOpenPlan ? <button type="button" title={node.goal} onClick={() => onOpenPlan(node.node)}>{body}</button> : <div title={node.goal}>{body}</div>}
+        </li>;
+      })}
+    </ol>
+  </article>;
+}
+
+function StandingEmpty() {
+  return <div className="project-empty">
+    <p className="project-empty-title">Nothing standing.</p>
+    <p>Obligations show up here when a chat or a plan schedules one, on deps or on a timer. Add one from any chat with <code>/recurring</code>.</p>
+  </div>;
+}
+
 export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: ActivityProps) {
   const feed = useActivityFeed();
   const activity = feed.status === "ready" ? feed.activity : undefined;
@@ -76,11 +180,19 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
   busy.current = onBusy;
   useEffect(() => { busy.current?.(Boolean(running)); }, [running]);
 
-  const details = usePlanDetails(planRequests(active ? activity : undefined));
+  const plans = usePlanDetails(planRequests(active ? activity : undefined));
+  const details = plans?.nodes;
+  const chats = active && activity ? JSON.stringify([...new Set([
+    ...activity.runs.map(run => run.chat),
+    ...(plans?.plans.map(plan => plan.chat ?? "") ?? []),
+  ].filter(Boolean))].sort()) : "";
+  const titles = useSessionTitles(chats);
   const [inflight, setInflight] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const [cancelled, setCancelled] = useState<Set<number>>(() => new Set());
   const [stopping, setStopping] = useState<Set<string>>(() => new Set());
+  const [allRuns, setAllRuns] = useState(false);
+  const allRunsId = useId();
 
   useEffect(() => {
     if (!activity) return;
@@ -122,10 +234,13 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
   }
 
   const standing = activity?.standing.filter(task => !cancelled.has(task.node));
-  const groups = activity ? groupActivityRuns(activity.runs) : [];
+  const now = Date.now();
+  const groups = activity ? groupActivityRuns(activity.runs, titles.size ? chat => titles.has(chat) : undefined)
+    .map(group => ({ group, summary: summarizeRunGroup(group, titles, node => plans?.planOf.get(node), now) }))
+    .sort((a, b) => b.summary.updated - a.summary.updated) : [];
+  const shownPlans = [...(plans?.plans ?? [])].sort((a, b) => Number(a.nodes.length === 1) - Number(b.nodes.length === 1) || b.plan - a.plan);
   const planLink = (id: number) => details?.has(id) ? onOpenPlan : undefined;
-  // Nothing scheduled and nothing ran: say so plainly, and say how to get started,
-  // instead of shouting "0 STANDING. 0 RUNNING." over two empty columns.
+  // Nothing scheduled and nothing ran: one section that says how to start.
   const quiet = activity !== undefined && standing?.length === 0 && activity.runs.length === 0;
 
   return (
@@ -140,67 +255,58 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
           {feed.status === "unavailable" ? "Activity unavailable. Retrying while this window is visible." : "Loading activity…"}
         </p>
       ) : quiet ? (
-        <div className="project-empty">
-          <svg className="project-empty-zubr" aria-hidden="true"><use href="#bydlak-zubr" /></svg>
-          <p>A standing obligation is work that runs without you: on a timer, or when other work finishes. Start one from any session:</p>
-          <ul>
-            <li><code>/recurring</code> runs something on a schedule until you cancel it.</li>
-            <li><code>/goal</code> pursues an outcome; when it outlives the session, it plants the follow-up work here.</li>
-          </ul>
-          <p>Each one shows up here with its runs, and you can open or cancel it.</p>
-        </div>
+        <Section title="Standing obligations" className="project-quiet"><StandingEmpty /></Section>
       ) : (
         <div className="project-watch-grid">
-          <Section title="Standing obligations">
-            {standing?.length === 0 && <p className="project-message">No standing obligations.</p>}
-            {standing?.map(task => {
-              const detail = details?.get(task.node);
-              return <article className="project-card" key={task.node}>
-                <div className="project-row">
-                  <NodeRef node={task.node} open={planLink(task.node)} />
-                  {task.when && <span className="project-chip">{task.when === "on deps" ? <Link2 size={12} aria-hidden="true" /> : <Repeat size={12} aria-hidden="true" />}{task.when}</span>}
-                  <span className="project-chip" data-state={task.status}>{task.status}</span>
-                  {conditionMet(task.outcome) && <span className="project-chip project-condition" title="Its check passed, so the work ran.">condition met</span>}
-                  <div className="project-actions">
-                    {task.chat && <button type="button" className="project-action" onClick={() => onOpenChat(task.chat!)} aria-label={`Open owning chat for #${task.node}`} title="Open owning chat"><MessageSquare size={15} /></button>}
-                    <button type="button" className="project-action" disabled={inflight} onClick={() => void perform(() => cancel(task.node))} aria-label={`Cancel schedule #${task.node}`} title="Cancel schedule"><X size={15} /></button>
-                  </div>
-                </div>
-                <Goal text={task.goal} known={details} open={onOpenPlan} />
-                {detail?.cond && <p className="project-meta">Condition <code>{detail.cond}</code></p>}
-                {detail?.check && <p className="project-meta">Check <span className="project-verbatim">{detail.check}</span></p>}
-                {conditionMet(task.outcome)
-                  ? conditionOutput(task.outcome) && <p className="project-meta">Check output <span className="project-verbatim">{conditionOutput(task.outcome)}</span></p>
-                  : task.outcome && <p className="project-meta project-verbatim">{task.outcome}</p>}
-              </article>;
-            })}
-          </Section>
-          <Section title="Recent runs">
-            {activity.runs.length === 0 ? <p className="project-message">No recent runs.</p> : <>
-              {groups.map(group => {
-                const [first] = group;
-                const live = group.filter(isRunning).length;
-                return <article key={first.id} className="project-card">
-                  <div className="project-row">
-                    <span className="project-dot" data-running={live > 0} aria-hidden="true" />
-                    {first.node && <NodeRef node={first.node} open={planLink(first.node)}>node #{first.node}</NodeRef>}
-                    <span>{first.kind === "scheduled" ? "Scheduled" : "Delegated"}</span>
-                    {first.chat && <button className="project-link" type="button" onClick={() => onOpenChat(first.chat)}>Open owning chat</button>}
-                  </div>
-                  <ul className="project-run-strip" aria-label={`${runLabel(first)} history by last update, oldest first`}>
-                    {[...group].sort((a, b) => a.updated_at - b.updated_at).map(run => {
-                      const state = runState(run, details?.get(run.node ?? 0));
-                      return <li key={run.id} className="project-slot" data-state={state} title={`${run.id}: ${state}`}>
-                        <span className="sr-only">{run.id}: {state}</span>
-                      </li>;
-                    })}
-                  </ul>
-                  <p className="project-meta">{group.length} {group.length === 1 ? "run" : "runs"}{live > 0 ? ` · ${live} running` : ""}</p>
-                </article>;
-              })}
-              <div className="project-card project-raw">
-                <h3>Every run</h3>
-                <ul>
+          {shownPlans.length > 0 && <Section title="Plans" className="project-plans">
+            {shownPlans.map(plan => <PlanBlock key={plan.plan} plan={plan} chatTitle={plan.chat ? titles.get(plan.chat) : undefined}
+              onOpenChat={onOpenChat} onOpenPlan={onOpenPlan} />)}
+          </Section>}
+          <div className="project-side">
+            <Section title="Standing obligations">
+              {standing?.length === 0 ? <StandingEmpty /> : <ul className="project-obligations">
+                {standing?.map(task => {
+                  const detail = details?.get(task.node);
+                  return <li className="project-obligation" key={task.node}>
+                    <div className="project-row">
+                      <NodeRef node={task.node} open={planLink(task.node)} />
+                      {task.when && <span className="project-chip">{task.when === "on deps" ? <Link2 size={12} aria-hidden="true" /> : <Repeat size={12} aria-hidden="true" />}{task.when}</span>}
+                      <span className="project-chip" data-state={task.status}>{task.status}</span>
+                      {conditionMet(task.outcome) && <span className="project-chip project-condition" title="Its check passed, so the work ran.">condition met</span>}
+                      <div className="project-actions">
+                        {task.chat && <button type="button" className="project-action" onClick={() => onOpenChat(task.chat!)} aria-label={`Open owning chat for #${task.node}`} title="Open owning chat"><MessageSquare size={15} /></button>}
+                        <button type="button" className="project-action" disabled={inflight} onClick={() => void perform(() => cancel(task.node))} aria-label={`Cancel schedule #${task.node}`} title="Cancel schedule"><X size={15} /></button>
+                      </div>
+                    </div>
+                    <Goal text={task.goal} known={details} open={onOpenPlan} />
+                    {detail?.cond && <p className="project-meta">Condition <code>{detail.cond}</code></p>}
+                    {detail?.check && <p className="project-meta">Check <span className="project-verbatim">{detail.check}</span></p>}
+                    {conditionMet(task.outcome)
+                      ? conditionOutput(task.outcome) && <p className="project-meta">Check output <span className="project-verbatim">{conditionOutput(task.outcome)}</span></p>
+                      : task.outcome && <p className="project-meta project-verbatim">{task.outcome}</p>}
+                  </li>;
+                })}
+              </ul>}
+            </Section>
+            <Section title="Recent runs" action={activity.runs.length > 0 &&
+              <button type="button" className="project-all-runs" aria-expanded={allRuns} aria-controls={allRunsId} onClick={() => setAllRuns(open => !open)}>
+                All {activity.runs.length} {activity.runs.length === 1 ? "run" : "runs"} <span aria-hidden="true">{allRuns ? "⌄" : "›"}</span>
+              </button>}>
+              {activity.runs.length === 0 ? <p className="project-message">No recent runs.</p> : <>
+                <ul className="project-runs">
+                  {groups.map(({ group: [first], summary }) => <li key={first.id}>
+                    <button type="button" className="project-run" title={`Open owning chat ${first.chat}`} onClick={() => onOpenChat(first.chat)}>
+                      <span className="project-run-text">
+                        <span className="project-run-title">{summary.title}</span>
+                        <span className="project-run-meta">{summary.meta}</span>
+                      </span>
+                      <span className="project-run-state" data-state={summary.state}>
+                        {summary.state === "live" && <span className="project-ember" aria-hidden="true" />}{summary.state}
+                      </span>
+                    </button>
+                  </li>)}
+                </ul>
+                {allRuns && <ul className="project-raw" id={allRunsId} aria-label="Every run">
                   {activity.runs.map(run => {
                     const detail = details?.get(run.node ?? 0);
                     const attempt = runAttempt(run, detail);
@@ -209,21 +315,21 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
                     return <li key={run.id} className="project-raw-row">
                       <div className="project-row">
                         <span className="project-chip" data-state={state}>{state}</span>
-                        {run.chat ? <button type="button" className="project-link" title="Open owning chat" onClick={() => onOpenChat(run.chat)}>{runLabel(run)}</button> : <span>{runLabel(run)}</span>}
+                        {run.chat ? <button type="button" className="project-link" title={`Open owning chat ${run.chat}`} onClick={() => onOpenChat(run.chat)}>{runLabel(run)}</button> : <span>{runLabel(run)}</span>}
+                        <span className="project-meta" title={run.id}>{timeAgo(run.updated_at, now)}</span>
                         <div className="project-actions">
                           {run.active ? <button type="button" className="project-action" disabled={inflight} onClick={() => stop(run, recurring)} aria-label={`Stop run ${run.id}`} title="Stop run"><Square size={13} /></button>
                           : recurring && run.node && <button type="button" className="project-action" disabled={inflight} onClick={() => void perform(() => cancel(run.node!))} aria-label={`Cancel recurring schedule for ${run.id}`} title="Cancel recurring schedule"><Repeat size={14} /></button>}
                         </div>
                       </div>
-                      <p className="project-meta"><code>{run.id}</code> · Updated {new Date(run.updated_at).toLocaleString()}</p>
                       {attempt?.outcome && <p className="project-meta project-verbatim">{attempt.outcome}</p>}
                       {stopping.has(run.id) && <p className="project-meta">Stop requested</p>}
                     </li>;
                   })}
-                </ul>
-              </div>
-            </>}
-          </Section>
+                </ul>}
+              </>}
+            </Section>
+          </div>
         </div>
       )}
     </div>

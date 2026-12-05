@@ -66,6 +66,8 @@ try {
   fixture = await chatFixture(output, ({ pathname, json, status }) => {
     if (pathname === '/api/activity') return typeof activityResponse === 'number' ? (status(activityResponse), true) : (json(activityResponse), true);
     if (pathname === '/api/skills') return typeof skillsResponse === 'number' ? (status(skillsResponse), true) : (json({ skills: skillsResponse }), true);
+    if (pathname === '/api/sessions') return json({ sessions: [{ id: 'owner', title: 'Owner chat', updated_at: 1700000000000 }, ...[...fixture.sessions.values()]
+      .filter(s => s.title).map(({ id, title, updated_at }) => ({ id, title, updated_at }))] }), true;
     if (pathname === '/api/plan/7') return json(plan), true;
     if (pathname === '/api/plan/8' || pathname === '/api/plan/21') return status(404), true;
     if (pathname === '/api/runs/current/stop') return status(stopResponse), true;
@@ -89,13 +91,24 @@ try {
   await Promise.race([once(cdp, 'open'), delay(5000, undefined, { ref: false }).then(() => { throw new Error('CDP connection timed out'); })]);
   await call('Page.navigate', { url: fixture.origin });
   await click('button[aria-label="Project"]');
-  await wait('plans, counts and run outcomes', `${text('2 standing · 1 running')} && !!document.querySelector('.project-raw [data-state="Failed"]')`);
+  await wait('runs grouped by owning chat, kind and node', `${text('2 standing · 1 running')} && document.querySelectorAll('.project-run').length === 3 && ${text('Owner chat')}`);
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('.project-run')].map(row => [row.querySelector('.project-run-title').textContent, row.querySelector('.project-run-meta').textContent.replace(/ · [^·]+ago$/, ''), row.querySelector('.project-run-state').textContent])`), [
+    ['Owner chat', 'scheduled · plan #7 · 3 runs', 'live'],
+    ['Owner chat', 'scheduled · node #8 · 1 run', 'stale'],
+    ['Delegated runs', 'delegated · 1 run', 'idle'],
+  ]);
+  assert.equal(await evaluate(`document.querySelector('.project-runs').textContent.includes('Open owning chat')`), false);
+  assert.equal(await evaluate(`document.querySelector('.project-plan-single').textContent.replace(/\\s+/g, ' ')`), `›#7${goal.replace(/\s+/g, ' ')}1 blocked`);
+  assert.equal(await evaluate(`!!document.querySelector('.project-raw')`), false);
+  await click('.project-all-runs');
+  await wait('flat run list with outcomes', `!!document.querySelector('.project-raw [data-state="Failed"]') && document.querySelector('.project-all-runs').getAttribute('aria-expanded') === 'true'`);
+  assert.equal(await evaluate(`document.querySelectorAll('.project-raw-row').length`), activity.runs.length);
+  assert.equal(await evaluate(`document.querySelector('.project-raw').textContent.includes('current')`), false, 'run ids stay in tooltips');
   assert.equal(await evaluate(`document.querySelector('.project-section .project-verbatim').textContent`), goal);
   assert.equal(await evaluate(`document.querySelector('.project-section .project-verbatim button').textContent`), '#7');
   assert.equal(await evaluate(`document.querySelectorAll('.project-section .project-verbatim button').length`), 1);
   for (const state of ['Idle', 'Stale', 'Running']) await wait(state, `!!document.querySelector('.project-raw [data-state="${state}"]')`);
   await wait('neutral gate and blocked state', `${text('condition met')} && ${text('Check output gate output')} && ${text('blocked')} && ${text('test -f receipt')}`);
-  assert.equal(await evaluate(`document.querySelectorAll('.project-slot').length`), activity.runs.length);
   assert.equal(await evaluate(`document.querySelectorAll('button[aria-label^="Stop run"]').length`), 1);
   assert.equal(await evaluate(`document.querySelectorAll('.project-view [data-spark]').length`), 0);
   const planReads = fixture.requests.filter(r => r === 'GET /api/plan/7').length;
@@ -103,6 +116,11 @@ try {
   await until('resolved goal link opens plan detail', () => fixture.requests.filter(r => r === 'GET /api/plan/7').length > planReads);
   await click('button[aria-label="Project"]');
   await wait('back to Night watch', text('2 standing · 1 running'));
+  const singleReads = fixture.requests.filter(r => r === 'GET /api/plan/7').length;
+  await click('.project-plan-single');
+  await until('a single-node plan row opens its plan', () => fixture.requests.filter(r => r === 'GET /api/plan/7').length > singleReads);
+  await click('button[aria-label="Project"]');
+  await wait('back to Night watch again', text('2 standing · 1 running'));
 
   await click('button[aria-label="Stop run current"]');
   await wait('stop failure leaves running unchanged', `${text('Could not stop current')} && ${text('2 standing · 1 running')}`);
@@ -124,7 +142,7 @@ try {
   activityResponse = 503;
   await wait('poll failure is not empty or running', `${text('Activity unavailable')} && !${text('Nothing standing · nothing running')} && !document.querySelector('.project-raw')`);
   activityResponse = { standing: [], runs: [] };
-  await wait('empty activity after recovery', `${text('Nothing standing · nothing running')} && !!document.querySelector('.project-empty') && !document.querySelector('.project-watch-grid')`);
+  await wait('empty activity after recovery', `${text('Nothing standing · nothing running')} && ${text('Nothing standing.')} && ${text('Add one from any chat with /recurring.')} && !!document.querySelector('.project-empty') && !document.querySelector('.project-watch-grid')`);
 
   await button('Skills');
   await wait('skills route unavailable', text('Skills unavailable.'));

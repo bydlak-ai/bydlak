@@ -104,10 +104,15 @@ export function isRunning(run: ActivityRun): boolean {
   return run.active && !run.stale;
 }
 
-export function groupActivityRuns(runs: ActivityRun[]): ActivityRun[][] {
+/**
+ * Runs grouped by owning chat, kind and node. With `listed`, runs whose chat is
+ * not a listed session fold together by kind and node alone: they read as one
+ * "Scheduled runs · plan #N" row, not one row per unlisted chat.
+ */
+export function groupActivityRuns(runs: ActivityRun[], listed?: (chat: string) => boolean): ActivityRun[][] {
   const groups = new Map<string, ActivityRun[]>();
   for (const run of runs) {
-    const key = JSON.stringify([run.chat, run.kind, run.node]);
+    const key = JSON.stringify([!listed || listed(run.chat) ? run.chat : null, run.kind, run.node]);
     const group = groups.get(key);
     if (group) group.push(run);
     else groups.set(key, [run]);
@@ -165,4 +170,85 @@ export function watchFacts(standing: number, runs: ActivityRun[], now = Date.now
   const facts = [standing ? `${standing} standing` : "Nothing standing", live ? `${live} running` : "nothing running"];
   if (runs.length) facts.push(`last run ${timeAgo(Math.max(...runs.map(run => run.updated_at)), now)}`);
   return facts.join(" · ");
+}
+
+export type NodeStatus = "done" | "running" | "failed" | "cancelled" | "blocked" | "pending";
+const NODE_STATUSES: NodeStatus[] = ["done", "running", "failed", "cancelled", "blocked", "pending"];
+
+/** A plan node's status in the words the page uses; the host calls a running node "active". */
+export function nodeStatus(status: string): NodeStatus {
+  if (status === "active" || status === "running") return "running";
+  return (NODE_STATUSES as string[]).includes(status) ? status as NodeStatus : "pending";
+}
+
+/** Each status present among the nodes, with its count, in a fixed order. */
+export function planCounts(nodes: { status: string }[]): { status: NodeStatus; count: number }[] {
+  const counts = new Map<NodeStatus, number>();
+  for (const node of nodes) {
+    const status = nodeStatus(node.status);
+    counts.set(status, (counts.get(status) ?? 0) + 1);
+  }
+  return NODE_STATUSES.filter(status => counts.has(status)).map(status => ({ status, count: counts.get(status)! }));
+}
+
+/** A plan's nodes in tree order: each parent, then its children by `seq`. */
+export function planOrder<T extends { node: number; parent?: number; seq: number }>(nodes: T[]): T[] {
+  const ids = new Set(nodes.map(node => node.node));
+  const children = new Map<number | undefined, T[]>();
+  for (const node of nodes) {
+    const parent = node.parent && ids.has(node.parent) && node.parent !== node.node ? node.parent : undefined;
+    children.set(parent, [...(children.get(parent) ?? []), node]);
+  }
+  const out: T[] = [];
+  const seen = new Set<number>();
+  const visit = (parent: number | undefined) => {
+    for (const node of (children.get(parent) ?? []).sort((a, b) => a.seq - b.seq || a.node - b.node)) {
+      if (seen.has(node.node)) continue;
+      seen.add(node.node);
+      out.push(node);
+      visit(node.node);
+    }
+  };
+  visit(undefined);
+  return out.concat(nodes.filter(node => !seen.has(node.node)));
+}
+
+/** A plan title reads "<what> per <source>"; the source goes on its own line. */
+export function splitPlanTitle(title: string): { title: string; source?: string } {
+  const at = title.indexOf(" per ");
+  return at > 0 ? { title: title.slice(0, at), source: title.slice(at + 1) } : { title };
+}
+
+export interface RunGroupSummary {
+  title: string;
+  meta: string;
+  state: "live" | "stale" | "idle";
+  updated: number;
+}
+
+/**
+ * One row of Recent runs: the owning chat's title, or "Scheduled runs · plan #N"
+ * when the chat is not a listed session, with kind, owner, count and last update.
+ */
+export function summarizeRunGroup(
+  group: ActivityRun[],
+  titles: Map<string, string>,
+  planOf: (node: number) => number | undefined,
+  now = Date.now(),
+): RunGroupSummary {
+  const [first] = group;
+  const plan = first.node ? planOf(first.node) : undefined;
+  // Before its plan loads (or when it can't), name the node the runs were for.
+  const owner = plan ? `plan #${plan}` : first.node ? `node #${first.node}` : "";
+  const chatTitle = titles.get(first.chat);
+  const updated = Math.max(...group.map(run => run.updated_at));
+  const title = chatTitle || `${first.kind === "scheduled" ? "Scheduled" : "Delegated"} runs${owner ? ` · ${owner}` : ""}`;
+  const meta = [
+    first.kind === "scheduled" ? "scheduled" : "delegated",
+    chatTitle ? owner : "",
+    `${group.length} ${group.length === 1 ? "run" : "runs"}`,
+    timeAgo(updated, now),
+  ];
+  const state = group.some(isRunning) ? "live" : group.some(run => run.stale) ? "stale" : "idle";
+  return { title, meta: meta.filter(Boolean).join(" · "), state, updated };
 }
