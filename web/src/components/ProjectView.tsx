@@ -1,9 +1,8 @@
 import { useEffect, useState, type ComponentProps } from "react";
 import { Activity, BookOpen, Search } from "lucide-react";
-import { describeSkill, fetchSkills, filterSkills, skillKey, skillSummary, type Skill } from "@/lib/skills";
+import { describeSkill, fetchSkills, filterSkills, skillFacts, skillKey, skillSummary, type Skill } from "@/lib/skills";
 import { ActivityView } from "./ActivityView";
 import "./projectView.css";
-import { HeadingStops } from "./HeadingStops";
 
 const PAGES = [
   { id: "activity", label: "Night watch", icon: Activity },
@@ -73,7 +72,7 @@ function AvailableSkills({ onUseSkill, mentionSkill }: SkillActions) {
   return (
     <div className="project-page">
       <header className="project-heading project-skills-header">
-        <div><h1><HeadingStops text="Skills." /></h1><p>Each says when it applies. Call one by name, or from a schedule.</p></div>
+        <div><h1>Skills</h1>{Array.isArray(catalog) && catalog.length > 0 && <p className="project-facts">{skillFacts(catalog)}</p>}</div>
         {Array.isArray(catalog) && catalog.length > 0 && <div className="project-row">
           <label className="project-search"><Search size={16} aria-hidden="true" />
             <input type="search" aria-label="Filter skills" placeholder="Filter by name or use" value={query} onChange={event => setQuery(event.target.value)} />

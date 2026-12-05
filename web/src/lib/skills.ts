@@ -16,7 +16,16 @@ export async function fetchSkills(signal?: AbortSignal): Promise<Skill[]> {
   return body.skills;
 }
 
-export const skillKey = (skill: Skill) => `${skill.scope}:${skill.name}`;
+/** The fact line under "Skills": how many, and where they come from. */
+export function skillFacts(skills: Skill[]): string {
+  const local = skills.filter(skill => skill.scope === "local").length;
+  const facts = [`${skills.length} ${skills.length === 1 ? "skill" : "skills"}`];
+  if (skills.length - local) facts.push(`${skills.length - local} global`);
+  if (local) facts.push(`${local} in this repo`);
+  return facts.join(" · ");
+}
+
+export const skillKey =(skill: Skill) => `${skill.scope}:${skill.name}`;
 
 export function filterSkills(skills: Skill[], query: string, scope: Skill["scope"] | "all"): Skill[] {
   const term = query.trim().toLowerCase();

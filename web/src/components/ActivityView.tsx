@@ -1,9 +1,8 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link2, MessageSquare, Repeat, Square, X } from "lucide-react";
 import { cancelPlanNode, fetchPlan, stopRun, type Activity, type ActivityRun, type PlanNode } from "@/lib/api";
-import { conditionMet, conditionOutput, groupActivityRuns, isRunning, runAttempt, runState, useActivityFeed } from "@/lib/activity";
+import { conditionMet, conditionOutput, groupActivityRuns, isRunning, runAttempt, runState, useActivityFeed, watchFacts } from "@/lib/activity";
 import "./projectView.css";
-import { HeadingStops } from "./HeadingStops";
 
 interface ActivityProps {
   onOpenChat: (chat: string) => void;
@@ -132,10 +131,8 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
   return (
     <div className="project-page">
       <header className="project-heading">
-        <p className="project-kicker">Night watch · standing obligations</p>
-        <h1><HeadingStops text={quiet ? "All quiet." : standing ? `${standing.length} standing. ${running} running.` : "Night watch."} /></h1>
-        <p>{quiet ? "Nothing is scheduled on this host, and no agent has run on its own yet."
-          : "Scheduled obligations and recent agent runs from this host."}</p>
+        <h1>Night watch</h1>
+        {activity && standing && <p className="project-facts">{watchFacts(standing.length, activity.runs)}</p>}
       </header>
       {feedback && <p className="project-feedback" role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
       {!activity ? (
