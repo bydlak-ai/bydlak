@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { activity, plan, skills } from './fixtures/project-234.mjs';
-import { conditionMet, conditionOutput, groupActivityRuns, runState } from '../src/lib/activity.ts';
-import { describeSkill, filterSkills } from '../src/lib/skills.ts';
+import { conditionMet, conditionOutput, groupActivityRuns, runState, timeAgo, watchFacts } from '../src/lib/activity.ts';
+import { describeSkill, filterSkills, skillFacts } from '../src/lib/skills.ts';
 
 test('groups actual runs by owning chat and node, not by nearby update times', () => {
   const groups = groupActivityRuns([...activity.runs, { ...activity.runs[0], id: 'foreign', chat: 'other-owner' }]);
@@ -49,4 +49,16 @@ test('catalog filters by supplied scope and description and preserves section te
     ],
     related: [skills[2]],
   });
+});
+
+test('page fact lines count what exists and say when work last ran', () => {
+  const now = 1700000000000 + 12 * 3600e3;
+  assert.equal(watchFacts(0, [], now), 'Nothing standing · nothing running');
+  assert.equal(watchFacts(2, activity.runs, now), '2 standing · 1 running · last run 12h ago');
+  assert.equal(watchFacts(0, activity.runs.slice(1), now), 'Nothing standing · nothing running · last run 12h ago');
+  assert.equal(timeAgo(now - 30e3, now), 'just now');
+  assert.equal(timeAgo(now - 5 * 60e3, now), '5m ago');
+  assert.equal(timeAgo(now - 3 * 86400e3, now), '3d ago');
+  assert.equal(skillFacts(skills), '3 skills · 2 global · 1 in this repo');
+  assert.equal(skillFacts([skills[0]]), '1 skill · 1 global');
 });

@@ -149,3 +149,20 @@ export function runState(run: ActivityRun, node?: PlanNode): string {
   if (attempt?.verdict === "success") return "Success recorded";
   return "Idle";
 }
+
+/** "12h ago" for a unix-millisecond time; minutes under an hour, days past one. */
+export function timeAgo(ms: number, now = Date.now()): string {
+  const sec = Math.max(0, (now - ms) / 1000);
+  if (sec < 60) return "just now";
+  if (sec < 3600) return `${Math.round(sec / 60)}m ago`;
+  if (sec < 86400) return `${Math.round(sec / 3600)}h ago`;
+  return `${Math.round(sec / 86400)}d ago`;
+}
+
+/** The fact line under "Night watch": what stands, what runs, when work last ran. */
+export function watchFacts(standing: number, runs: ActivityRun[], now = Date.now()): string {
+  const live = runs.filter(isRunning).length;
+  const facts = [standing ? `${standing} standing` : "Nothing standing", live ? `${live} running` : "nothing running"];
+  if (runs.length) facts.push(`last run ${timeAgo(Math.max(...runs.map(run => run.updated_at)), now)}`);
+  return facts.join(" · ");
+}

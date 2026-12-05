@@ -89,7 +89,7 @@ try {
   await Promise.race([once(cdp, 'open'), delay(5000, undefined, { ref: false }).then(() => { throw new Error('CDP connection timed out'); })]);
   await call('Page.navigate', { url: fixture.origin });
   await click('button[aria-label="Project"]');
-  await wait('plans, counts and run outcomes', `${text('2 standing. 1 running.')} && !!document.querySelector('.project-raw [data-state="Failed"]')`);
+  await wait('plans, counts and run outcomes', `${text('2 standing · 1 running')} && !!document.querySelector('.project-raw [data-state="Failed"]')`);
   assert.equal(await evaluate(`document.querySelector('.project-section .project-verbatim').textContent`), goal);
   assert.equal(await evaluate(`document.querySelector('.project-section .project-verbatim button').textContent`), '#7');
   assert.equal(await evaluate(`document.querySelectorAll('.project-section .project-verbatim button').length`), 1);
@@ -102,29 +102,29 @@ try {
   await click('.project-section .project-verbatim button');
   await until('resolved goal link opens plan detail', () => fixture.requests.filter(r => r === 'GET /api/plan/7').length > planReads);
   await click('button[aria-label="Project"]');
-  await wait('back to Night watch', text('2 standing. 1 running.'));
+  await wait('back to Night watch', text('2 standing · 1 running'));
 
   await click('button[aria-label="Stop run current"]');
-  await wait('stop failure leaves running unchanged', `${text('Could not stop current')} && ${text('2 standing. 1 running.')}`);
+  await wait('stop failure leaves running unchanged', `${text('Could not stop current')} && ${text('2 standing · 1 running')}`);
   stopResponse = 204;
   await call('Page.enable');
   cdp.addEventListener('message', ({ data }) => {
     if (JSON.parse(data).method === 'Page.javascriptDialogOpening') void call('Page.handleJavaScriptDialog', { accept: false });
   });
   await click('button[aria-label="Stop run current"]');
-  await wait('stop acceptance is not completion', `${text('Waiting for the host')} && ${text('2 standing. 1 running.')}`);
+  await wait('stop acceptance is not completion', `${text('Waiting for the host')} && ${text('2 standing · 1 running')}`);
   await click('button[aria-label="Cancel schedule #7"]');
-  await wait('cancel failure leaves obligation intact', `${text('Could not cancel #7')} && ${text('2 standing. 1 running.')}`);
+  await wait('cancel failure leaves obligation intact', `${text('Could not cancel #7')} && ${text('2 standing · 1 running')}`);
   cancelResponse = 204;
   await click('button[aria-label="Cancel schedule #7"]');
-  await wait('cancel acknowledgement', `${text('Schedule #7 cancelled.')} && ${text('1 standing. 1 running.')}`);
+  await wait('cancel acknowledgement', `${text('Schedule #7 cancelled.')} && ${text('1 standing · 1 running')}`);
   assert.equal(fixture.requests.filter(r => r === 'POST /api/runs/current/stop').length, 2);
   assert.equal(fixture.requests.filter(r => r === 'POST /api/plan/7/cancel').length, 2);
 
   activityResponse = 503;
-  await wait('poll failure is not empty or running', `${text('Activity unavailable')} && !${text('All quiet.')} && !document.querySelector('.project-raw')`);
+  await wait('poll failure is not empty or running', `${text('Activity unavailable')} && !${text('Nothing standing · nothing running')} && !document.querySelector('.project-raw')`);
   activityResponse = { standing: [], runs: [] };
-  await wait('empty activity after recovery', `${text('All quiet.')} && ${text('Nothing is scheduled on this host')} && !!document.querySelector('.project-empty') && !document.querySelector('.project-watch-grid')`);
+  await wait('empty activity after recovery', `${text('Nothing standing · nothing running')} && !!document.querySelector('.project-empty') && !document.querySelector('.project-watch-grid')`);
 
   await button('Skills');
   await wait('skills route unavailable', text('Skills unavailable.'));
