@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupSessions } from "../src/lib/shellSessions.ts";
+import { groupSessions, relativeAge, rowTime } from "../src/lib/shellSessions.ts";
 
 const now = new Date(2026, 11, 6, 15);
 const session = (id, updated_at, title = id) => ({ id, title, updated_at });
@@ -41,4 +41,17 @@ test("counts each session's nested sub-agents and live ones, and lists their anc
   assert.deepEqual(groups[0].rows.map(({ session, ancestors, herd, liveHerd }) => [session.id, ancestors, herd, liveHerd]), [
     ["root", [], 3, 1], ["child", ["root"], 1, 1], ["grandchild", ["root", "child"], 0, 0], ["sibling", ["root"], 0, 0],
   ]);
+});
+
+test("formats the row time as a clock today, a weekday this week, and a date before", () => {
+  assert.equal(rowTime(new Date(2026, 11, 6, 0, 53).getTime(), now), "00:53");
+  assert.equal(rowTime(new Date(2026, 11, 3, 9).getTime(), now), "Thu");
+  assert.equal(rowTime(new Date(2026, 10, 20, 9).getTime(), now), "Nov 20");
+});
+
+test("formats ages in the largest whole unit", () => {
+  assert.equal(relativeAge(+now - 20000, now), "just now");
+  assert.equal(relativeAge(+now - 5 * 60000, now), "5m ago");
+  assert.equal(relativeAge(+now - 23.5 * 3600000, now), "23h ago");
+  assert.equal(relativeAge(+now - 3 * 86400000, now), "3d ago");
 });

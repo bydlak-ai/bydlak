@@ -7,7 +7,7 @@ import { fetchActivity, fetchSessions, type ActivityRun, type SessionSummary } f
 import { useHostInfo } from "../lib/host";
 import { updateHostSettings, useHostPreferences } from "../lib/hostSettings";
 import type { SplitDir } from "../lib/layout";
-import { groupSessions } from "../lib/shellSessions";
+import { groupSessions, rowTime } from "../lib/shellSessions";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { ThemePicker } from "./ThemePicker";
@@ -207,17 +207,16 @@ export function WorkspaceShell({
           <span className="shell-rail-spacer" />
           <ShellButton label="Settings" icon={Settings} current={activeTool === "settings"} onClick={() => navigate(actions.settings)} />
         </nav>
-        <aside ref={sidebar} id="shell-sessions" aria-labelledby="shell-sessions-heading" className="shell-sessions" hidden={!showSessions}>
+        <aside ref={sidebar} id="shell-sessions" aria-label="Sessions" className="shell-sessions" hidden={!showSessions}>
           <div className="shell-sessions-header">
-            <h2 id="shell-sessions-heading">Sessions</h2>
+            <label className="shell-search">
+              <Search size={13} aria-hidden="true" />
+              <input ref={search} aria-label="Filter sessions" placeholder="Filter sessions" value={query}
+                onChange={(event) => setQuery(event.target.value)} />
+            </label>
             <ShellButton label="New session" icon={Plus} onClick={() => navigate(actions.newSession)} />
             {overlay && <ShellButton label="Close sessions sidebar" icon={X} onClick={() => closeSessions(true)} />}
           </div>
-          <label className="shell-search">
-            <Search size={14} aria-hidden="true" />
-            <input ref={search} aria-label="Filter sessions" placeholder="Filter sessions…" value={query}
-              onChange={(event) => setQuery(event.target.value)} />
-          </label>
           <div className="shell-sessions-list" aria-label="Session directory">
             {error && <div className="shell-session-message" role="status">
               {sessions ? "Could not refresh sessions." : "Sessions unavailable."} <button type="button" onClick={retry}>Retry</button>
@@ -237,14 +236,14 @@ export function WorkspaceShell({
                     <li key={session.id} style={{ marginInlineStart: Math.min(depth, 3) * 10 }} data-nested={depth > 0 || undefined}>
                       <button type="button" className="shell-session" aria-current={activeSession === session.id || undefined}
                         onClick={() => chatOrRun(session)} title={session.title || session.id}>
-                        {depth > 0 ? <svg className="shell-herd" width="17" height="14" aria-hidden="true"><use href="#bydlak-zubr" /></svg>
-                          : <span className="shell-session-dot" data-state={live ? "live" : "saved"} aria-hidden="true" />}
-                        <span className="shell-session-text">
-                          <span className="shell-session-name">{session.title || session.id}</span>
-                          {session.model && <span className="shell-session-meta">{session.model}</span>}
+                        <span className="shell-session-name">
+                          {live && <span className="shell-session-dot shell-session-live ember" data-state="live" aria-hidden="true" />}
+                          <span>{session.title || session.id}</span>
                         </span>
-                        {live && <span className="shell-session-live">live</span>}
-                        {openSessions.has(session.id) && <span className="shell-session-open">open</span>}
+                        <span className="shell-session-meta">
+                          {[session.model, live ? "working" : rowTime(session.updated_at)].filter(Boolean).join(" · ")}
+                          {openSessions.has(session.id) && <span className="shell-session-open"> · open</span>}
+                        </span>
                       </button>
                       {herd > 0 && !showHerds && (
                         <button type="button" className="shell-herd-toggle" aria-expanded={herdOpen}
