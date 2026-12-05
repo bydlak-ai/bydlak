@@ -106,6 +106,7 @@ try {
   await wait('Focus saved', `${root}.hasAttribute('data-focus') && ${setting('Focus mode')}?.getAttribute('aria-disabled') === null`);
   assert.deepEqual(writes, [{ focus: true, juice: 'wild', default_model: 'fixture/chat' }]);
   assert.equal(await evaluate(`${root}.dataset.juice`), 'off');
+  assert.equal(await evaluate(`(() => { const dot = document.createElement('span'); dot.className = 'ember'; dot.style.animation = 'pulse 1s infinite'; document.body.append(dot); const name = getComputedStyle(dot).animationName; dot.remove(); return name; })()`), 'none');
   await click(setting('Completion sound'));
   await click(setting('Spoken responses'));
   await wait('sound replaced', `${setting('Completion sound')}.getAttribute('aria-disabled') === 'true' && document.body.innerText.includes('Replaced by spoken responses')`);
