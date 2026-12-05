@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Activity, ChevronRight, Clock, Columns2, FolderTree, Globe, PanelLeft, Plus, Rows2,
+  Activity, Clock, Columns2, FolderTree, Globe, PanelLeft, Plus, Rows2,
   Search, Settings, SquareTerminal, X, type LucideIcon,
 } from "lucide-react";
 import { fetchActivity, fetchSessions, type ActivityRun, type SessionSummary } from "../lib/api";
 import { useHostInfo } from "../lib/host";
 import { updateHostSettings, useHostPreferences } from "../lib/hostSettings";
 import type { SplitDir } from "../lib/layout";
-import { groupSessions, rowTime } from "../lib/shellSessions";
+import { groupSessions, relativeAge, rowTime } from "../lib/shellSessions";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { ThemePicker } from "./ThemePicker";
@@ -229,28 +229,38 @@ export function WorkspaceShell({
               <section key={label} className="shell-session-group">
                 <h3>{label}</h3>
                 <ul>
-                  {rows.map(({ session, depth, live, ancestors, herd, liveHerd }) => {
+                  {rows.map(({ session, depth, live, ancestors, herd, liveHerd, run }) => {
                     if (!showHerds && ancestors.some((id) => !openHerds.has(id))) return null;
                     const herdOpen = showHerds || openHerds.has(session.id);
+                    const open = openSessions.has(session.id);
+                    const when = live ? "working" : run ? relativeAge(session.updated_at) : rowTime(session.updated_at);
+                    const herdText = herd > 0 && `${herd} sub-agent${herd === 1 ? "" : "s"}`;
+                    // A session with sub-agents trades its time for their count.
+                    const facts = [session.model, herdText ? live && when : when].filter(Boolean).join(" · ");
+                    const meta = facts + (open ? `${facts && " · "}open` : "");
+                    // Space Mono is monospaced, so the toggle can sit right after the meta text by character count.
+                    const toggle = herdText && !showHerds && `${herdText}${!herdOpen && liveHerd > 0 ? ` · ${liveHerd} live` : ""}`;
                     return (
-                    <li key={session.id} style={{ marginInlineStart: Math.min(depth, 3) * 10 }} data-nested={depth > 0 || undefined}>
+                    <li key={session.id} style={{
+                      marginInlineStart: Math.min(depth, 3) * 10,
+                      ...(toggle && { "--meta-ch": meta.length + (meta ? 1 : 0), "--toggle-ch": toggle.length + (meta ? 4 : 2) }),
+                    }} data-nested={depth > 0 || undefined}>
                       <button type="button" className="shell-session" aria-current={activeSession === session.id || undefined}
-                        onClick={() => chatOrRun(session)} title={session.title || session.id}>
+                        data-run={run ? "" : undefined} onClick={() => chatOrRun(session)} title={run ? session.id : session.title || session.id}>
                         <span className="shell-session-name">
                           {live && <span className="shell-session-dot shell-session-live ember" data-state="live" aria-hidden="true" />}
                           <span>{session.title || session.id}</span>
                         </span>
-                        <span className="shell-session-meta">
-                          {[session.model, live ? "working" : rowTime(session.updated_at)].filter(Boolean).join(" · ")}
-                          {openSessions.has(session.id) && <span className="shell-session-open"> · open</span>}
+                        <span className="shell-session-meta" data-toggle={toggle ? "" : undefined}>
+                          {facts}
+                          {open && <span className="shell-session-open">{facts && " · "}open</span>}
+                          {herdText && !toggle && `${meta && " · "}${herdText}`}
                         </span>
                       </button>
-                      {herd > 0 && !showHerds && (
+                      {toggle && (
                         <button type="button" className="shell-herd-toggle" aria-expanded={herdOpen}
-                          onClick={() => toggleHerd(session.id)}>
-                          <ChevronRight size={12} aria-hidden="true" />
-                          {herd} sub-agent{herd === 1 ? "" : "s"}
-                          {liveHerd > 0 && <span className="shell-session-live">{liveHerd} live</span>}
+                          aria-label={`${toggle}, under ${session.title || session.id}`} onClick={() => toggleHerd(session.id)}>
+                          {meta && <span aria-hidden="true">· </span>}{toggle} <span aria-hidden="true">›</span>
                         </button>
                       )}
                     </li>

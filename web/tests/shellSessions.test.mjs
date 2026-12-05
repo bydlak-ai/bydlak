@@ -55,3 +55,11 @@ test("formats ages in the largest whole unit", () => {
   assert.equal(relativeAge(+now - 23.5 * 3600000, now), "23h ago");
   assert.equal(relativeAge(+now - 3 * 86400000, now), "3d ago");
 });
+
+test("names runs without a saved session by kind and keeps the run for its id and time", () => {
+  const groups = groupSessions([session("root", +now)], [owner("sess-1796", "root", false)], new Set(), "", now);
+  const [root, child] = groups[0].rows;
+  assert.equal(child.session.title, "Sub-agent");
+  assert.equal(child.run.id, "sess-1796");
+  assert.equal(root.run, undefined);
+});

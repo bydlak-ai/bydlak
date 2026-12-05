@@ -187,21 +187,27 @@
   color: var(--faint);
 }
 .shell-history { display: flex; align-items: center; gap: 8px; padding: 8px 10px; color: var(--muted); border-top: 1px solid var(--line); font-size: var(--size-secondary); cursor: pointer; }
+.shell-session-meta[data-toggle] { max-width: calc(100% - var(--toggle-ch) * 1ch); }
+/* Sits on the row's meta line, right after its text; the row itself still opens the session. */
 .shell-herd-toggle {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: -4px 0 2px 21px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  color: var(--color-muted);
-  font: 11px var(--font-mono);
+  position: absolute;
+  inset-block-end: 4px;
+  inset-inline-start: calc(10px + min(var(--meta-ch) * 1ch, 100% - 20px - var(--toggle-ch) * 1ch));
+  padding-block: 3px;
+  border-radius: 4px;
+  color: var(--faint);
+  font: var(--size-meta-sm) var(--font-mono);
+  white-space: nowrap;
   cursor: pointer;
 }
-.shell-herd-toggle:hover { background: var(--color-hover); color: var(--color-bright); }
-.shell-herd-toggle svg { transition: rotate .15s; }
-.shell-herd-toggle[aria-expanded="true"] svg { rotate: 90deg; }
-@media (prefers-reduced-motion: reduce) { .shell-herd-toggle svg { transition: none; } }
+.shell-herd-toggle:hover { color: var(--text-2); }
+.shell-herd-toggle span:last-child { display: inline-block; transition: rotate .15s; }
+.shell-herd-toggle[aria-expanded="true"] span:last-child { rotate: 90deg; }
+@media (prefers-reduced-motion: reduce) { .shell-herd-toggle span:last-child { transition: none; } }
+/* A run without a saved session: one quiet line, its id in the tooltip. */
+.shell-session[data-run] { flex-direction: row; align-items: baseline; gap: 8px; padding-block: 4px; }
+.shell-session[data-run] .shell-session-name { width: auto; flex: none; font-size: var(--size-secondary); }
+.shell-session[data-run] .shell-session-meta { width: auto; flex: 1; }
 .shell-session-dot {
   flex: none;
   width: 8px;
