@@ -8,6 +8,8 @@ html[data-no-display-headings] .wild-heading {
 }
 .chat-composer, .theme-preview-composer { box-shadow: 0 0 30px 4px var(--bydlak-glow); }
 .shell-session-dot[data-state="live"] { box-shadow: 0 0 8px 3px var(--bydlak-glow); }
+/* Focus mode holds the ember still: live work keeps a steady dot, without the pulse. */
+html[data-focus] .ember { animation: none !important; }
 .chat-diff, .chat-tool-summary, .chat-tool-summary .font-mono, .theme-preview-report code { font-size: var(--bydlak-code-size, 13px); }
 html[data-density="compact"] .chat-column > .chat-turn:not(:last-child) { margin-block-end: 6px; }
 html[data-density="compact"] .chat-turn > :not(:last-child) { margin-block-end: 4px; }
