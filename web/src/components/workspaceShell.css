@@ -176,6 +176,7 @@
   min-width: 0;
   font-size: var(--size-row-title);
 }
+.shell-session-name > svg { flex: none; margin-inline-end: -2px; color: var(--muted); }
 .shell-session-name > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .shell-session-meta {
   width: 100%;
