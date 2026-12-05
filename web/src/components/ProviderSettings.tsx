@@ -268,7 +268,7 @@ function ProviderList({
               type="button"
               onClick={() => setAdding(true)}
               disabled={busy}
-              className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] text-accent hover:bg-hover disabled:opacity-40"
+              className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[13px] text-text hover:bg-hover hover:text-bright disabled:opacity-40"
             >
               <Plus size={13} /> Add provider
             </button>
@@ -382,7 +382,7 @@ function ProviderRow({
             {p.key_set ? (
               <span className="text-green">key set</span>
             ) : (
-              <span className="text-warn">no key</span>
+              <span className="text-red">no key</span>
             )}
           </div>
         </div>
