@@ -40,8 +40,8 @@
 }
 
 .chat-new-hero p { color: var(--text-2); }
-.chat-new-hero kbd { color: var(--accent); }
-.chat-new-hero code { color: var(--accent); font: 0.95em var(--font-mono); overflow-wrap: anywhere; }
+.chat-new-hero kbd { color: var(--text); font-family: var(--font-mono); }
+.chat-new-hero code { color: var(--text); font: 0.95em var(--font-mono); overflow-wrap: anywhere; }
 
 .chat-king {
   position: relative;
@@ -104,32 +104,60 @@ html[data-juice="off"] .chat-king { cursor: default; }
 html[data-focus] .chat-king-stamp { display: none; }
 @container chat-pane (width < 740px) { .chat-king-stamp { display: none; } }
 
-.chat-resume { display: grid; gap: 10px; margin-block-start: 22px; }
+.chat-resume { display: grid; gap: 10px; margin-block-start: 30px; }
+.chat-resume-heading { color: var(--text-2); font-size: var(--size-secondary); font-weight: 600; }
 
 .chat-resume-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .chat-resume-card {
   display: grid;
   align-content: start;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
   width: 100%;
   height: 100%;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
-  padding: 10px 12px;
+  padding: 14px 16px;
+  color: var(--text);
   text-align: start;
+}
+
+.chat-resume-meta {
+  overflow: hidden;
+  color: var(--faint);
+  font: 400 var(--size-meta-sm)/1.4 var(--font-mono);
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.chat-resume-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: var(--size-body);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.chat-resume-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--muted);
+  font-size: var(--size-secondary);
   overflow-wrap: anywhere;
 }
 
 .chat-resume-card:enabled:hover, .chat-quiet-action:enabled:hover {
-  border-color: var(--accent);
-  background: var(--selected);
+  border-color: var(--line-strong);
+  background: var(--surface-2);
 }
 
 .chat-session-header {
@@ -183,7 +211,6 @@ html[data-focus] .chat-king-stamp { display: none; }
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: none;
 }
 
 .chat-composer:focus-within { border-color: var(--line-dashed); }
