@@ -864,6 +864,16 @@ export function ChatTab({
   // it while something is already streaming; here we also hush it while the
   // turn is parked on the user for an approval or a question.
   const working = chat.turnActive && !approval && !questions;
+  // The running turn's step: tool calls since the last prompt, for the
+  // composer's "Working · step N" line. Zero until the first call lands.
+  const turnSteps = useMemo(() => {
+    if (!chat.turnActive) return 0;
+    let steps = 0;
+    for (let i = chat.items.length - 1; i >= 0 && chat.items[i].kind !== "user"; i--) {
+      if (chat.items[i].kind === "tool") steps++;
+    }
+    return steps;
+  }, [chat.items, chat.turnActive]);
 
   // Voice memos still transcribing when the user hits Enter: submit awaits
   // these so a fast send never spools an empty transcript.
@@ -1694,7 +1704,7 @@ export function ChatTab({
             />
           )}
 
-          <div className={`chat-composer relative${fresh ? " brackets" : ""}`}>
+          <div className="chat-composer">
             {attachments.length > 0 && (
               <div className="flex flex-wrap gap-1.5 px-2 pt-2">
                 {attachments.map((a) => (
@@ -1768,6 +1778,12 @@ export function ChatTab({
             />
             <div className="chat-composer-actions justify-between px-2 pt-1 pb-2">
               <span className="chat-composer-pickers flex flex-wrap items-center gap-2 select-none">
+                {working && (
+                  <span className="chat-composer-working">
+                    <span className="chat-composer-working-dot" aria-hidden="true" />
+                    {turnSteps > 0 ? `Working · step ${turnSteps}` : "Working"}
+                  </span>
+                )}
                 <span className="chat-model-group" data-single={providerLabel ? undefined : ""}>
                   {providerLabel && (
                     <ProviderPicker
@@ -1824,9 +1840,10 @@ export function ChatTab({
                       type="button"
                       aria-label="Stop"
                       onClick={() => seamRef.current?.interrupt()}
-                      className="chat-composer-submit tap flex size-8 cursor-pointer items-center justify-center hover:opacity-90"
+                      className="chat-composer-stop tap"
                     >
-                      <Square size={9} fill="currentColor" />
+                      <Square size={9} fill="currentColor" aria-hidden="true" />
+                      Stop
                     </button>
                   </Tooltip>
                 ) : (
@@ -1836,7 +1853,7 @@ export function ChatTab({
                       aria-label="Send"
                       onClick={() => void submit()}
                       disabled={!usable || (!text.trim() && attachments.length === 0)}
-                      className="chat-composer-submit tap flex size-8 cursor-pointer items-center justify-center disabled:cursor-default disabled:opacity-45"
+                      className="chat-composer-submit tap flex size-8 cursor-pointer items-center justify-center disabled:cursor-default"
                     >
                       <ArrowUp size={14} strokeWidth={2.5} />
                     </button>
