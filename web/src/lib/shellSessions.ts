@@ -30,9 +30,9 @@ export interface PlanRow {
 
 export type ShellRow = SessionRow | PlanRow;
 
-/** "Scheduled runs · plan #205", or without the plan when a run has none. */
+/** "Scheduled runs · step #205": the plan step the runs were for (Night watch shows it inside its plan). */
 export function planLabel(plan?: number) {
-  return plan === undefined ? "Scheduled runs" : `Scheduled runs · plan #${plan}`;
+  return plan === undefined ? "Scheduled runs" : `Scheduled runs · step #${plan}`;
 }
 
 type Group = "Live" | "Today" | "This week" | "Older";
@@ -121,7 +121,7 @@ export function groupSessions(
 /** Runs carry no task text, so an unsaved run is named by what it is; its id stays in the tooltip. */
 export function runTitle(run: ActivityRun) {
   if (run.kind === "delegate") return "Sub-agent";
-  return run.node === undefined ? "Scheduled run" : `Scheduled run · plan #${run.node}`;
+  return run.node === undefined ? "Scheduled run" : `Scheduled run · step #${run.node}`;
 }
 
 function startOfDay(now: Date) {

@@ -94,7 +94,7 @@ try {
   await wait('runs grouped by owning chat, kind and node', `${text('2 standing · 1 running')} && document.querySelectorAll('.project-run').length === 3 && ${text('Owner chat')}`);
   assert.deepEqual(await evaluate(`[...document.querySelectorAll('.project-run')].map(row => [row.querySelector('.project-run-title').textContent, row.querySelector('.project-run-meta').textContent.replace(/ · [^·]+ago$/, ''), row.querySelector('.project-run-state').textContent])`), [
     ['Owner chat', 'scheduled · plan #7 · 3 runs', 'live'],
-    ['Owner chat', 'scheduled · node #8 · 1 run', 'stale'],
+    ['Owner chat', 'scheduled · step #8 · 1 run', 'stale'],
     ['Delegated runs', 'delegated · 1 run', 'idle'],
   ]);
   assert.equal(await evaluate(`document.querySelector('.project-runs').textContent.includes('Open owning chat')`), false);

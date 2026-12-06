@@ -85,7 +85,7 @@ test("folds scheduled runs whose chat is gone into one row per plan, placed by t
 test("a filter keeps a plan row for its label or for the runs it matches", () => {
   const runs = [scheduled("sess-a", "gone", 205, 2), scheduled("sess-b", "gone", 205, 1)];
   const rowsFor = (query) => groupSessions([], runs, new Set(), query, now).flatMap(({ rows }) => rows);
-  assert.deepEqual(rowsFor("plan #205").map((row) => [row.total, row.runs.length]), [[2, 2]]);
+  assert.deepEqual(rowsFor("step #205").map((row) => [row.total, row.runs.length]), [[2, 2]]);
   assert.deepEqual(rowsFor("SESS-B").map((row) => [row.total, row.runs.map((run) => run.id)]), [[2, ["sess-b"]]]);
   assert.deepEqual(rowsFor("nothing"), []);
 });

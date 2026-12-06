@@ -101,7 +101,7 @@ function Goal({ text, open, known }: { text: string; open?: (node: number) => vo
 }
 
 function runLabel(run: ActivityRun) {
-  return `${run.kind === "scheduled" ? "Scheduled" : "Delegated"} run${run.node ? ` · node #${run.node}` : ""}`;
+  return `${run.kind === "scheduled" ? "Scheduled" : "Delegated"} run${run.node ? ` · step #${run.node}` : ""}`;
 }
 
 const GLYPH: Record<NodeStatus, string> = { done: "✓", failed: "✕", cancelled: "–", running: "●", blocked: "○", pending: "○" };
