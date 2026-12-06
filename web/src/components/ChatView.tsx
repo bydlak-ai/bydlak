@@ -33,6 +33,7 @@ import { detailsJob, jobFromDetails, type TermRef } from "@/lib/term";
 import type { ChatState, TranscriptItem } from "@/lib/transcript";
 import type { Citation, ContentBlock, ToolCall } from "@/lib/types";
 import { useAutosize } from "@/lib/useAutosize";
+import { useClipboard } from "@/lib/useClipboard";
 
 /** A resolved (or open) discussion-branch anchor, as the parent transcript
  *  needs it to render a "discussed" marker on the branched message. */
@@ -157,7 +158,7 @@ export function ChatView({
       onScroll={onScroll}
       className="chat-motion-arrival min-h-0 min-w-0 flex-1 overflow-y-auto"
     >
-      <TranscriptList items={items} working={working} hooks={hooks} />
+      <TranscriptList items={items} working={working} hooks={hooks} thread />
     </div>
   );
 }
@@ -170,10 +171,15 @@ export function TranscriptList({
   items,
   working,
   hooks,
+  thread = false,
 }: {
   items: TranscriptItem[];
   working?: boolean;
   hooks?: TranscriptHooks;
+  /** The chat's reading layout: your message as a right-aligned bubble, one
+   *  author line per turn, prose with no box. The Workbench keeps the
+   *  compact run log. */
+  thread?: boolean;
 }) {
   // The heartbeat only shows when nothing is already moving: prose/thinking
   // streaming or a tool spinning carry their own motion, so a second line
@@ -200,6 +206,28 @@ export function TranscriptList({
   // only one pinned prompt is ever visible.
   const turns = groupTurns(items);
 
+  if (thread) {
+    return (
+      <div className="chat-column chat-thread">
+        {turns.map((turn) => {
+          const lead = turn[0].kind === "user" ? 1 : 0;
+          return (
+            <section key={turn[0].id} className="chat-turn">
+              {turn.slice(0, lead).map((item) => (
+                <Item key={item.id} item={item} hooks={hooks} thread />
+              ))}
+              {turn.length > lead && <TurnAuthor />}
+              {turn.slice(lead).map((item) => (
+                <Item key={item.id} item={item} hooks={hooks} thread />
+              ))}
+            </section>
+          );
+        })}
+        {working && (!liveTail || stale) && <WorkingIndicator last={last} />}
+      </div>
+    );
+  }
+
   return (
     <div className="chat-column mx-auto w-full max-w-4xl space-y-3 px-3.5 py-4">
       {turns.map((turn) => (
@@ -210,6 +238,15 @@ export function TranscriptList({
         </div>
       ))}
       {working && (!liveTail || stale) && <WorkingIndicator last={last} />}
+    </div>
+  );
+}
+
+/** Who speaks for the rest of the turn: the bison and "bydlak", once. */
+function TurnAuthor() {
+  return (
+    <div className="chat-turn-author">
+      <ChatMark /> <strong>bydlak</strong>
     </div>
   );
 }
@@ -280,15 +317,18 @@ function WorkingIndicator({ last }: { last?: TranscriptItem }) {
 const Item = memo(function Item({
   item,
   hooks,
+  thread = false,
 }: {
   item: TranscriptItem;
   hooks?: TranscriptHooks;
+  thread?: boolean;
 }) {
   switch (item.kind) {
     case "user":
       return (
         <UserItem
           item={item}
+          thread={thread}
           edit={hooks?.edit}
           onOpenSurface={hooks?.onOpenSurface}
           anchors={hooks?.anchors}
@@ -301,10 +341,12 @@ const Item = memo(function Item({
 
     case "assistant":
       return (
-        <div className="group/msg min-w-0 break-words py-1">
-          <div className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-bright">
-            <ChatMark /> bydlak
-          </div>
+        <div className={`group/msg min-w-0 break-words ${thread ? "chat-prose" : "py-1"}`}>
+          {!thread && (
+            <div className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-bright">
+              <ChatMark /> bydlak
+            </div>
+          )}
           <BranchableText
             seq={item.seq}
             text={item.text}
@@ -777,6 +819,7 @@ function BranchableText({
 
 function UserItem({
   item,
+  thread,
   edit,
   onOpenSurface,
   anchors,
@@ -786,6 +829,7 @@ function UserItem({
   onDiscardBranch,
 }: {
   item: Extract<TranscriptItem, { kind: "user" }>;
+  thread?: boolean;
   edit?: TranscriptEditHooks;
   onOpenSurface?: (surface: Surface) => void;
   anchors?: BranchAnchorView[];
@@ -802,6 +846,51 @@ function UserItem({
 }) {
   const editing = edit?.editingId === item.id;
   const { body, files } = splitAttachments(item.text);
+  const prose = body && (
+    <BranchableText
+      seq={item.seq}
+      text={body}
+      anchors={anchors}
+      onBranch={onBranch}
+      onOpenBranch={onOpenBranch}
+      onResolveBranch={onResolveBranch}
+      onDiscardBranch={onDiscardBranch}
+    >
+      <CollapsiblePromptBody body={body} />
+    </BranchableText>
+  );
+  if (thread) {
+    // No time is recorded per message, so the line under the bubble carries
+    // only who spoke and what you can do with it.
+    return (
+      <div className="chat-user">
+        {editing && edit ? (
+          <UserEditCard item={item} edit={edit} />
+        ) : (
+          <>
+            <div
+              onDoubleClick={edit?.canEdit ? () => edit.onStart(item.id) : undefined}
+              title={edit?.canEdit ? "Double-click to edit and resubmit from here" : undefined}
+              className="chat-user-bubble"
+            >
+              <AttachmentChips files={files} onOpenSurface={onOpenSurface} />
+              {prose}
+              <UserAttachments parts={item.parts} />
+            </div>
+            <div className="chat-user-meta">
+              <span>You</span>
+              {edit?.canEdit && (
+                <button type="button" onClick={() => edit.onStart(item.id)} className="chat-text-action">
+                  Edit and resubmit
+                </button>
+              )}
+              <CopyText text={item.text} label="Copy message" />
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="sticky top-0 z-10 -mx-3.5 bg-canvas px-3.5 pt-1 pb-1">
       {editing && edit ? (
@@ -827,23 +916,27 @@ function UserItem({
             )}
           </div>
           <AttachmentChips files={files} onOpenSurface={onOpenSurface} />
-          {body && (
-            <BranchableText
-              seq={item.seq}
-              text={body}
-              anchors={anchors}
-              onBranch={onBranch}
-              onOpenBranch={onOpenBranch}
-              onResolveBranch={onResolveBranch}
-              onDiscardBranch={onDiscardBranch}
-            >
-              <CollapsiblePromptBody body={body} />
-            </BranchableText>
-          )}
+          {prose}
           <UserAttachments parts={item.parts} />
         </div>
       )}
     </div>
+  );
+}
+
+/** A text action that copies, then says "Copied" (or that the browser
+ *  blocked it) for a moment. */
+function CopyText({ text, label }: { text: string; label: string }) {
+  const { state, copy, reset } = useClipboard();
+  useEffect(() => {
+    if (state === "idle") return;
+    const id = window.setTimeout(reset, 1500);
+    return () => window.clearTimeout(id);
+  }, [state, reset]);
+  return (
+    <button type="button" className="chat-text-action" aria-label={label} onClick={() => void copy(text)}>
+      {state === "ok" ? "Copied" : state === "blocked" ? "Copy blocked" : "Copy"}
+    </button>
   );
 }
 

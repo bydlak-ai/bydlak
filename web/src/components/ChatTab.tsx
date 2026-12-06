@@ -18,7 +18,6 @@ import { ChatView, promptTitle } from "./ChatView";
 import { ChatSessionHeader, NewSessionHero, ResumeCards } from "./ChatSessionChrome";
 import forest from "@/assets/chat-forest.svg?no-inline";
 import "./chat-session.css";
-import { CheckEvidencePanel } from "./CheckEvidencePanel";
 import { CommandMenu } from "./CommandMenu";
 import { ContextCircle } from "./ContextCircle";
 import { MissionPanel } from "./MissionPanel";
@@ -1556,6 +1555,8 @@ export function ChatTab({
         <ChatSessionHeader
           title={sessionTitle || "Untitled session"}
           sessionId={boundSession}
+          active={active}
+          running={chat.turnActive}
           status={status}
           scheduled={chat.scheduled.length}
           liveRuns={runs.filter((run) => run.active).length}
@@ -1602,7 +1603,6 @@ export function ChatTab({
         </div>
       )}
       {boundSession && <MissionPanel key={boundSession} session={boundSession} active={active && docVisible} />}
-      {!fresh && <CheckEvidencePanel active={active} running={chat.turnActive} />}
       {!fresh && (
         <ChatView items={chat.items} working={working} hooks={transcriptHooks} />
       )}

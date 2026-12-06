@@ -5,6 +5,7 @@ import { fetchActivity, fetchPlan, fetchSessions, type Plan, type SessionSummary
 import { planProgress, resumePicks, whenLabel, type ResumePicks } from "@/lib/chatSessions";
 import { snort } from "@/lib/chatMotion";
 import { useHostInfo } from "@/lib/host";
+import { CheckEvidencePill } from "./CheckEvidencePanel";
 
 export function ChatMark({ king = false }: { king?: boolean }) {
   return (
@@ -159,8 +160,8 @@ function ResumeCard({ meta, title, detail, onOpen, label }: {
   );
 }
 
-const startedAt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-const startedOn = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const startedAt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const startedOn = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" });
 
 /** "started 14:02" today, "started 3 Dec 2026, 14:02" on an earlier day. */
 function startedLabel(ms: number, now = new Date()): string {
@@ -168,24 +169,30 @@ function startedLabel(ms: number, now = new Date()): string {
   return `started ${at.toDateString() === now.toDateString() ? startedAt.format(at) : startedOn.format(at)}`;
 }
 
-/** When the session started, from the session list. Looked up again when the
- *  title changes, since a new session joins the list with its first prompt. */
-function useSessionStart(sessionId: string | null | undefined, title: string): number | undefined {
-  const [start, setStart] = useState<number>();
+type SessionFacts = Pick<SessionSummary, "model" | "created_at">;
+
+/** The session's model and start time, from the session list. Looked up again
+ *  when the title changes, since a new session joins the list with its first
+ *  prompt. */
+function useSessionFacts(sessionId: string | null | undefined, title: string): SessionFacts {
+  const [facts, setFacts] = useState<SessionFacts>({});
   useEffect(() => {
-    setStart(undefined);
+    setFacts({});
     if (!sessionId) return;
     let live = true;
     fetchSessions()
-      .then((sessions) => { if (live) setStart(sessions.find((s) => s.id === sessionId)?.created_at); })
+      .then((sessions) => {
+        const s = sessions.find((s) => s.id === sessionId);
+        if (live && s) setFacts({ model: s.model, created_at: s.created_at });
+      })
       .catch(() => {});
     return () => { live = false; };
   }, [sessionId, title]);
-  return start;
+  return facts;
 }
 
 export function ChatSessionHeader({
-  title, status, scheduled, liveRuns, onExport, canExport, sessionId,
+  title, status, scheduled, liveRuns, onExport, canExport, sessionId, active, running,
 }: {
   title: string;
   status?: string;
@@ -194,26 +201,40 @@ export function ChatSessionHeader({
   onExport: () => void;
   canExport: boolean;
   sessionId?: string | null;
+  /** The tab is in view: the worktree check polls only then. */
+  active: boolean;
+  /** A turn is running: the worktree check re-reads when it starts or ends. */
+  running: boolean;
 }) {
-  const start = useSessionStart(sessionId, title);
+  const { model, created_at: start } = useSessionFacts(sessionId, title);
+  const host = useHostInfo();
+  const facts = [
+    model,
+    start !== undefined ? startedLabel(start) : "",
+    host?.workspace,
+    host?.branch,
+  ].filter(Boolean);
   return (
     <header className="chat-session-header" data-keep-focus>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] font-semibold">
-          <span className="text-accent">Session{start !== undefined && <> · {startedLabel(start)}</>}</span>
-          {status && <span className="text-muted" role="status">{status}</span>}
-        </div>
-        <h1 className="truncate text-[22px] leading-[1.25] font-bold text-bright" title={title}>{title}</h1>
+      <div className="chat-session-heading">
+        <h1 title={title}>{title}</h1>
+        {(facts.length > 0 || status) && (
+          <p className="chat-session-meta">
+            {facts.join(" · ")}
+            {status && <span role="status">{facts.length > 0 && " · "}{status}</span>}
+          </p>
+        )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="chat-session-actions">
         {(scheduled > 0 || liveRuns > 0) && (
-          <span className="rounded-full border border-line px-2.5 py-1 text-[12px] text-muted">
+          <span className="chat-session-runs">
             {[scheduled > 0 ? `${scheduled} scheduled` : "", liveRuns > 0 ? `${liveRuns} live runs` : ""].filter(Boolean).join(" · ")}
           </span>
         )}
-        <button type="button" className="chat-quiet-action" onClick={onExport} disabled={!canExport}
+        <CheckEvidencePill active={active} running={running} />
+        <button type="button" className="chat-secondary-action" onClick={onExport} disabled={!canExport}
           title={canExport ? "Put /canvas in the composer" : "Clear the composer to draft /canvas"}>
-          <FileOutput size={15} /> Export <code>/canvas</code>
+          <FileOutput size={14} aria-hidden="true" /> Export
         </button>
       </div>
     </header>
