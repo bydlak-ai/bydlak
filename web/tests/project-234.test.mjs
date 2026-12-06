@@ -98,7 +98,7 @@ test('a run group is named after its owning chat, or its plan when the chat is n
     title: 'Scheduled runs · plan #5', meta: 'scheduled · 3 runs · 12h ago', state: 'live', updated: 1700000000000,
   });
   assert.deepEqual(summarizeRunGroup(ended, new Map([['owner', 'Owner chat']]), planOf, now),
-    { title: 'Owner chat', meta: 'scheduled · node #8 · 1 run · 12h ago', state: 'stale', updated: 1699999999997 });
+    { title: 'Owner chat', meta: 'scheduled · step #8 · 1 run · 12h ago', state: 'stale', updated: 1699999999997 });
   assert.equal(summarizeRunGroup(delegated, titles, planOf, now).meta, 'delegated · 1 run · 12h ago');
   assert.equal(summarizeRunGroup(delegated, titles, planOf, now).state, 'idle');
   assert.equal(summarizeRunGroup(delegated, new Map(), planOf, now).title, 'Delegated runs');

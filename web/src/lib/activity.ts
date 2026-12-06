@@ -239,7 +239,7 @@ export function summarizeRunGroup(
   const [first] = group;
   const plan = first.node ? planOf(first.node) : undefined;
   // Before its plan loads (or when it can't), name the node the runs were for.
-  const owner = plan ? `plan #${plan}` : first.node ? `node #${first.node}` : "";
+  const owner = plan ? `plan #${plan}` : first.node ? `step #${first.node}` : "";
   const chatTitle = titles.get(first.chat);
   const updated = Math.max(...group.map(run => run.updated_at));
   const title = chatTitle || `${first.kind === "scheduled" ? "Scheduled" : "Delegated"} runs${owner ? ` · ${owner}` : ""}`;
