@@ -164,14 +164,63 @@ html[data-focus] .chat-king-stamp { display: none; }
   display: flex;
   flex: none;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 10px 16px;
   border-bottom: 1px solid var(--line);
-  padding: 12px var(--chat-gutter);
+  padding: 16px var(--chat-gutter) 14px;
 }
 
-.chat-session-header > :first-child { flex-basis: min(100%, 12rem); }
+.chat-session-heading {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 min(100%, 12rem);
+}
+
+.chat-session-heading h1 {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--size-title);
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-session-meta {
+  color: var(--faint);
+  font: var(--size-meta)/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.chat-session-meta [role="status"] { color: var(--text-2); }
+
+.chat-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chat-session-runs { color: var(--faint); font: var(--size-meta) var(--font-mono); }
+
+.chat-secondary-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 12px;
+  color: var(--text-2);
+  font-size: var(--size-secondary);
+}
+
+.chat-secondary-action:enabled { cursor: pointer; }
+.chat-secondary-action:enabled:hover { border-color: var(--line-strong); color: var(--text); }
+.chat-secondary-action:disabled { opacity: .55; }
 
 .chat-quiet-action {
   display: inline-flex;
@@ -344,3 +393,91 @@ html[data-focus] .chat-king-stamp { display: none; }
 
 .chat-tool-success { display: none; }
 .chat-primary .chat-tool-success { display: block; }.chat-model-group > :first-child:not(:last-child) button svg { display: none; }
+
+/* Thread: the session reads like a page. Content sits on the canvas, turns
+   are separated by space, and only your own message gets a surface. */
+.chat-primary .chat-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  padding-block: 28px 24px;
+}
+
+.chat-thread .chat-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.chat-thread .chat-prose { line-height: 1.6; }
+
+.chat-user {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  margin-inline: calc(-1 * var(--chat-gutter));
+  padding: 4px var(--chat-gutter);
+  background: var(--bg);
+}
+
+.chat-user > :first-child:not(.chat-user-bubble) { align-self: stretch; }
+
+.chat-user-bubble {
+  display: grid;
+  gap: 6px;
+  max-width: 80%;
+  min-width: 0;
+  border-radius: 12px 12px 4px 12px;
+  background: var(--surface);
+  padding: 10px 14px;
+  color: var(--text);
+}
+
+.chat-user-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  color: var(--faint);
+  font-size: var(--size-meta);
+}
+
+.chat-text-action {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--faint);
+  font-size: var(--size-meta);
+  cursor: pointer;
+}
+
+.chat-text-action:hover, .chat-text-action:focus-visible { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-dashed); }
+.chat-text-action:disabled { cursor: default; opacity: .55; text-decoration: none; }
+
+.chat-turn-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-size: var(--size-secondary);
+}
+
+.chat-turn-author svg { width: 18px; height: 18px; }
+.chat-turn-author strong { font-weight: 600; }
+
+/* Answers: tables without an outer frame, rules between rows; links and code
+   in parchment, not amber. */
+.chat-thread table { width: 100%; font-size: 14px; line-height: 1.5; }
+.chat-thread :is(th, td) { border-width: 0; border-bottom: 1px solid var(--line); padding: 9px 14px 9px 0; }
+.chat-thread th { border-bottom-color: var(--line-strong); color: var(--faint); font-size: var(--size-meta); font-weight: 600; padding-block: 8px; }
+.chat-thread td { color: var(--text-2); }
+.chat-thread tbody tr:last-child td { border-bottom: 0; }
+.chat-thread td code { color: var(--text); }
+.chat-thread .chat-prose a.text-accent { color: var(--text-2); text-decoration: none; }
+.chat-thread .chat-prose a.text-accent:hover { color: var(--text); text-decoration: underline; }
