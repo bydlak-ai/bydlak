@@ -96,18 +96,30 @@ button.project-ref { color: var(--text-2); text-decoration: underline; text-deco
 .project-search input { width: 180px; min-width: 0; color: var(--color-text); outline: none; }
 .project-search input::placeholder { color: var(--color-muted); }
 .project-scopes button { padding: 3px 7px; border-radius: 5px; font-size: 13px; }
-.project-scopes button[aria-pressed="true"], .project-skill-option[aria-pressed="true"] { background: var(--selected, var(--color-hover)); color: var(--color-text); border-color: var(--color-line); }
-.project-skills-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px; }
+.project-scopes button[aria-pressed="true"] { background: var(--selected, var(--color-hover)); color: var(--color-text); }
+.project-skill-option[aria-pressed="true"] { background: var(--surface-2); }
+.project-skills-grid { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px 40px; padding-top: 18px; }
 .project-skill-list { flex: 1 1 245px; min-width: 0; }
-.project-skill-detail { flex: 2 1 340px; gap: 14px; }
-.project-skill-detail h2 { font-size: clamp(18px, 2.2vw, 26px); }
-.project-skill-detail h2, .project-skill-option code { color: var(--color-accent); }
-.project-skill-group h2 { display: flex; justify-content: space-between; gap: 8px; padding: 8px 6px 4px; color: var(--color-muted); font-size: 13px; font-weight: 600; }
-.project-skill-option { display: grid; gap: 3px; width: 100%; padding: 8px 10px; text-align: start; border: 1px solid transparent; border-radius: 8px; }
+.project-skill-detail { flex: 2 1 340px; min-width: 0; display: grid; gap: 16px; }
+.project-skill-detail h2 { color: var(--text); font: 700 var(--size-title)/1.25 var(--font-mono); }
+.project-skill-summary { color: var(--text); font-size: var(--size-card-title); line-height: 1.45; }
+.project-skill-option code { color: var(--text); font: 700 var(--size-secondary)/1.5 var(--font-mono); }
+.project-skill-option[aria-pressed="true"] code { color: var(--accent); }
+.project-skill-group h2 { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px 4px; color: var(--text-2); font-size: var(--size-secondary); font-weight: 600; }
+.project-skill-group h2 span { color: var(--faint); font: var(--size-meta) var(--font-mono); }
+.project-skill-option { display: grid; gap: 3px; width: 100%; padding: 8px 10px; text-align: start; border-radius: 8px; }
+.project-skill-actions { gap: 10px; }
+.project-primary, .project-secondary { padding: 8px 16px; border-radius: 8px; font-size: var(--size-secondary); font-weight: 600; }
+.project-page .project-primary { background: var(--accent); color: var(--accent-ink); }
+.project-page .project-primary:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); color: var(--accent-ink); }
+.project-secondary { border: 1px solid var(--line-strong); color: var(--text); }
+.project-skill-ref { display: inline-flex; align-items: center; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text-2); font: var(--size-meta)/1.5 var(--font-mono); }
 .project-skill-preview { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--color-muted); }
-.project-skill-section { padding-top: 9px; border-top: 1px solid var(--color-line); }
-.project-skill-section h3 { margin-bottom: 4px; font: 400 11px/1.4 var(--font-head); text-transform: uppercase; color: var(--color-muted); }
-.project-skill-section ul { padding-inline-start: 18px; list-style: disc; }
+.project-skill-section { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.project-skill-section h3 { color: var(--text-2); font-size: var(--size-secondary); font-weight: 600; }
+.project-skill-section ul { display: grid; gap: 4px; }
+.project-skill-section li { display: flex; gap: 10px; }
+.project-skill-section li::before { content: "→"; color: var(--faint); }
 
 .project-empty { display: grid; gap: 4px; max-width: 560px; padding-top: 14px; color: var(--muted); font-size: var(--size-secondary); line-height: 1.5; }
 .project-empty .project-empty-title { color: var(--text); font-size: var(--size-body); }
