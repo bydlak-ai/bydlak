@@ -83,7 +83,7 @@ function AvailableSkills({ onUseSkill, mentionSkill }: SkillActions) {
         </div>}
       </header>
       {catalog === undefined ? <p className="project-message" role="status">Loading skills…</p>
-        : catalog === "unavailable" ? <div className="project-card project-row">
+        : catalog === "unavailable" ? <div className="project-row project-message">
           <p role="alert">Skills unavailable.</p>
           <button className="project-link" type="button" onClick={() => { setCatalog(undefined); retry(id => id + 1); }}>Retry</button>
         </div>
@@ -101,14 +101,14 @@ function AvailableSkills({ onUseSkill, mentionSkill }: SkillActions) {
               </li>)}</ul>
             </section>)}
           </div>
-          <article className="project-card project-skill-detail">
+          <article className="project-skill-detail">
             <header className="project-row"><h2><code>{selected.name}</code></h2><ScopeBadge skill={selected} />
               {selected.manualOnly && <span className="project-chip">Manual only</span>}
             </header>
-            <p className="project-verbatim">{details.summary || "No description supplied."}</p>
-            {(onUseSkill || mentionSkill) && <div className="project-row">
-              {onUseSkill && <button className="project-ref" type="button" onClick={() => onUseSkill(selected.name)}>Use in a new session</button>}
-              {mentionSkill && <button className="project-ref" type="button" onClick={() => mentionSkill.insert(selected.name)}>Mention in {mentionSkill.title}</button>}
+            <p className="project-verbatim project-skill-summary">{details.summary || "No description supplied."}</p>
+            {(onUseSkill || mentionSkill) && <div className="project-row project-skill-actions">
+              {onUseSkill && <button className="project-primary" type="button" onClick={() => onUseSkill(selected.name)}>Use in a new session</button>}
+              {mentionSkill && <button className="project-secondary" type="button" onClick={() => mentionSkill.insert(selected.name)}>Mention in “{mentionSkill.title}”</button>}
             </div>}
             {details.sections.map(section => <section className="project-skill-section" key={section.label}>
               <h3>{section.label}</h3>
@@ -116,7 +116,7 @@ function AvailableSkills({ onUseSkill, mentionSkill }: SkillActions) {
             </section>)}
             {details.related.length > 0 && <section className="project-skill-section">
               <h3>Related skills</h3>
-              <div className="project-row">{details.related.map(skill => <button key={skillKey(skill)} className="project-ref" type="button"
+              <div className="project-row">{details.related.map(skill => <button key={skillKey(skill)} className="project-skill-ref" type="button"
                 title={`${skill.name} · ${skill.scope === "global" ? "Global" : "This repo"}`}
                 onClick={() => { setScope("all"); setQuery(""); select(skillKey(skill)); }}>{skill.name}</button>)}</div>
             </section>}
