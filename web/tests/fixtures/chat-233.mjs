@@ -166,6 +166,8 @@ export async function chatFixture(root, handleApi = () => false) {
     finish(s) {
       if (!s.active || !s.approved) throw new Error('Fixture turn is not running after approval');
       s.active = false;
+      // The host replays one turn_state row per run: the finished turn's last state.
+      s.events = s.events.filter((e) => !(e.type === 'turn_state' && e.state === 'running')).map((e, seq) => ({ ...e, seq }));
       persist(s, { type: 'assistant', text: s.text });
       persist(s, { type: 'turn_state', state: 'complete' });
       emit(s, 'turn_complete', { final_response: s.text, stop_reason: 'answered', usage: { PromptTokens: 10, CompletionTokens: 10, TotalTokens: 20 } });

@@ -216,8 +216,16 @@ function render(now: number) {
   const root = document.documentElement;
   if (theme !== root.dataset.theme || colors.length === 0) {
     theme = root.dataset.theme ?? "";
-    const style = getComputedStyle(root);
-    colors = PALETTE.map((token) => style.getPropertyValue(token).trim());
+    // Resolve through an element: tokens such as --accent-hover are
+    // color-mix() over other tokens, which a canvas cannot parse.
+    const probe = document.createElement("i");
+    probe.hidden = true;
+    root.append(probe);
+    colors = PALETTE.map((token) => {
+      probe.style.color = `var(${token})`;
+      return getComputedStyle(probe).color;
+    });
+    probe.remove();
   }
   if (system && shown !== system) canvas.dataset.system = shown = system;
   if (canvas.dataset.sparks !== String(sparks.length)) canvas.dataset.sparks = String(sparks.length);
@@ -255,11 +263,12 @@ function oneShot(owner: Element, system: "burst" | "snort", fresh: Particle[]) {
  * The short burst from a ✓ when a live turn is answered or a plan step
  * finishes on screen. Call it only for a live event, never on replay.
  */
-export function completionBurst(origin: Element | null) {
+export function completionBurst(origin: Element | null, at: "center" | "start" = "center") {
   const juice = level();
   if (!origin || juice === "off" || !visible(origin)) return;
   const rect = origin.getBoundingClientRect();
-  oneShot(origin, "burst", burstSparks(rect.left + rect.width / 2, rect.top + rect.height / 2,
+  const x = at === "start" ? rect.left + Math.min(6, rect.width / 2) : rect.left + rect.width / 2;
+  oneShot(origin, "burst", burstSparks(x, rect.top + rect.height / 2,
     motionBudget(juice).burst, performance.now(), Math.random));
 }
 

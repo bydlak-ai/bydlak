@@ -5,6 +5,7 @@ import {
   conditionMet, conditionOutput, groupActivityRuns, isRunning, nodeStatus, planCounts, planOrder, runAttempt, runState,
   splitPlanTitle, summarizeRunGroup, timeAgo, useActivityFeed, watchFacts, type NodeStatus,
 } from "@/lib/activity";
+import { completionBurst } from "@/lib/chatMotion";
 import "./projectView.css";
 
 interface ActivityProps {
@@ -112,14 +113,28 @@ function Counts({ nodes }: { nodes: PlanNode[] }) {
   </Fragment>)}</span>;
 }
 
-function PlanBlock({ plan, chatTitle, onOpenChat, onOpenPlan }: {
+function PlanBlock({ plan, seen, chatTitle, onOpenChat, onOpenPlan }: {
   plan: Plan;
+  /** Each step's status as last rendered, kept by the view across plan reloads. */
+  seen: Map<number, NodeStatus>;
   chatTitle?: string;
   onOpenChat: (chat: string) => void;
   onOpenPlan?: (node: number) => void;
 }) {
   const nodes = planOrder(plan.nodes);
   const { title, source } = splitPlanTitle(plan.title || nodes[0]?.goal || "");
+  // A step that turns done while Night watch is on screen gets one short
+  // burst from its ✓; a step seen for the first time only records its status.
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    let finished: number | undefined;
+    for (const node of nodes) {
+      const was = seen.get(node.node), now = nodeStatus(node.status);
+      if (was !== undefined && was !== "done" && now === "done") finished ??= node.node;
+      seen.set(node.node, now);
+    }
+    if (finished !== undefined) completionBurst(list.current?.querySelector(`li[data-node="${finished}"] .project-plan-glyph`) ?? null);
+  });
   if (nodes.length === 1) {
     const [node] = nodes;
     const body = <>
@@ -146,7 +161,7 @@ function PlanBlock({ plan, chatTitle, onOpenChat, onOpenPlan }: {
       </div>
       <Counts nodes={nodes} />
     </div>
-    <ol className="project-plan-nodes">
+    <ol ref={list} className="project-plan-nodes">
       {nodes.map(node => {
         const status = nodeStatus(node.status);
         const outcome = status === "failed" || status === "cancelled"
@@ -157,7 +172,7 @@ function PlanBlock({ plan, chatTitle, onOpenChat, onOpenPlan }: {
           <span className="project-plan-line"><span className="sr-only">{status}: </span>{node.goal}</span>
           {outcome && <span className="project-plan-outcome">{outcome}</span>}
         </>;
-        return <li key={node.node} data-status={status}>
+        return <li key={node.node} data-node={node.node} data-status={status}>
           {onOpenPlan ? <button type="button" title={node.goal} onClick={() => onOpenPlan(node.node)}>{body}</button> : <div title={node.goal}>{body}</div>}
         </li>;
       })}
@@ -175,6 +190,7 @@ function StandingEmpty() {
 export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: ActivityProps) {
   const feed = useActivityFeed();
   const activity = feed.status === "ready" ? feed.activity : undefined;
+  const seenNodes = useRef(new Map<number, NodeStatus>());
   const running = activity?.runs.filter(isRunning).length;
   const busy = useRef(onBusy);
   busy.current = onBusy;
@@ -259,7 +275,7 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
       ) : (
         <div className="project-watch-grid">
           {shownPlans.length > 0 && <Section title="Plans" className="project-plans">
-            {shownPlans.map(plan => <PlanBlock key={plan.plan} plan={plan} chatTitle={plan.chat ? titles.get(plan.chat) : undefined}
+            {shownPlans.map(plan => <PlanBlock key={plan.plan} plan={plan} seen={seenNodes.current} chatTitle={plan.chat ? titles.get(plan.chat) : undefined}
               onOpenChat={onOpenChat} onOpenPlan={onOpenPlan} />)}
           </Section>}
           <div className="project-side">

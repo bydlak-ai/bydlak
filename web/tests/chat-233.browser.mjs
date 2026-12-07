@@ -18,6 +18,7 @@ const firstDraft = 'Keep this draft in pane one';
 const before = 'Stream before close';
 const after = 'Received while closed; received after reopening; finished while closed.';
 let fixture, chrome, cdp, chromeLog = '', phase = 'build';
+const settings = { focus: false, juice: 'wild' };
 const pending = new Map(), exceptions = [];
 let id = 0;
 
@@ -85,7 +86,7 @@ try {
   const build = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', output], { cwd: web, encoding: 'utf8', timeout: 120000 });
   if (build.status !== 0) throw new Error(`Vite build failed: ${build.error ?? ''}\n${build.stdout ?? ''}\n${build.stderr ?? ''}`);
   fixture = await chatFixture(output, ({ pathname, json }) => {
-    if (pathname === '/api/settings') { json({ focus: false, juice: 'wild' }); return true; }
+    if (pathname === '/api/settings') { json(settings); return true; }
     if (pathname === '/api/commands') { json({ commands: [{ name: 'fixture', description: 'Fixture command' }] }); return true; }
     return false;
   });
@@ -120,15 +121,23 @@ try {
     const request = window.requestAnimationFrame.bind(window);
     const ctx = CanvasRenderingContext2D.prototype;
     const clear = ctx.clearRect, fill = ctx.fill, send = WebSocket.prototype.send;
-    window.motionProbe = { frames: [], writes: [], colors: new Set(), fills: 0 };
-    let draws = 0;
+    window.motionProbe = {
+      frames: [], writes: [], colors: new Set(), fills: 0, maxFrame: 0,
+      bySystem: { drift: 0, work: 0, burst: 0, snort: 0 }, starts: { drift: 0, work: 0, burst: 0, snort: 0 },
+    };
+    let draws = 0, inFrame = 0, last = '';
     ctx.clearRect = function (...args) {
-      if (this.canvas.matches('.wild-motion-canvas')) draws++;
+      if (this.canvas.matches('.wild-motion-canvas')) { draws++; inFrame = 0; }
       return clear.apply(this, args);
     };
     ctx.fill = function (...args) {
       if (this.canvas.matches('.wild-motion-canvas')) {
+        const system = this.canvas.dataset.system;
         motionProbe.fills++;
+        motionProbe.bySystem[system]++;
+        if (system !== last) motionProbe.starts[system]++;
+        last = system;
+        motionProbe.maxFrame = Math.max(motionProbe.maxFrame, ++inFrame);
         if (this.globalAlpha > 0) motionProbe.colors.add(this.fillStyle);
       }
       return fill.apply(this, args);
@@ -153,29 +162,42 @@ try {
   const canvas = '.wild-motion-canvas';
   const query = (selector) => `document.querySelector(${JSON.stringify(selector)})`;
   const idle = `!${query(canvas + ':not([hidden])')} && !${query('.chat-motion-ghost')}`;
+  // Only the ambient New session drift, or nothing: no work, burst or snort.
+  const ambient = `(!${query(canvas + ':not([hidden])')} || ${query(canvas)}.dataset.system === 'drift') && !${query('.chat-motion-ghost')}`;
+  const effects = `(motionProbe.bySystem.work + motionProbe.bySystem.burst + motionProbe.bySystem.snort)`;
   const snort = () => evaluate(`${query(king)}.click()`);
   await wait('mascot button is present', `!!${query(king)}`);
-  assert.equal(await evaluate('motionProbe.fills'), 0, 'hydration must not animate');
+  await wait('New session drift rises inside the pane', `${query(canvas)}?.dataset.system === 'drift' && ${query(canvas)}.hasAttribute('data-in-pane') && motionProbe.bySystem.drift > 0`);
+  assert.equal(await evaluate(effects), 0, 'hydration plays nothing but the ambient drift');
   await tabTo(king);
   await key('Enter');
-  await wait('snort paints particles and hops', `motionProbe.fills > 0 && ${query(king)}.getAnimations().length === 1`);
+  await wait('snort paints particles and hops', `motionProbe.bySystem.snort > 0 && ${query(king)}.getAnimations().length === 1`);
   assert.equal(await evaluate(`document.querySelectorAll('${canvas}').length`), 1);
   assert.equal(await evaluate(`getComputedStyle(${query(canvas)}).pointerEvents`), 'none');
+  for (let i = 0; i < 4; i++) await snort();
+  await wait('snort spam settles back to the drift', `${query(canvas)}.dataset.system === 'drift'`);
+  assert.ok(await evaluate('motionProbe.maxFrame') <= 24, 'drift plus snort dust stay within 24 sparks');
   await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
-  await wait('live reduced-motion cancels snort', `${idle} && ${query(king)}.getAnimations().length === 0 && document.documentElement.dataset.juice === 'off'`);
+  await wait('live reduced-motion cancels snort and drift', `${idle} && ${query(king)}.getAnimations().length === 0 && document.documentElement.dataset.juice === 'off'`);
   const beforeOff = await evaluate('motionProbe.fills');
   await snort();
+  await delay(300);
+  assert.equal(await evaluate('motionProbe.fills'), beforeOff, 'nothing draws under reduced motion');
+  const snortsOff = await evaluate('motionProbe.bySystem.snort');
   await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
-  await wait('reduced motion lifted', `document.documentElement.dataset.juice === 'wild'`);
-  assert.equal(await evaluate('motionProbe.fills'), beforeOff, 'off work must not play after preferences change');
+  await wait('reduced motion lifted and the drift resumes', `document.documentElement.dataset.juice === 'wild' && ${query(canvas)}.dataset.system === 'drift'`);
+  assert.equal(await evaluate('motionProbe.bySystem.snort'), snortsOff, 'off work must not play after preferences change');
   await snort();
-  await wait('visible snort restarted', `!!${query(canvas + ':not([hidden])')}`);
+  await wait('visible snort restarted', `motionProbe.bySystem.snort > ${snortsOff}`);
   await evaluate(`Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`);
   await wait('hidden cancels current effects', `${idle} && ${query(king)}.getAnimations().length === 0`);
+  const snortsHidden = await evaluate('motionProbe.bySystem.snort');
   await snort();
   await evaluate(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))`);
-  assert.equal(await evaluate(idle), true, 'hidden work must not replay on return');
-  observe('Keyboard snort, single non-interactive canvas, live reduced-motion and visibility cancellation');
+  await wait('the drift resumes on return', `${query(canvas)}.dataset.system === 'drift' && !${query(canvas)}.hidden`);
+  assert.equal(await evaluate('motionProbe.bySystem.snort'), snortsHidden, 'hidden work must not replay on return');
+  assert.equal(await evaluate(`${query(king)}.getAnimations().length`), 0);
+  observe('Ambient drift, keyboard snort, single non-interactive canvas, live reduced-motion and visibility cancellation');
   await tabTo('button[aria-label="New session"]');
   await key('Enter');
   await until('second session', () => fixture.sessions.size === 2);
@@ -199,12 +221,11 @@ try {
   const intents = () => fixture.frames.filter(({ frame }) => frame.type === 'intent');
   assert.equal(intents().length, 0, 'draft must not send');
   const forestBottom = await evaluate(`document.querySelector('#${right} .chat-forest').getBoundingClientRect().bottom`);
-  const beforeSend = await evaluate('motionProbe.fills');
   await key('Enter', 0, true);
   const session = await until('prompt reached fixture', () => [...fixture.sessions.values()].find((s) => s.title === prompt));
   assert.equal(session.id, 'session-3', 'send belongs to the new split session');
   assert.deepEqual(await evaluate('motionProbe.writes'), [{ ghost: false }], 'transport precedes the launch');
-  await wait('first accepted send launched', `motionProbe.fills > ${beforeSend} && !!document.querySelector('#${right} .chat-motion-ghost')`);
+  await wait('first accepted send launched', `!!document.querySelector('#${right} .chat-motion-ghost')`);
   assert.ok(await evaluate(`document.querySelector('#${right} .chat-composer').getAnimations().length > 0`), 'composer is gliding');
   assert.equal(await evaluate(`document.querySelector('#${right} .chat-forest').getBoundingClientRect().bottom`), forestBottom);
   assert.equal(await evaluate('typeof document.startViewTransition'), 'function');
@@ -216,7 +237,11 @@ try {
   await until('approval received', () => session.approved);
   await wait('approval prompt dismissed', `!(${text('Fixture requests approval')}) && !!document.querySelector('#${right} button[aria-label="Stop"]')`);
   assert.deepEqual(intents().map(({ frame }) => frame.intent).at(-1), { kind: 'approval_response', data: approval });
-  observe(`y acknowledged ${approval.request_id} with approved=true; turn still running`);
+  await wait('working sparks rise from the message box', `${query(canvas)}.dataset.system === 'work' && !${query(canvas)}.hasAttribute('data-in-pane')`);
+  const working = await evaluate('motionProbe.bySystem.work');
+  await wait('working sparks keep rising', `motionProbe.bySystem.work > ${working} && ${query(canvas)}.dataset.system === 'work'`);
+  assert.equal(await evaluate('motionProbe.starts.burst'), 0, 'no burst while the turn runs');
+  observe(`y acknowledged ${approval.request_id} with approved=true; turn still running with working sparks`);
 
   const liveTab = `${tabs}[aria-controls="${right}"]`;
   async function closeRunning() {
@@ -255,8 +280,9 @@ try {
   await wait('completed session no longer marked live', `!document.querySelector('${row} .shell-session-live')`);
   const replay = `GET /api/sessions/${session.id}/events`;
   const priorReads = fixture.requests.filter((r) => r === replay).length;
-  await wait('no decorative work before replay', idle);
-  const beforeReplay = await evaluate('motionProbe.fills');
+  await wait('no decorative work before replay', ambient);
+  const beforeReplay = await evaluate(effects);
+  assert.equal(await evaluate('motionProbe.starts.burst'), 0, 'a turn finished off screen has no burst');
   await reopen();
   await wait('persisted transcript contains all deltas', `${text(before)} && ${text(after)}`);
   assert.equal(await evaluate(`document.querySelector('${panels}').innerText.split(/\\nYou\\n/).length - 1`), 1, 'one user message in the transcript');
@@ -272,7 +298,9 @@ try {
   assert.deepEqual(intents().map(({ frame }) => frame.intent.kind), ['prompt', 'approval_response']);
   assert.deepEqual(fixture.errors, []);
   assert.deepEqual(exceptions, []);
-  assert.equal(await evaluate('motionProbe.fills'), beforeReplay, 'transcript replay must not paint');
+  await delay(300);
+  assert.equal(await evaluate(effects), beforeReplay, 'transcript replay must not paint');
+  assert.equal(await evaluate('motionProbe.starts.burst'), 0, 'replay must not burst');
   assert.equal(await evaluate(idle), true);
   observe('After completion off-tab, replay restored output without duplicate transport or animation');
 
@@ -288,7 +316,12 @@ try {
   await wait('slash list folds independently', `!!document.querySelector('#${narrow} .chat-command-inline.chat-motion-ghost')`);
   assert.equal(await evaluate(`!!document.querySelector('#${narrow} .chat-session-header')`), true);
   assert.equal(await evaluate(`document.querySelector('#${narrow} textarea').value`), '');
-  await wait('launch ended', idle);
+  await wait('launch ended', `!${query('.chat-motion-ghost')}`);
+  await wait('slash approval shown', text('Fixture requests approval'));
+  await key('y');
+  const slash = await until('slash turn approved', () => [...fixture.sessions.values()].find((s) => s.title === '/fixture' && s.approved));
+  await wait('working sparks during the slash turn', `${query(canvas)}.dataset.system === 'work'`);
+  await delay(1000);
   const metrics = await evaluate(`(() => {
     const frames = motionProbe.frames;
     const gaps = frames.slice(1).map(([time], i) => time - frames[i][0]).sort((a,b) => a-b);
@@ -296,8 +329,43 @@ try {
     return { frames: frames.length, gapP95ms: p95(gaps), drawP95ms: p95(frames.map(f => f[1]).sort((a,b) => a-b)), colors: [...motionProbe.colors] };
   })()`);
   assert.ok(metrics.frames >= 12, JSON.stringify(metrics));
-  assert.ok(metrics.colors.length >= 4, 'send particles use distinct theme tokens');
-  observe(`Narrow slash-open launch without View Transitions; measured ${JSON.stringify(metrics)}`);
+  assert.ok(metrics.colors.length >= 2, 'sparks use the accent tokens');
+  assert.equal(await evaluate('motionProbe.starts.burst'), 0);
+  fixture.delta(slash, 'Slash answer.');
+  fixture.finish(slash);
+  await wait('answered end line', `document.querySelector('#${narrow} .chat-turn-end')?.innerText.includes('Answered')`);
+  await wait('completion burst on the live answer', 'motionProbe.starts.burst === 1');
+  await wait('burst ends and nothing keeps running', idle);
+  const burstFills = await evaluate('motionProbe.bySystem.burst');
+  await delay(700);
+  assert.equal(await evaluate('motionProbe.bySystem.burst'), burstFills, 'the burst never loops');
+  assert.equal(await evaluate('motionProbe.starts.burst'), 1, 'the burst plays once');
+  assert.ok(await evaluate('motionProbe.maxFrame') <= 24, 'never more than 24 sparks on screen');
+  observe(`Narrow slash-open launch without View Transitions; working sparks until a single completion burst; measured ${JSON.stringify({ ...metrics, maxFrame: await evaluate('motionProbe.maxFrame') })}`);
+  assert.deepEqual(fixture.errors, []);
+  assert.deepEqual(exceptions, []);
+
+  phase = 'focus mode';
+  settings.focus = true;
+  await evaluate(`localStorage.setItem('bydlak.motion', JSON.stringify({ focus: true, juice: 'wild' }))`);
+  await command('Emulation.clearDeviceMetricsOverride');
+  await command('Page.navigate', { url: fixture.origin });
+  await wait('new-session screen in Focus', `document.documentElement.dataset.juice === 'off' && [...document.querySelectorAll('${panels} h1')].some(h => h.textContent === 'What’s the job?')`);
+  const focused = await focusedComposer();
+  await input('Focus turn');
+  await key('Enter');
+  await wait('Focus approval shown', text('Fixture requests approval'));
+  await key('y');
+  const quiet = await until('Focus turn approved', () => [...fixture.sessions.values()].find((s) => s.title === 'Focus turn' && s.approved));
+  await wait('Focus turn working', `!!document.querySelector('#${focused} .chat-composer-working-dot')`);
+  assert.deepEqual(await evaluate(`(() => { const dot = document.querySelector('#${focused} .chat-composer-working-dot'); const ring = getComputedStyle(dot, '::after'); return [dot.classList.contains('ember'), ring.display, getComputedStyle(dot).animationName]; })()`),
+    [true, 'none', 'none'], 'Focus keeps a steady live dot');
+  fixture.finish(quiet);
+  await wait('Focus answered', `document.querySelector('#${focused} .chat-turn-end')?.innerText.includes('Answered')`);
+  await delay(400);
+  assert.equal(await evaluate('motionProbe.fills'), 0, 'Focus draws no drift, sparks or burst');
+  assert.equal(await evaluate(`document.querySelector('#${focused} .chat-composer').getAnimations().length`), 0);
+  observe('Focus mode: no drift, working sparks or completion burst; the live dot holds still');
   assert.deepEqual(fixture.errors, []);
   assert.deepEqual(exceptions, []);
 } catch (error) {

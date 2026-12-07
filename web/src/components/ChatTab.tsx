@@ -49,7 +49,7 @@ import {
   type SessionSummary,
 } from "@/lib/api";
 import { liveContext, replayContext, type ProjectedContext } from "@/lib/contextLabel";
-import { acceptedChatSend, cancelChatMotion, holdSparks } from "@/lib/chatMotion";
+import { acceptedChatSend, cancelChatMotion, completionBurst, holdSparks } from "@/lib/chatMotion";
 import { notifyRunComplete } from "@/lib/notify";
 import {
   blobBase64,
@@ -76,6 +76,7 @@ import {
   chatReducer,
   initialChatState,
   replayToItems,
+  turnEnd,
   type BranchAnchor,
   type TranscriptItem,
 } from "@/lib/transcript";
@@ -730,6 +731,16 @@ export function ChatTab({
         if (it.kind === "user" || it.kind === "interrupted" || it.kind === "error") break;
       }
       notifyRunComplete(null, finalText);
+      // A turn answered while you watch gets one short burst from its ✓.
+      let start = items.length;
+      while (start > 0 && items[start - 1].kind !== "user") start--;
+      if (turnEnd(items.slice(start), true)?.end.kind === "answered") {
+        const turn = rootRef.current?.querySelector(".chat-thread > .chat-turn:last-child");
+        const checks = turn?.querySelectorAll('.chat-work-glyph[data-state="done"]');
+        const check = checks?.[checks.length - 1];
+        if (check) completionBurst(check);
+        else completionBurst(turn?.querySelector(".chat-turn-end-state") ?? null, "start");
+      }
     }
     wasTurnActive.current = chat.turnActive;
   }, [chat.turnActive]);
