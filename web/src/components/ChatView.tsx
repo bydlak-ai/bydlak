@@ -327,7 +327,7 @@ function WorkGroup({
       >
         <ChevronDown size={14} aria-hidden="true" className={`chat-work-chevron ${open ? "" : "-rotate-90"}`} />
         {working ? (
-          <span className="chat-work-ember" aria-hidden="true" />
+          <span className="chat-work-ember ember" aria-hidden="true" />
         ) : (
           <span className="chat-work-glyph" data-state={stopped ? "stopped" : settled ? "done" : "running"} aria-hidden="true">
             {stopped ? "–" : settled ? "✓" : "…"}

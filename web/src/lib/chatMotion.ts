@@ -1,8 +1,11 @@
 import { getHostPreferences, subscribeHostPreferences } from "./hostSettings";
-import { particleAt, type Particle } from "./motionParticles";
+import {
+  burstSparks, driftSpark, motionBudget, owningSystem, particleAt, sparkRoom, workSpark,
+  MAX_SPARKS, type MotionSystem, type Particle,
+} from "./motionParticles";
 
-const MAX_PARTICLES = 192;
-const PALETTE = ["--accent", "--accent-hover", "--danger", "--text", "--muted"];
+// Index = Particle.color.
+const PALETTE = ["--accent", "--accent-hover", "--text", "--muted"];
 let canvas: HTMLCanvasElement | undefined;
 let context: CanvasRenderingContext2D | null = null;
 let frame: number | null = null;
@@ -10,7 +13,12 @@ let width = 0, height = 0, scale = 0;
 let theme = "";
 let colors: string[] = [];
 let generation = 0;
-const particles: (Particle & { pane: HTMLElement })[] = [];
+let shown: MotionSystem | null = null;
+
+type Spark = Particle & { owner: Element; system: MotionSystem };
+type Emitter = { owner: HTMLElement; kind: "drift" | "work"; since: number; next: number };
+const sparks: Spark[] = [];
+const emitters: Emitter[] = [];
 const animations = new Map<Animation, { pane: HTMLElement; target: HTMLElement | SVGElement; cleanup?: () => void }>();
 
 function level() {
@@ -19,7 +27,12 @@ function level() {
 
 function clear() {
   context?.clearRect(0, 0, width, height);
-  if (canvas) canvas.hidden = true;
+  if (canvas) {
+    canvas.hidden = true;
+    delete canvas.dataset.system;
+    delete canvas.dataset.sparks;
+  }
+  shown = null;
 }
 
 function removeAnimation(animation: Animation) {
@@ -29,52 +42,154 @@ function removeAnimation(animation: Animation) {
   entry?.cleanup?.();
 }
 
+/** Drop everything on screen. Held emitters stay registered and start again on `kick`. */
 function cancelAll() {
   generation++;
   if (frame !== null) cancelAnimationFrame(frame);
   frame = null;
-  particles.length = 0;
+  sparks.length = 0;
   clear();
   for (const animation of animations.keys()) removeAnimation(animation);
+}
+
+function kick() {
+  if (frame === null && level() !== "off" && (emitters.length > 0 || sparks.length > 0) && ensureCanvas()) {
+    frame = requestAnimationFrame(render);
+  }
 }
 
 export function initChatMotion() {
   let juice = getHostPreferences().effectiveJuice;
   subscribeHostPreferences(() => {
     const next = getHostPreferences().effectiveJuice;
-    if (juice !== next) cancelAll();
+    if (juice !== next) {
+      cancelAll();
+      kick();
+    }
     juice = next;
   });
-  document.addEventListener("visibilitychange", cancelAll);
+  // A hidden tab pauses everything; an ambient effect resumes on return, a
+  // one-shot that was cut short does not replay.
+  const restart = () => { cancelAll(); kick(); };
+  document.addEventListener("visibilitychange", restart);
   window.addEventListener("pagehide", cancelAll);
-  window.addEventListener("resize", cancelAll);
+  window.addEventListener("resize", restart);
 }
 
 export function cancelChatMotion(pane: HTMLElement) {
   for (const [animation, entry] of animations) {
     if (entry.pane === pane) removeAnimation(animation);
   }
-  for (let i = particles.length - 1; i >= 0; i--) {
-    if (particles[i].pane === pane) particles.splice(i, 1);
-  }
-  if (particles.length === 0 && frame !== null) {
-    cancelAnimationFrame(frame);
-    frame = null;
-    clear();
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    if (pane.contains(sparks[i].owner)) sparks.splice(i, 1);
   }
 }
 
-function visible(element: HTMLElement | SVGElement) {
+/**
+ * Keep an ambient emitter running for `owner` until the returned release is
+ * called: "drift" on the New session screen, "work" while a turn runs. Only
+ * one emitter draws at a time (work before drift, newest first).
+ */
+export function holdSparks(owner: HTMLElement, kind: "drift" | "work"): () => void {
+  const emitter: Emitter = { owner, kind, since: performance.now(), next: 0 };
+  emitters.push(emitter);
+  kick();
+  return () => {
+    const i = emitters.indexOf(emitter);
+    if (i >= 0) emitters.splice(i, 1);
+  };
+}
+
+function visible(element: Element) {
   return element.isConnected && !element.closest("[hidden]") && element.getClientRects().length > 0;
+}
+
+function ensureCanvas() {
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.className = "wild-motion-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.hidden = true;
+    context = canvas.getContext("2d");
+    if (context) document.body.append(canvas);
+  }
+  return context !== null;
+}
+
+function activeEmitter(): Emitter | undefined {
+  const budget = motionBudget(level());
+  let pick: Emitter | undefined;
+  for (const emitter of emitters) {
+    if (budget[emitter.kind] === 0 || !visible(emitter.owner)) continue;
+    if (!pick || (emitter.kind === "work") > (pick.kind === "work") ||
+      (emitter.kind === pick.kind && emitter.since >= pick.since)) pick = emitter;
+  }
+  return pick;
+}
+
+function newestOneShot(): Spark | undefined {
+  let pick: Spark | undefined;
+  for (const spark of sparks) {
+    if ((spark.system === "burst" || spark.system === "snort") && (!pick || spark.born >= pick.born)) pick = spark;
+  }
+  return pick;
+}
+
+function emit(emitter: Emitter, now: number) {
+  const budget = motionBudget(level());
+  if (now < emitter.next) return;
+  const alive = sparks.reduce((n, s) => n + (s.system === emitter.kind ? 1 : 0), 0);
+  if (sparkRoom(alive, 1, budget[emitter.kind]) === 0 || sparkRoom(sparks.length, 1) === 0) return;
+  if (emitter.kind === "drift") {
+    const rect = emitter.owner.getBoundingClientRect();
+    sparks.push({ ...driftSpark(rect, now, Math.random), owner: emitter.owner, system: "drift" });
+    emitter.next = now + 320;
+  } else {
+    const composer = emitter.owner.querySelector(".chat-composer") ?? emitter.owner;
+    const rect = composer.getBoundingClientRect();
+    sparks.push({ ...workSpark(rect, now, Math.random), owner: emitter.owner, system: "work" });
+    emitter.next = now + (budget.work > 2 ? 520 : 900);
+  }
 }
 
 function render(now: number) {
   frame = null;
   if (level() === "off" || !context || !canvas) { cancelAll(); return; }
+  const states = new Map<Spark, NonNullable<ReturnType<typeof particleAt>>>();
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const state = particleAt(sparks[i], now);
+    if (state) states.set(sparks[i], state);
+    else sparks.splice(i, 1);
+  }
+  const oneShot = newestOneShot();
+  const emitter = oneShot ? undefined : activeEmitter();
+  const system = owningSystem(oneShot?.system ?? null, emitter ? [emitter.kind] : []);
+  if (emitter) {
+    const before = sparks.length;
+    emit(emitter, now);
+    for (const spark of sparks.slice(before)) states.set(spark, particleAt(spark, now)!);
+  }
+  if (sparks.length === 0) {
+    if (!emitter) { clear(); return; }
+    frame = requestAnimationFrame(render);
+    return;
+  }
+
+  // The New session drift and the bison's snort sit behind the hero, inside
+  // the pane under its forest; work and bursts draw over the page.
+  const paneOwner = system === "drift" ? emitter?.owner
+    : system === "snort" ? oneShot?.owner.closest<HTMLElement>(".chat-primary") : null;
+  const host = paneOwner ?? document.body;
+  if (canvas.parentElement !== host) {
+    if (paneOwner) paneOwner.prepend(canvas);
+    else document.body.append(canvas);
+  }
+  canvas.toggleAttribute("data-in-pane", host !== document.body);
+  const box = host === document.body ? { left: 0, top: 0, width: innerWidth, height: innerHeight } : host.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  if (width !== innerWidth || height !== innerHeight || scale !== dpr) {
-    width = innerWidth;
-    height = innerHeight;
+  if (width !== box.width || height !== box.height || scale !== dpr) {
+    width = box.width;
+    height = box.height;
     scale = dpr;
     canvas.width = Math.ceil(width * scale);
     canvas.height = Math.ceil(height * scale);
@@ -86,55 +201,54 @@ function render(now: number) {
     const style = getComputedStyle(root);
     colors = PALETTE.map((token) => style.getPropertyValue(token).trim());
   }
+  if (system && shown !== system) canvas.dataset.system = shown = system;
+  if (canvas.dataset.sparks !== String(sparks.length)) canvas.dataset.sparks = String(sparks.length);
+  canvas.hidden = false;
   context.clearRect(0, 0, width, height);
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    const state = particleAt(p, now);
-    if (!state) { particles.splice(i, 1); continue; }
+  for (const spark of sparks) {
+    const state = states.get(spark);
+    if (!state) continue;
     context.globalAlpha = state.alpha;
-    context.fillStyle = colors[p.color];
+    context.fillStyle = colors[spark.color];
     context.beginPath();
-    context.arc(state.x, state.y, state.radius, 0, Math.PI * 2);
+    context.arc(state.x - box.left, state.y - box.top, state.radius, 0, Math.PI * 2);
     context.fill();
   }
-  if (particles.length > 0) frame = requestAnimationFrame(render);
-  else canvas.hidden = true;
+  frame = requestAnimationFrame(render);
 }
 
-type Burst = "send" | "breath" | "dust";
-function burst(pane: HTMLElement, kind: Burst, x: number, y: number) {
-  const juice = level();
-  if (juice === "off") return;
-  if (!canvas) {
-    canvas = document.createElement("canvas");
-    canvas.className = "wild-motion-canvas";
-    canvas.setAttribute("aria-hidden", "true");
-    canvas.hidden = true;
-    context = canvas.getContext("2d");
-    if (context) document.body.append(canvas);
-  }
-  if (!context) return;
-  const count = kind === "send" ? 26 : kind === "breath" ? 14 : 9;
-  const born = performance.now();
-  const end = Math.min(MAX_PARTICLES, particles.length + (juice === "calm" ? Math.ceil(count / 3) : count));
-  const r = Math.random;
-  for (let i = 0; particles.length < end; i++) {
-    const angle = r() * 2 * Math.PI;
-    const speed = 80 + r() * 190;
-    particles.push({
-      pane, x: x + (kind === "dust" ? (r() - .5) * 28 : 0), y, born,
-      vx: kind === "send" ? Math.cos(angle) * speed : kind === "breath" ? 75 + r() * 120 : (r() - .45) * 120,
-      vy: kind === "send" ? Math.sin(angle) * speed - 35 : kind === "breath" ? (r() - .7) * 65 : -30 - r() * 65,
-      gravity: kind === "send" ? 410 : 35,
-      life: 360 + r() * 310,
-      radius: kind === "send" ? 1.5 + r() * 2.5 : 3 + r() * 5,
-      opacity: kind === "send" ? .94 : .32,
-      color: kind === "send" ? i % 4 : kind === "breath" ? 3 : 4,
-      puff: kind !== "send",
+/**
+ * Start a one-shot: the sparks of whatever was running fade out fast, and the
+ * oldest make room if the new effect would pass the cap.
+ */
+function oneShot(owner: Element, system: "burst" | "snort", fresh: Particle[]) {
+  if (fresh.length === 0 || !ensureCanvas()) return;
+  const now = performance.now();
+  for (const spark of sparks) {
+    if (spark.system === system) continue;
+    const state = particleAt(spark, now);
+    if (!state) continue;
+    Object.assign(spark, {
+      x: state.x, y: state.y, born: now, life: 280, opacity: state.alpha,
+      fade: "out", sway: 0, vx: spark.vx / 2, vy: spark.vy / 2, gravity: 0,
     });
   }
-  canvas.hidden = false;
-  frame ??= requestAnimationFrame(render);
+  const overflow = sparks.length + fresh.length - MAX_SPARKS;
+  if (overflow > 0) sparks.splice(0, overflow);
+  for (const particle of fresh.slice(0, MAX_SPARKS)) sparks.push({ ...particle, owner, system });
+  kick();
+}
+
+/**
+ * The short burst from a ✓ when a live turn is answered or a plan step
+ * finishes on screen. Call it only for a live event, never on replay.
+ */
+export function completionBurst(origin: Element | null) {
+  const juice = level();
+  if (!origin || juice === "off" || !visible(origin)) return;
+  const rect = origin.getBoundingClientRect();
+  oneShot(origin, "burst", burstSparks(rect.left + rect.width / 2, rect.top + rect.height / 2,
+    motionBudget(juice).burst, performance.now(), Math.random));
 }
 
 function play(pane: HTMLElement, target: HTMLElement | SVGElement | null, frames: Keyframe[], options: KeyframeAnimationOptions, cleanup?: () => void) {
@@ -149,24 +263,30 @@ function play(pane: HTMLElement, target: HTMLElement | SVGElement | null, frames
   };
 }
 
-function shake(pane: HTMLElement, power: number) {
-  if (level() !== "wild") return;
-  play(pane, document.getElementById("root"), [
-    { translate: "none" }, { translate: `${power}px -1px` }, { translate: `${-power}px 1px` },
-    { translate: "1px 0" }, { translate: "none" },
-  ], { duration: 230, easing: "ease-out" });
-}
-
+/** The bison's snort: a hop, a breath from the snout and dust under the hooves. */
 export function snort(king: HTMLElement) {
   const pane = king.closest<HTMLElement>(".chat-primary");
-  if (!pane || level() === "off" || !visible(king)) return;
+  const juice = level();
+  if (!pane || juice === "off" || !visible(king)) return;
   const rect = king.getBoundingClientRect();
-  burst(pane, "breath", rect.left + rect.width * .975, rect.top + rect.height * .27);
-  burst(pane, "dust", rect.left + rect.width * .32, rect.bottom - 4);
-  burst(pane, "dust", rect.left + rect.width * .72, rect.bottom - 4);
-  play(pane, king, [{ translate: "none" }, { translate: level() === "wild" ? "0 -10px" : "0 -4px" }, { translate: "none" }],
+  const total = motionBudget(juice).snort;
+  const dust = Math.floor(total / 4);
+  const breath = total - dust * 2;
+  const r = Math.random, born = performance.now();
+  const puff = (x: number, y: number, kind: "breath" | "dust"): Particle => ({
+    x: x + (kind === "dust" ? (r() - .5) * 28 : 0), y, born,
+    vx: kind === "breath" ? 75 + r() * 120 : (r() - .45) * 120,
+    vy: kind === "breath" ? (r() - .7) * 65 : -30 - r() * 65,
+    gravity: 35, life: 360 + r() * 310, radius: 3 + r() * 5, opacity: .32,
+    color: kind === "breath" ? 2 : 3, puff: true,
+  });
+  oneShot(king, "snort", [
+    ...Array.from({ length: breath }, () => puff(rect.left + rect.width * .975, rect.top + rect.height * .27, "breath")),
+    ...Array.from({ length: dust }, () => puff(rect.left + rect.width * .32, rect.bottom - 4, "dust")),
+    ...Array.from({ length: dust }, () => puff(rect.left + rect.width * .72, rect.bottom - 4, "dust")),
+  ]);
+  play(pane, king, [{ translate: "none" }, { translate: juice === "wild" ? "0 -10px" : "0 -4px" }, { translate: "none" }],
     { duration: 420, easing: "ease-out" });
-  shake(pane, 4);
 }
 
 function snapshot(element: HTMLElement, pane: DOMRect) {
@@ -184,27 +304,26 @@ function snapshot(element: HTMLElement, pane: DOMRect) {
   return clone;
 }
 
+/**
+ * The first send from New session: the hero fades, the bison trots off and
+ * the message box glides down to its place under the thread. Later sends have
+ * no effect of their own; the working sparks start with the turn.
+ */
 export function acceptedChatSend(pane: HTMLElement | null, launch: boolean): (() => void) | undefined {
-  if (!pane || level() === "off" || !visible(pane)) return;
+  if (!launch || !pane || level() === "off" || !visible(pane)) return;
   const composer = pane.querySelector<HTMLElement>(".chat-composer");
   if (!composer) return;
-  const origin = (composer.querySelector(".chat-composer-submit") ?? composer).getBoundingClientRect();
-  burst(pane, "send", origin.left + origin.width / 2, origin.top + origin.height / 2);
-  if (!launch) shake(pane, 3);
-
   const revision = generation;
-  const from = launch ? composer.getBoundingClientRect() : null;
-  const bounds = launch ? pane.getBoundingClientRect() : null;
-  const ghosts = bounds ? Array.from(pane.querySelectorAll<HTMLElement>(
+  const from = composer.getBoundingClientRect();
+  const bounds = pane.getBoundingClientRect();
+  const ghosts = Array.from(pane.querySelectorAll<HTMLElement>(
     ".chat-new-hero, .chat-resume, .chat-command-inline",
-  ), (element) => snapshot(element, bounds)) : [];
+  ), (element) => snapshot(element, bounds));
   return () => {
     if (revision !== generation || level() === "off" || !visible(pane)) return;
     const wild = level() === "wild";
-    const button = composer.querySelector<HTMLElement>(".chat-composer-submit");
-    play(pane, button, [{ scale: "1" }, { scale: wild ? "1.16" : "1.06" }, { scale: "1" }], { duration: 320 });
     const layer = pane.querySelector(".chat-motion-layer");
-    if (!layer || !from || !bounds || pane.hasAttribute("data-fresh") || !composer.isConnected) return;
+    if (!layer || pane.hasAttribute("data-fresh") || !composer.isConnected) return;
 
     const to = composer.getBoundingClientRect();
     const fold = ghosts.some((ghost) => ghost.classList.contains("chat-command-inline"));
@@ -223,8 +342,6 @@ export function acceptedChatSend(pane: HTMLElement | null, launch: boolean): (()
         const king = ghost.querySelector<HTMLElement>(".chat-king");
         if (king) {
           const rect = king.getBoundingClientRect();
-          burst(pane, "dust", rect.left + rect.width * .35, rect.bottom - 4);
-          burst(pane, "dust", rect.left + rect.width * .7, rect.bottom - 4);
           play(pane, king, [{ translate: "none", opacity: 1 }, { translate: "-10px 0", opacity: 1, offset: .19 },
             { translate: `${wild ? bounds.right - rect.left + 20 : 32}px 0`, opacity: 0 }],
           { duration: wild ? 640 : 240, easing: "ease-in", fill: "forwards" });

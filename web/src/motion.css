@@ -7,6 +7,35 @@
   z-index: 19;
 }
 
+/* The New session drift sits inside its pane, behind the hero and under the forest. */
+.wild-motion-canvas[data-in-pane] {
+  position: absolute;
+  z-index: -1;
+}
+
+/* The ember: the only thing that pulses, and only on a live dot. The ring grows
+   and fades on a pseudo-element so only transform and opacity animate. */
+@keyframes bydlak-ember {
+  from { opacity: .55; transform: scale(1); }
+  to { opacity: 0; transform: scale(2.7); }
+}
+
+.ember { position: relative; }
+
+.ember::after {
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  background: var(--accent);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  animation: bydlak-ember 1.8s ease-out infinite;
+}
+
+/* Focus mode and reduced motion keep a steady dot. */
+html[data-juice="off"] .ember::after { display: none; }
+
 html[data-juice="off"],
 html[data-juice="off"] :where(*, *::before, *::after) {
   animation: none !important;
