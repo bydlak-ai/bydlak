@@ -14,6 +14,7 @@ let theme = "";
 let colors: string[] = [];
 let generation = 0;
 let shown: MotionSystem | null = null;
+let hostPane: HTMLElement | null = null;
 
 type Spark = Particle & { owner: Element; system: MotionSystem };
 type Emitter = { owner: HTMLElement; kind: "drift" | "work"; since: number; next: number };
@@ -97,7 +98,21 @@ export function holdSparks(owner: HTMLElement, kind: "drift" | "work"): () => vo
   return () => {
     const i = emitters.indexOf(emitter);
     if (i >= 0) emitters.splice(i, 1);
+    const now = performance.now();
+    for (const spark of sparks) {
+      if (spark.owner === owner && spark.system === kind) retire(spark, now);
+    }
   };
+}
+
+/** Fade a spark out over a moment from wherever it is now. */
+function retire(spark: Spark, now: number) {
+  const state = particleAt(spark, now);
+  if (!state) return;
+  Object.assign(spark, {
+    x: state.x, y: state.y, born: now, life: 280, opacity: state.alpha,
+    fade: "out", sway: 0, vx: spark.vx / 2, vy: spark.vy / 2, gravity: 0,
+  });
 }
 
 function visible(element: Element) {
@@ -177,8 +192,11 @@ function render(now: number) {
 
   // The New session drift and the bison's snort sit behind the hero, inside
   // the pane under its forest; work and bursts draw over the page.
-  const paneOwner = system === "drift" ? emitter?.owner
-    : system === "snort" ? oneShot?.owner.closest<HTMLElement>(".chat-primary") : null;
+  if (system) {
+    hostPane = system === "drift" ? emitter?.owner ?? null
+      : system === "snort" ? oneShot?.owner.closest<HTMLElement>(".chat-primary") ?? null : null;
+  }
+  const paneOwner = hostPane?.isConnected ? hostPane : null;
   const host = paneOwner ?? document.body;
   if (canvas.parentElement !== host) {
     if (paneOwner) paneOwner.prepend(canvas);
@@ -225,13 +243,7 @@ function oneShot(owner: Element, system: "burst" | "snort", fresh: Particle[]) {
   if (fresh.length === 0 || !ensureCanvas()) return;
   const now = performance.now();
   for (const spark of sparks) {
-    if (spark.system === system) continue;
-    const state = particleAt(spark, now);
-    if (!state) continue;
-    Object.assign(spark, {
-      x: state.x, y: state.y, born: now, life: 280, opacity: state.alpha,
-      fade: "out", sway: 0, vx: spark.vx / 2, vy: spark.vy / 2, gravity: 0,
-    });
+    if (spark.system !== system) retire(spark, now);
   }
   const overflow = sparks.length + fresh.length - MAX_SPARKS;
   if (overflow > 0) sparks.splice(0, overflow);
