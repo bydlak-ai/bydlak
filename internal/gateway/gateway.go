@@ -72,12 +72,16 @@ type Server struct {
 	// Commands lists the available slash commands for the composer's popup.
 	// Wired by the host to the agent's template loader; nil disables the route.
 	Commands func() []CommandInfo
+	Skills   []SkillInfo
 	// Root is the workspace the file routes resolve against (the same root
 	// the session's tools use), so a surface the agent presented with show
 	// is fetchable back by the panel that renders it. Empty disables the
 	// file routes.
-	Root          string
+	Root string
+	// Version is the running build's version, shown in the status bar.
+	Version       string
 	CheckEvidence func(context.Context) CheckEvidence
+	Missions      *plan.MissionService
 	// Secrets is the managed-secret vault behind the Settings tab's CRUD
 	// routes (list/upsert/delete). Wired by the host to internal/secret's
 	// Store; nil disables the routes.
@@ -237,6 +241,13 @@ func (s *Server) Handler() http.Handler {
 	}
 	if s.Commands != nil {
 		mux.HandleFunc("GET /api/commands", s.handleCommands)
+	}
+	mux.HandleFunc("GET /api/skills", sameOrigin(s.handleSkills))
+	// Same-origin: it names a local path, which a drive-by page should not read.
+	mux.HandleFunc("GET /api/host", sameOrigin(s.handleHost))
+	if s.Missions != nil {
+		mux.HandleFunc("GET /api/sessions/{id}/mission", sameOrigin(s.handleMission))
+		mux.HandleFunc("POST /api/sessions/{id}/mission", sameOrigin(s.handleMission))
 	}
 	if s.Store != nil {
 		mux.HandleFunc("GET /api/sessions", s.handleSessions)
@@ -541,6 +552,8 @@ func writeJSON(w http.ResponseWriter, v any) {
 type sessionJSON struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`
+	Model     string `json:"model,omitempty"`
+	CreatedAt int64  `json:"created_at"` // unix milliseconds
 	UpdatedAt int64  `json:"updated_at"` // unix milliseconds
 }
 
@@ -556,6 +569,8 @@ func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
 		out = append(out, sessionJSON{
 			ID:        string(sum.ID),
 			Title:     sum.Title,
+			Model:     sum.Model,
+			CreatedAt: sum.CreatedAt.UnixMilli(),
 			UpdatedAt: sum.UpdatedAt.UnixMilli(),
 		})
 	}

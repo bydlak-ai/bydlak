@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "tasks": {
+    "go-humanize-exact-bytes": {
+      "language": "go",
+      "fixture": "go-humanize",
+      "editable": "bytes.go",
+      "repository": "https://github.com/dustin/go-humanize",
+      "revision": "9ec74ab2f7a7161664182fd4e5e292fccffbc75f",
+      "tag": "v1.0.1",
+      "license": "MIT",
+      "source": "Go module cache ZIP and .info Origin",
+      "archive_sha256": "319404ea84c8a4e2d3d83f30988b006e7dd04976de3e1a1a90484ad94679fa46",
+      "module_sum": "h1:GzkhY7T5VNhEkwH0PVJgjz+fX1rhBrR7pRT3mDkpeCY="
+    },
+    "openclaw-poll-option-duplicates": {
+      "language": "typescript",
+      "fixture": "openclaw",
+      "editable": "src/polls.ts",
+      "repository": "https://github.com/openclaw/openclaw",
+      "revision": "561a10c491e28d04deb64b7abd9d89e4456561d0",
+      "license": "MIT",
+      "source": "Local Git commit blobs",
+      "git_blobs": {
+        "LICENSE": "f7b526698bb7ed2d26d96c49f2f32234c88f69bc",
+        "src/polls.test.ts": "f5cf5d200a65e6de6c923ed59e23212368abacdb",
+        "src/polls.ts": "1fa8e22cebc851d2868c4b787dc6ff55a4bc99fb"
+      }
+    }
+  },
+  "tools": {
+    "go": "go1.26.4",
+    "node": "v24.18.1",
+    "typescript": "5.9.3",
+    "tsc_sha256": {
+      "tsc.js": "2cffde0b8c6760dfb0b5b0382bbb7e00ba6a8b2d981b9205b256a700a481d983",
+      "_tsc.js": "e8f349eabd48486bdb2bf9dc1a00c89d58297270c54b745838879e2859194419"
+    }
+  },
+  "input_sha256": {
+    "bench.py": "4fc531a57509f12a4f7d37b1334e5d7bc135d81dea0797557617b9247eb02f3b",
+    "checks/exact_bytes_test.go.txt": "0b8427f61485e22e6b34e07745a6cfdfcdca720e3c53e6938ed6b1329d93f956",
+    "checks/polls.test.cjs": "85a6de1d6b209c462ce8d774449f9a8824c513e7fe0b899a240f667a4f9618fd",
+    "controls/go-negative.patch": "cd4d5d6751ec7abb8b8054a60f7e3d048c5a9ef19ba9a2dd3b363b07876cd029",
+    "controls/go-positive.patch": "7eb4657ad86170c743d36d02a82f5406b1b0bb49a604fa0b1033639674156d02",
+    "controls/ts-negative.patch": "1898bdfa8ecc31926375bd1afa60766bd2fa75b21ccb009d9a8290165e857d13",
+    "controls/ts-positive.patch": "65f5cdf3384aae849f5468007ad7728859e3c653d0751a2ab7cba865962fa0f3",
+    "fixtures/go-humanize/LICENSE": "a973b4498c13eb74baa2a8e5c351426a6826f2fcdd909916dbe53ee2e755fd71",
+    "fixtures/go-humanize/bytes.go": "9fb2391c3896a42cd4091279701f6274c19f3c3f15145503477229a67835d5da",
+    "fixtures/go-humanize/bytes_test.go": "e2772a2d8d263d18b35c5e3c29a65e1b36bbd1b85123facfe686467dc2a50e65",
+    "fixtures/go-humanize/common_test.go": "6da7856470f2295db251c715ef253aa1e07eb7a8335a246f08ac48b4b7dedd82",
+    "fixtures/go-humanize/go.mod": "4325999d0a6841031258a2561c22879d9fbdf77abc6b32a17b1cb6edf0810fb2",
+    "fixtures/openclaw/LICENSE": "62316704df7426e5a79d2827ff8aca36e9abb3a73b8e68557030749ebefec667",
+    "fixtures/openclaw/src/polls.test.ts": "85de2eff99d8891edea6cc1812d52d38b97171b553777e98f6fdc64a98bfbdbc",
+    "fixtures/openclaw/src/polls.ts": "0e78263d091c0e9f6dd6d1d99198ebc718a9d4ec3c3f148532294c205e3a522a",
+    "selftest.py": "ba13586d34991b1ae7056bb1a8e36c057ac8c36e26c1f218022dc4677c5319c2",
+    "tasks/go-humanize-exact-bytes.md": "670bc7493cb3426931d75a5d8a51700576b99a54f5fcb387daf7cb093d9dfa89",
+    "tasks/openclaw-poll-option-duplicates.md": "104be705c21087072a8482b6f8bc17193aa945e92373145884137579550a9fd6"
+  }
+}

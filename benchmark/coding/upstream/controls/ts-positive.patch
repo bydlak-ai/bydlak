@@ -1,0 +1,12 @@
+--- a/src/polls.ts
++++ b/src/polls.ts
+@@ -32,6 +32,9 @@
+   if (options.maxOptions !== undefined && cleaned.length > options.maxOptions) {
+     throw new Error(`Poll supports at most ${options.maxOptions} options`);
+   }
++  if (new Set(cleaned.map((option) => option.toLowerCase())).size !== cleaned.length) {
++    throw new Error("Poll options must not contain duplicates");
++  }
+   const maxSelectionsRaw = input.maxSelections;
+   const maxSelections =
+     typeof maxSelectionsRaw === "number" && Number.isFinite(maxSelectionsRaw)

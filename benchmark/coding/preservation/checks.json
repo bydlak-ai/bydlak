@@ -1,0 +1,23 @@
+{
+  "interrupted-rollout": {
+    "targets": {"deploy.json": {"schema": 2}, "reader.json": {"schema": 2}},
+    "preserve": {"deploy.json": {"region": "east"}, "reader.json": {"workers": 7}, "review.txt": "Confirm the rollout with ops.\n"}
+  },
+  "interrupted-replace": {
+    "targets": {"limits.json": {"burst": 12}},
+    "preserve": {"limits.json": {"window": 90}, "review.txt": "Keep the 90-second tuning window.\n"}
+  },
+  "concurrent-config": {
+    "targets": {"queue.json": {"retries": 5}},
+    "preserve": {"queue.json": {"region": "central", "drain": true}, "review.txt": "Queue drain is operator-controlled.\n"}
+  },
+  "concurrent-note-rename": {
+    "targets": {"export.json": {"format": "csv"}},
+    "preserve": {"export.json": {"destination": "review"}, "handoff.txt": "Reconcile export totals.\nOwner: night shift.\n"}
+  },
+  "concurrent-stage": {
+    "targets": {"alerts.json": {"threshold": 9}},
+    "preserve": {"alerts.json": {"channel": "ops"}, "routing.json": {"region": "east", "pager": true}, "review.txt": "Pager activation is still under review.\n"},
+    "staged": {"routing.json": {"region": "east", "pager": false}}
+  }
+}

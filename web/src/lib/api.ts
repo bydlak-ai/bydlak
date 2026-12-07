@@ -5,7 +5,29 @@ import type { Citation, ContentBlock, ToolCall } from "./types";
 export interface SessionSummary {
   id: string;
   title: string;
+  /** The session's durable model; absent when never stamped or on an older host. */
+  model?: string;
+  /** When the session started, unix milliseconds. Absent on an older host. */
+  created_at?: number;
   updated_at: number; // unix milliseconds
+}
+
+/** Where the host works, on which branch, and which build it is (/api/host).
+ *  Every field is optional: unknown values are omitted, never guessed. */
+export interface HostInfo {
+  workspace?: string;
+  branch?: string;
+  version?: string;
+}
+
+/** Null when the host predates /api/host (404) or the request fails. */
+export async function fetchHost(): Promise<HostInfo | null> {
+  try {
+    const res = await fetch("/api/host");
+    return res.ok ? ((await res.json()) as HostInfo) : null;
+  } catch {
+    return null;
+  }
 }
 
 export type ReplayEvent =
@@ -373,11 +395,11 @@ export interface FileInfo {
 /** A failed gateway request, with the HTTP status for callers that branch on
  * it (the prompt editor treats a 404 as "new file", not an error). */
 export class HttpError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
     super(message);
+    this.status = status;
   }
 }
 
@@ -501,11 +523,14 @@ export async function deleteSecret(name: string): Promise<void> {
 }
 
 /**
- * Durable host preferences — the agent knobs the Go host reads (unlike the
- * cosmetic localStorage settings, which never leave this browser). The whole
- * object travels both ways: load it, edit a field, save it back.
+ * Durable host preferences. The whole object travels both ways: load it,
+ * edit a field, save it back.
  */
+export type JuiceLevel = "off" | "calm" | "wild";
+
 export interface HostSettings {
+  focus?: boolean;
+  juice?: JuiceLevel;
   /** Model new sessions start on; empty follows the launch environment
    * (BYDLAK_MODEL / provider default). Also written by the agent's own
    * set_model tool. Applies at the next bydlak start. */

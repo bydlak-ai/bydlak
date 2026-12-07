@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bydlak redesign — screens</title>
+<link rel="icon" href="assets/bison.svg">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  body { margin: 0; background: var(--bg); color: var(--text); font: var(--size-body)/1.5 var(--font); }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { color: var(--accent-hover); }
+  .wrap { max-width: 1312px; margin: 0 auto; padding: 56px 32px 80px; display: flex; flex-direction: column; gap: 36px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; flex-wrap: wrap; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+  .eyebrow { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--accent); }
+  h1 { margin: 10px 0 0; font-family: var(--font-head); font-weight: 400; font-size: 64px; line-height: var(--head-leading); letter-spacing: var(--head-tracking); text-shadow: var(--hero-shadow); }
+  header p { margin: 0; max-width: 480px; color: var(--text-2); }
+  code { font-family: var(--font-mono); font-size: 13px; color: var(--accent); }
+  h2 { margin: 0 0 14px; font-family: var(--font-head); font-weight: 400; font-size: 13px; letter-spacing: var(--label-tracking); color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 20px; }
+  .card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; color: var(--text); }
+  .card:hover { border-color: var(--line-strong); color: var(--text); }
+  .card img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; object-position: top left; border-bottom: 1px solid var(--line); }
+  .card div { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; }
+  .card strong { font-size: 16px; }
+  .card span { font-size: 14px; color: var(--muted); }
+  .card small { font-family: var(--font-mono); font-size: 11px; color: var(--faint); }
+  ul { margin: 0; padding-left: 18px; color: var(--text-2); }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <span class="eyebrow"><img src="assets/bison.svg" alt="" width="28" height="28">bydlak redesign · Lantern theme</span>
+      <h1>THE SCREENS.</h1>
+    </div>
+    <p>Static snapshots of the redesign, one page per screen. Build from <code>DESIGN.md</code> and <code>tokens.css</code>; the templated originals with their screen logic are in <code>source/</code>.</p>
+  </header>
+
+  <section>
+    <h2>CORE LOOP</h2>
+    <div class="grid">
+      <a class="card" href="screens/session.html"><img src="previews/session.png" alt="Session screen"><div><strong>Session</strong><span>Thread with report and obligation cards, live dock, composer with modes and context ring, run panel.</span><small>screens/session.html</small></div></a>
+      <a class="card" href="screens/new-session.html"><img src="previews/new-session.png" alt="New session screen"><div><strong>New session</strong><span>Empty state with the / menu open: built-in commands and skills.</span><small>screens/new-session.html</small></div></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>PROJECT &amp; WORKBENCH</h2>
+    <div class="grid">
+      <a class="card" href="screens/project-night-watch.html"><img src="previews/project-night-watch.png" alt="Night watch screen"><div><strong>Project › Night watch</strong><span>Standing obligations verbatim, with cadence, condition held and references; runs grouped by node.</span><small>screens/project-night-watch.html</small></div></a>
+      <a class="card" href="screens/project-skills.html"><img src="previews/project-skills.png" alt="Skills screen"><div><strong>Project › Skills</strong><span>Skill list and detail: use when, not for, limits, related skills, R7 placeholder.</span><small>screens/project-skills.html</small></div></a>
+      <a class="card" href="screens/workbench.html"><img src="previews/workbench.png" alt="Workbench screen"><div><strong>Workbench</strong><span>Watching a sub-agent: diff, shared terminal, agent-driven browser with Take over; + menu open.</span><small>screens/workbench.html</small></div></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>SETTINGS &amp; SYSTEM</h2>
+    <div class="grid">
+      <a class="card" href="screens/settings-general.html"><img src="previews/settings-general.png" alt="General settings screen"><div><strong>Settings › General</strong><span>Notifications and agent models.</span><small>screens/settings-general.html</small></div></a>
+      <a class="card" href="screens/settings-appearance.html"><img src="previews/settings-appearance.png" alt="Appearance settings screen"><div><strong>Settings › Appearance</strong><span>Five bydlak themes, 24 classic editor themes, live preview, display options.</span><small>screens/settings-appearance.html</small></div></a>
+      <a class="card" href="screens/system.html"><img src="previews/system.png" alt="System sheet"><div><strong>System sheet</strong><span>Tokens, type, check states, controls, signatures, report anatomy, voice.</span><small>screens/system.html</small></div></a>
+    </div>
+  </section>
+
+  <section>
+    <h2>FOR AGENTS</h2>
+    <ul>
+      <li><code>DESIGN.md</code>: the spec. Shell, screens, components, the data the UI needs, what is real vs proposed, open questions.</li>
+      <li><code>tokens.css</code>: every colour, font, size and radius as CSS custom properties, plus ember and bracket helpers.</li>
+      <li><code>screens/</code>: values are inline on purpose; read them as measurements, then build components on the tokens.</li>
+      <li><code>source/</code>: original canvas files; the <code>Component</code> class in each holds the screen logic.</li>
+    </ul>
+  </section>
+</div>
+</body>
+</html>

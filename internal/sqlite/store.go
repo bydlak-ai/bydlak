@@ -232,7 +232,7 @@ CREATE INDEX IF NOT EXISTS idx_outbox_undelivered ON outbox(delivered_at) WHERE 
 			}
 		}
 	}
-	return nil
+	return s.migrateMissions(ctx)
 }
 
 // tableColumns probes a table's existing columns for the forward-only ALTER
@@ -438,6 +438,8 @@ func (s *Store) Events(ctx context.Context, id core.SessionID) ([]core.Event, er
 type SessionSummary struct {
 	ID        core.SessionID
 	Title     string // first user prompt, first line; "" when no turn ran
+	Model     string // the session's durable model; "" when never stamped
+	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
@@ -451,7 +453,7 @@ const sessionTitleMax = 80
 // from before the owner column.
 func (s *Store) ListSessions(ctx context.Context, limit int) ([]SessionSummary, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT s.id, s.updated_at,
+		SELECT s.id, s.model, s.created_at, s.updated_at,
 		       (SELECT e.payload FROM events e
 		        WHERE e.session_id = s.id AND e.kind = 'user_message'
 		        ORDER BY e.seq ASC LIMIT 1)
@@ -468,14 +470,18 @@ func (s *Store) ListSessions(ctx context.Context, limit int) ([]SessionSummary, 
 	for rows.Next() {
 		var (
 			id      string
+			model   string
+			created int64
 			updated int64
 			payload []byte
 		)
-		if err := rows.Scan(&id, &updated, &payload); err != nil {
+		if err := rows.Scan(&id, &model, &created, &updated, &payload); err != nil {
 			return nil, fmt.Errorf("list sessions: scan: %w", err)
 		}
 		sum := SessionSummary{
 			ID:        core.SessionID(id),
+			Model:     model,
+			CreatedAt: time.Unix(0, created).UTC(),
 			UpdatedAt: time.Unix(0, updated).UTC(),
 		}
 		sum.Title = titleFromUserMessage(payload)

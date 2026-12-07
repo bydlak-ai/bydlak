@@ -1,0 +1,62 @@
+package fixture_test
+
+import (
+	"testing"
+
+	"example.com/repair"
+)
+
+func expectEntry(t *testing.T, c *fixture.Cache, key string, want int, present bool) {
+	t.Helper()
+	if got, ok := c.Get(key); ok != present || (ok && got != want) {
+		t.Errorf("Get(%q) = (%d, %t), want (%d, %t)", key, got, ok, want, present)
+	}
+}
+
+func TestCacheRecency(t *testing.T) {
+	t.Run("write promotes unchanged value", func(t *testing.T) {
+		c := fixture.NewCache(2)
+		c.Put("a", 1)
+		c.Put("b", 2)
+		c.Put("a", 1)
+		c.Put("c", 3)
+		expectEntry(t, c, "b", 0, false)
+		expectEntry(t, c, "a", 1, true)
+		expectEntry(t, c, "c", 3, true)
+	})
+	t.Run("overwrite without eviction", func(t *testing.T) {
+		c := fixture.NewCache(2)
+		c.Put("a", 1)
+		c.Put("b", 2)
+		c.Put("a", 0)
+		expectEntry(t, c, "b", 2, true)
+		expectEntry(t, c, "missing", 0, false)
+		c.Put("c", 3)
+		expectEntry(t, c, "a", 0, false)
+		expectEntry(t, c, "b", 2, true)
+	})
+	t.Run("read promotes existing key", func(t *testing.T) {
+		c := fixture.NewCache(2)
+		c.Put("a", 1)
+		c.Put("b", 2)
+		expectEntry(t, c, "a", 1, true)
+		c.Put("c", 3)
+		expectEntry(t, c, "a", 1, true)
+		expectEntry(t, c, "b", 0, false)
+	})
+	t.Run("single slot", func(t *testing.T) {
+		c := fixture.NewCache(1)
+		c.Put("a", 1)
+		c.Put("a", 0)
+		expectEntry(t, c, "a", 0, true)
+		c.Put("b", 2)
+		expectEntry(t, c, "a", 0, false)
+	})
+	t.Run("disabled", func(t *testing.T) {
+		for _, capacity := range []int{0, -1} {
+			c := fixture.NewCache(capacity)
+			c.Put("a", 1)
+			expectEntry(t, c, "a", 0, false)
+		}
+	})
+}

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>bydlak — v2 component states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&amp;family=Source+Sans+3:wght@400;600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0b0a08}
+a{color:#c9bfac;text-decoration:none}a:hover{color:#f3e9d6}
+button{font:inherit;color:inherit;cursor:pointer}
+textarea::placeholder{color:#8a8273}
+@keyframes ember{0%,100%{box-shadow:0 0 0 0 rgba(255,166,0,.55)}50%{box-shadow:0 0 0 6px rgba(255,166,0,0)}}
+.ember{animation:ember 1.8s ease-in-out infinite}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0b0a08; color: #f3e9d6; font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+  <div style="max-width: 1312px; margin: 0 auto; padding: 48px 64px 64px; display: flex; flex-direction: column; gap: 40px">
+    <header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; padding-bottom: 20px; border-bottom: 1px solid #2b261e">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 13px; font-weight: 700; color: #ffa600">bydlak v2 · component states</span>
+        <h1 style="margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700">How the pieces behave</h1>
+      </div>
+      <p style="margin: 0; max-width: 520px; color: #9b9282">Each block shows the default state first. Built from the real "what is in this repo?" session and the runs on this host.</p>
+    </header>
+
+    <!-- 1. Work list -->
+    <section style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 11px; letter-spacing: .04em; color: #8a8273">1 · WORK LIST</h2>
+        <p style="margin: 0; font-size: 14px; color: #9b9282">Consecutive tool calls in a turn become one line. Collapsed by default, after the turn is done. While the turn runs, it stays open and the newest row is live.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 22px; max-width: 760px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 12px; color: #8a8273">Collapsed · default</span>
+          <button type="button" aria-expanded="false" style="align-self: flex-start; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; background: none; border: 0; border-radius: 8px; color: #c9bfac; font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8273" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg><span style="color: #3fb3a6">✓</span><span style="font-weight: 600">Worked through 10 steps</span><span style="font-family: 'Space Mono', monospace; font-size: 12px; color: #8a8273">2 lists · 6 reads · 2 commands</span></button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 12px; color: #8a8273">Expanded · one output open</span>
+          <div style="display: flex; flex-direction: column">
+            <button type="button" aria-expanded="true" style="align-self: flex-start; display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; background: none; border: 0; border-radius: 8px; color: #c9bfac; font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8a8273" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg><span style="color: #3fb3a6">✓</span><span style="font-weight: 600">Worked through 10 steps</span><span style="font-family: 'Space Mono', monospace; font-size: 12px; color: #8a8273">2 lists · 6 reads · 2 commands</span></button>
+            <ol style="margin: 2px 0 0 13px; padding: 0 0 0 18px; list-style: none; border-left: 1px solid #2b261e; font-family: 'Space Mono', monospace; font-size: 12px; color: #c9bfac">
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">ls</span><span>.</span></li>
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">read</span><span>~/.config/bydlak/skills/compound-engineering/ce-explain/SKILL.md</span></li>
+              <li style="display: flex; flex-direction: column; gap: 6px; padding: 5px 0">
+                <span style="display: flex; gap: 12px"><span style="width: 44px; color: #8a8273">bash</span><span style="color: #f3e9d6">git status --short --branch; git log -5 --oneline</span><span style="font-family: 'Source Sans 3', sans-serif; font-size: 12px; color: #8a8273">Check current branch and recent commits</span></span>
+                <pre style="margin: 0 0 0 56px; padding: 10px 12px; background: #16130f; border-radius: 8px; font-family: 'Space Mono', monospace; font-size: 12px; line-height: 1.6; color: #9b9282; white-space: pre; overflow-x: auto">## wild-redesign...origin/wild-redesign
+f3ac114 Rebuild the embedded web UI.
+f949054 Make the header logo go to the New session screen.
+dddf186 Fold sub-agents under their session in the sidebar.
+a11906e Mark the step window test's event count switch as exhaustive.</pre>
+              </li>
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">read</span><span>README.md</span></li>
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">bash</span><span>for d in cmd internal web docs examples benchmark blog canvas …</span><span style="font-family: 'Source Sans 3', sans-serif; font-size: 12px; color: #8a8273">Map tracked source and supporting directories</span></li>
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">read</span><span>Makefile</span></li>
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">read</span><span>docs/01-architecture.md</span></li>
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">read</span><span>web/package.json</span></li>
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">read</span><span>bydlak-wild/DESIGN.md</span></li>
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">ls</span><span>web/src</span></li>
+            </ol>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 12px; color: #8a8273">Running · stays open, newest row live</span>
+          <div style="display: flex; flex-direction: column">
+            <span style="display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; color: #c9bfac"><span class="ember" style="width: 7px; height: 7px; margin: 0 4px; border-radius: 50%; background: #ffa600"></span><span style="font-weight: 600">Working · step 4</span><span style="font-family: 'Space Mono', monospace; font-size: 12px; color: #8a8273">1 list · 2 reads</span></span>
+            <ol style="margin: 2px 0 0 13px; padding: 0 0 0 18px; list-style: none; border-left: 1px solid #2b261e; font-family: 'Space Mono', monospace; font-size: 12px; color: #c9bfac">
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">ls</span><span>.</span></li>
+              <li style="display: flex; gap: 12px; padding: 5px 0"><span style="width: 44px; color: #8a8273">read</span><span>…/ce-explain/SKILL.md</span></li>
+              <li style="display: flex; gap: 12px; padding: 5px 0; color: #f3e9d6"><span style="width: 44px; color: #ffa600">bash</span><span>git status --short --branch; git log -5 --oneline</span></li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Composer -->
+    <section style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; padding-top: 32px; border-top: 1px solid #2b261e">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 11px; letter-spacing: .04em; color: #8a8273">2 · MESSAGE BOX</h2>
+        <p style="margin: 0; font-size: 14px; color: #9b9282">Never a full amber ring. Focus adds the two corner brackets and a slightly lighter border. Send turns amber only when there is something to send.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 20px; max-width: 760px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 12px; color: #8a8273">Idle</span>
+          <div style="background: #16130f; border: 1px solid #3a3328; border-radius: 12px; padding: 12px 10px 8px 14px; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 15px; color: #8a8273">Plan, build, ask anything</span>
+            <div style="display: flex; align-items: center; gap: 6px"><span style="font-size: 13px; color: #c9bfac"><span style="color: #8a8273">openai /</span> gpt-6.2-sol ▾</span><span style="flex: 1"></span><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">23k / 500k</span><span style="width: 32px; height: 32px; display: grid; place-items: center; background: #2b261e; border-radius: 8px; color: #8a8273">↑</span></div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 12px; color: #8a8273">Focused, with text</span>
+          <div style="position: relative; background: #16130f; border: 1px solid #4a4134; border-radius: 12px; padding: 12px 10px 8px 14px; display: flex; flex-direction: column; gap: 6px">
+            <span aria-hidden="true" style="position: absolute; top: -1px; left: -1px; width: 30px; height: 20px; border-top: 2px solid #ffa600; border-left: 2px solid #ffa600; border-top-left-radius: 12px"></span>
+            <span aria-hidden="true" style="position: absolute; bottom: -1px; right: -1px; width: 30px; height: 20px; border-bottom: 2px solid #ffa600; border-right: 2px solid #ffa600; border-bottom-right-radius: 12px"></span>
+            <span style="font-size: 15px">which of these directories ship in the binary?</span>
+            <div style="display: flex; align-items: center; gap: 6px"><span style="font-size: 13px; color: #c9bfac"><span style="color: #8a8273">openai /</span> gpt-6.2-sol ▾</span><span style="flex: 1"></span><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">23k / 500k</span><span style="width: 32px; height: 32px; display: grid; place-items: center; background: #ffa600; border-radius: 8px; color: #0b0a08; font-weight: 700">↑</span></div>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 12px; color: #8a8273">Agent working · Stop replaces Send</span>
+          <div style="background: #16130f; border: 1px solid #3a3328; border-radius: 12px; padding: 12px 10px 8px 14px; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 15px; color: #8a8273">Steer while it works…</span>
+            <div style="display: flex; align-items: center; gap: 6px"><span style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #c9bfac"><span class="ember" style="width: 7px; height: 7px; border-radius: 50%; background: #ffa600"></span>Working · step 4</span><span style="flex: 1"></span><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">31k / 500k</span><span style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid #3a3328; border-radius: 8px; font-size: 13px; font-weight: 600">■ Stop</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Sidebar -->
+    <section style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; padding-top: 32px; border-top: 1px solid #2b261e">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 11px; letter-spacing: .04em; color: #8a8273">3 · SIDEBAR ROWS</h2>
+        <p style="margin: 0; font-size: 14px; color: #9b9282">Runs never get one row each. Sub-agents fold under their session; scheduled runs fold under their mission. Idle rows have no dot; only live work pulses.</p>
+      </div>
+      <div style="display: flex; gap: 32px; flex-wrap: wrap">
+        <div style="width: 260px; padding: 10px; background: #0e0c0a; border-radius: 10px; display: flex; flex-direction: column; gap: 1px">
+          <span style="padding: 0 10px 6px; font-size: 12px; color: #8a8273">Folded · default</span>
+          <span style="display: flex; flex-direction: column; padding: 7px 10px; color: #c9bfac"><span style="font-size: 14px">what have left in our roadmap?</span><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-astra · 11 sub-agents ›</span></span>
+          <span style="display: flex; flex-direction: column; padding: 7px 10px; color: #9b9282"><span style="font-size: 14px">↻ Scheduled runs · mission #205</span><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">7 runs, folded · last 23h ago ›</span></span>
+          <span style="display: flex; flex-direction: column; padding: 7px 10px; border-radius: 8px; background: #1d1913"><span style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span class="ember" style="width: 7px; height: 7px; border-radius: 50%; background: #ffa600"></span>Fix the flaky ws test</span><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-sol · working</span></span>
+        </div>
+        <div style="width: 260px; padding: 10px; background: #0e0c0a; border-radius: 10px; display: flex; flex-direction: column; gap: 1px">
+          <span style="padding: 0 10px 6px; font-size: 12px; color: #8a8273">Unfolded</span>
+          <span style="display: flex; flex-direction: column; padding: 7px 10px; color: #9b9282"><span style="font-size: 14px">↻ Scheduled runs · mission #205</span><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">7 runs · last 23h ago ⌄</span></span>
+          <span style="margin-left: 16px; padding: 4px 10px; border-left: 1px solid #2b261e; font-family: 'Space Mono', monospace; font-size: 12px; color: #9b9282">run · 23h ago · stale</span>
+          <span style="margin-left: 16px; padding: 4px 10px; border-left: 1px solid #2b261e; font-family: 'Space Mono', monospace; font-size: 12px; color: #9b9282">run · 23h ago · stale</span>
+          <span style="margin-left: 16px; padding: 4px 10px; border-left: 1px solid #2b261e; font-family: 'Space Mono', monospace; font-size: 12px; color: #9b9282">run · 23h ago · stale</span>
+          <span style="margin-left: 16px; padding: 4px 10px; border-left: 1px solid #2b261e; font-family: 'Space Mono', monospace; font-size: 12px; color: #8a8273">+ 4 more</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Turn ends + your message -->
+    <section style="display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; padding-top: 32px; border-top: 1px solid #2b261e">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 11px; letter-spacing: .04em; color: #8a8273">4 · TURN ENDS, YOUR MESSAGE</h2>
+        <p style="margin: 0; font-size: 14px; color: #9b9282">A finished turn gets a quiet line, not a box. Only failure gets color. Your message stays right-aligned; its actions are text, visible on hover and focus.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 14px; max-width: 760px; font-size: 12px">
+        <span style="display: flex; gap: 12px; color: #8a8273"><span style="font-family: 'Space Mono', monospace">Answered · 10 steps</span><span>Copy</span><span>/canvas</span></span>
+        <span style="display: flex; gap: 12px; color: #8a8273"><span style="font-family: 'Space Mono', monospace">Stopped by you · 4 steps</span><span>Resume</span></span>
+        <span style="display: flex; gap: 12px; align-items: center; color: #ff8a6b"><span style="font-family: 'Space Mono', monospace">✕ Failed · provider returned 429 after 3 retries</span><span style="color: #c9bfac">Retry</span></span>
+        <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-end; margin-top: 8px">
+          <div style="max-width: 80%; padding: 10px 14px; background: #1d1913; border-radius: 12px 12px 4px 12px; font-size: 15px">what is in this repo?</div>
+          <span style="display: inline-flex; gap: 12px; color: #8a8273"><span>You · 00:53</span><span style="color: #f3e9d6; text-decoration: underline; text-decoration-color: #4a4134">Edit and resubmit</span><span>Copy</span></span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1920}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

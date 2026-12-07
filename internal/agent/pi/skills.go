@@ -24,19 +24,20 @@ const projectSkillsDir = ".bydlak/skills"
 func LoadSkills(cwd, agentDir string) []Skill {
 	var out []Skill
 	seen := map[string]bool{}
-	add := func(skills []Skill) {
+	add := func(skills []Skill, scope SkillScope) {
 		for _, s := range skills {
 			if seen[s.Name] {
 				continue
 			}
 			seen[s.Name] = true
+			s.Scope = scope
 			out = append(out, s)
 		}
 	}
 	if agentDir != "" {
-		add(loadSkillsFromDir(filepath.Join(agentDir, "skills"), true))
+		add(loadSkillsFromDir(filepath.Join(agentDir, "skills"), true), SkillGlobal)
 	}
-	add(loadSkillsFromDir(filepath.Join(cwd, projectSkillsDir), true))
+	add(loadSkillsFromDir(filepath.Join(cwd, projectSkillsDir), true), SkillLocal)
 	return out
 }
 

@@ -37,6 +37,10 @@ func (s *Server) handleSettingsPut(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid body", http.StatusBadRequest)
 		return
 	}
+	if body.Juice != "" && !body.Juice.Valid() {
+		http.Error(w, "juice must be off, calm, or wild", http.StatusBadRequest)
+		return
+	}
 	if err := s.HostSettings.Set(settings.Settings(body)); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

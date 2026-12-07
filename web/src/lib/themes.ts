@@ -1,8 +1,5 @@
 /* ------------------------------------------------------------------ */
-/* Theme catalog — popular Visual Studio Code color schemes mapped onto */
-/* bydlak's semantic tokens. Each theme overrides the `--color-*` custom */
-/* properties defined in index.css at runtime, so swapping a theme just */
-/* repaints the whole panel (chat, composer, diffs, code highlighting). */
+/* Wild palettes and classic editor themes share the --color-* contract. */
 /* ------------------------------------------------------------------ */
 
 /** The semantic color slots a theme must fill (one per `--color-*` token). */
@@ -34,9 +31,95 @@ export interface Theme {
   /** Drives `color-scheme` so native controls / scrollbars match. */
   dark: boolean;
   colors: Record<ColorToken, string>;
+  wild?: WildColors;
 }
 
-export const THEMES: Theme[] = [
+type WildTheme = Theme & { wild: WildColors };
+
+type WildColors = Record<
+  "surface-2" | "selected" | "line-strong" | "line-dashed" | "text-2" |
+  "accent-hover" | "accent-ink" | "accent-2" | "diff-add-text" | "diff-del-text",
+  string
+>;
+
+type WildPalette = WildColors & Record<
+  "bg" | "chrome" | "surface" | "line" | "text" | "muted" | "faint" |
+  "accent" | "accent-2-text" | "danger" | "diff-add-bg" | "diff-del-bg",
+  string
+>;
+
+function wildTheme(id: string, name: string, dark: boolean, palette: WildPalette): WildTheme {
+  const {
+    bg, chrome, surface, line, text, muted, faint, accent, danger,
+    "accent-2-text": verified, "diff-add-bg": add, "diff-del-bg": del, ...wild
+  } = palette;
+  return {
+    id, name, dark, wild,
+    colors: {
+      canvas: bg, bar: chrome, card: surface, panel: surface, line,
+      text, bright: text, muted, faint, accent,
+      green: wild["accent-2"], red: danger, warn: accent, btn: accent,
+      "add-bg": add, "del-bg": del,
+      "syntax-comment": faint, "syntax-string": verified,
+      "syntax-number": wild["diff-add-text"], "syntax-keyword": accent,
+    },
+  };
+}
+
+export const WILD_THEMES = [
+  wildTheme("lantern", "Lantern", true, {
+    bg: "#0b0a08", chrome: "#0e0c0a", surface: "#16130f",
+    "surface-2": "#1d1913", selected: "#221d16", line: "#2b261e",
+    "line-strong": "#3a3328", "line-dashed": "#4a4134",
+    text: "#f3e9d6", "text-2": "#c9bfac", muted: "#9b9282", faint: "#8a8273",
+    accent: "#ffa600", "accent-hover": "#ffc04d", "accent-ink": "#0b0a08",
+    "accent-2": "#3fb3a6", "accent-2-text": "#5fd0c2", danger: "#ff8a6b",
+    "diff-add-bg": "#1b2621", "diff-del-bg": "#2d1f18",
+    "diff-add-text": "#8fe3d8", "diff-del-text": "#ffb3a1",
+  }),
+  wildTheme("moss", "Moss", true, {
+    bg: "#0b100c", chrome: "#0d130f", surface: "#131b15",
+    "surface-2": "#1a221c", selected: "#1e281b", line: "#253026",
+    "line-strong": "#364136", "line-dashed": "#444e42",
+    text: "#e4ebd8", "text-2": "#b9bfaf", muted: "#93a08e", faint: "#859281",
+    accent: "#b5d96b", "accent-hover": "#c8e290", "accent-ink": "#0b0a08",
+    "accent-2": "#4fb3a0", "accent-2-text": "#4fb3a0", danger: "#ff8a6b",
+    "diff-add-bg": "#15251f", "diff-del-bg": "#2b261e",
+    "diff-add-text": "#8fe3d0", "diff-del-text": "#ffb3a1",
+  }),
+  wildTheme("ember", "Ember", true, {
+    bg: "#110807", chrome: "#140a08", surface: "#1c0f0c",
+    "surface-2": "#241613", selected: "#2c150e", line: "#3a1f18",
+    "line-strong": "#4b3129", "line-dashed": "#583e36",
+    text: "#f6e3d3", "text-2": "#c8b7aa", muted: "#a98f80", faint: "#9a8274",
+    accent: "#ff6a2b", "accent-hover": "#ff8f60", "accent-ink": "#110807",
+    "accent-2": "#6fd6c8", "accent-2-text": "#6fd6c8", danger: "#ff8a6b",
+    "diff-add-bg": "#172422", "diff-del-bg": "#331b16",
+    "diff-add-text": "#9fe6dc", "diff-del-text": "#ffb3a1",
+  }),
+  wildTheme("fog", "Fog", true, {
+    bg: "#0e1214", chrome: "#101517", surface: "#161c1f",
+    "surface-2": "#1d2326", selected: "#1c292b", line: "#263035",
+    "line-strong": "#374145", "line-dashed": "#444d52",
+    text: "#e2e8ea", "text-2": "#b8bdbf", muted: "#8d9a9f", faint: "#808c91",
+    accent: "#6fd3c4", "accent-hover": "#93ded3", "accent-ink": "#0b0a08",
+    "accent-2": "#7fb069", "accent-2-text": "#7fb069", danger: "#ff8a6b",
+    "diff-add-bg": "#1c2618", "diff-del-bg": "#2d2727",
+    "diff-add-text": "#a9d496", "diff-del-text": "#ffb3a1",
+  }),
+  wildTheme("birch", "Birch", false, {
+    bg: "#f3e9d6", chrome: "#f5eddd", surface: "#fbf6ec",
+    "surface-2": "#f3eee4", selected: "#f4ebdb", line: "#ddcfb6",
+    "line-strong": "#ccbfa7", "line-dashed": "#beb29c",
+    text: "#1c1813", "text-2": "#47423a", muted: "#6b604f", faint: "#6b604f",
+    accent: "#9a5200", "accent-hover": "#743e00", "accent-ink": "#ffffff",
+    "accent-2": "#1d7a70", "accent-2-text": "#17685e", danger: "#a53d2a",
+    "diff-add-bg": "#e0e7dd", "diff-del-bg": "#f2e4d9",
+    "diff-add-text": "#17685e", "diff-del-text": "#a53d2a",
+  }),
+];
+
+const CLASSIC_SOURCES: Theme[] = [
   {
     id: "cursor-dark",
     name: "Cursor Dark",
@@ -687,7 +770,16 @@ export const THEMES: Theme[] = [
   },
 ];
 
-export const DEFAULT_THEME_ID = "dark-plus";
+/** Classic themes keep their own colours, except "passed": that is always the
+ *  bydlak teal (a darker one on light themes, for contrast), never a green or
+ *  accent that could be mistaken for the theme's highlight. */
+export const CLASSIC_THEMES: Theme[] = CLASSIC_SOURCES.map((theme) => ({
+  ...theme,
+  colors: { ...theme.colors, green: theme.dark ? "#3fb3a6" : "#1d7a70" },
+}));
+
+export const THEMES = [...WILD_THEMES, ...CLASSIC_THEMES];
+export const DEFAULT_THEME_ID = WILD_THEMES[0].id;
 
 export function themeById(id: string): Theme | undefined {
   return THEMES.find((t) => t.id === id);

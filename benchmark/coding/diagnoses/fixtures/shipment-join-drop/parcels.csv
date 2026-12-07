@@ -1,0 +1,4 @@
+id,weight_grams,carrier_id,state
+P120,540,C7,ready
+P121,300,,ready
+P122,920,,held

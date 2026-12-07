@@ -1,0 +1,24 @@
+package fixture_test
+
+import (
+	"testing"
+
+	"example.com/repair"
+)
+
+func TestPrefixWithinBytes(t *testing.T) {
+	for _, tc := range []struct {
+		input  string
+		budget int
+		want   string
+	}{
+		{"hello", 3, "hel"}, {"hello", -1, ""}, {"é", 0, ""}, {"", 42, ""},
+		{"🙂é", 42, "🙂é"}, {"🙂é", 6, "🙂é"}, {"éclair", 1, ""},
+		{"a界🙂", 4, "a界"}, {"a界🙂", 3, "a"}, {"a界🙂!", 7, "a界"},
+		{"e\u0301x", 3, "e\u0301"}, {"e\u0301x", 2, "e"},
+	} {
+		if got := fixture.PrefixWithinBytes(tc.input, tc.budget); got != tc.want {
+			t.Errorf("PrefixWithinBytes(%q, %d) = %q, want %q", tc.input, tc.budget, got, tc.want)
+		}
+	}
+}

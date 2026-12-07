@@ -75,6 +75,7 @@ function rehydrateTab(tab: TabState): TabState {
   const isChat = tab.kind === undefined || tab.kind === "chat";
   return {
     ...tab,
+    ...(tab.kind === "activity" && !tab.titlePinned ? { title: "Project" } : {}),
     busy: false,
     resumeId: isChat ? (tab.sessionId ?? tab.resumeId) : tab.resumeId,
   };

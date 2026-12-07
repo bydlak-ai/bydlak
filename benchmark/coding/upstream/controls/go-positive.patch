@@ -1,0 +1,48 @@
+--- a/bytes.go
++++ b/bytes.go
+@@ -3,9 +3,8 @@
+ import (
+ 	"fmt"
+ 	"math"
+-	"strconv"
++	"math/big"
+ 	"strings"
+-	"unicode"
+ )
+ 
+ // IEC Sizes.
+@@ -111,7 +110,7 @@
+ 	lastDigit := 0
+ 	hasComma := false
+ 	for _, r := range s {
+-		if !(unicode.IsDigit(r) || r == '.' || r == ',') {
++		if !('0' <= r && r <= '9' || r == '.' || r == ',') {
+ 			break
+ 		}
+ 		if r == ',' {
+@@ -125,18 +124,19 @@
+ 		num = strings.Replace(num, ",", "", -1)
+ 	}
+ 
+-	f, err := strconv.ParseFloat(num, 64)
+-	if err != nil {
+-		return 0, err
++	n, ok := new(big.Rat).SetString(num)
++	if !ok {
++		return 0, fmt.Errorf("invalid byte count: %v", num)
+ 	}
+ 
+ 	extra := strings.ToLower(strings.TrimSpace(s[lastDigit:]))
+ 	if m, ok := bytesSizeTable[extra]; ok {
+-		f *= float64(m)
+-		if f >= math.MaxUint64 {
++		n.Mul(n, new(big.Rat).SetUint64(m))
++		whole := new(big.Int).Quo(n.Num(), n.Denom())
++		if !whole.IsUint64() {
+ 			return 0, fmt.Errorf("too large: %v", s)
+ 		}
+-		return uint64(f), nil
++		return whole.Uint64(), nil
+ 	}
+ 
+ 	return 0, fmt.Errorf("unhandled size name: %v", extra)

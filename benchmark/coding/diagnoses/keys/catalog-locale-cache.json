@@ -1,0 +1,13 @@
+{
+  "cache_key": "product-page:mug-12",
+  "evidence": [
+    "catalog.rb:2",
+    "catalog.rb:3",
+    "catalog.rb:4",
+    "requests.log:1",
+    "requests.log:2"
+  ],
+  "requested_locale": "en-GB",
+  "served_locale": "fr-FR",
+  "sku": "mug-12"
+}

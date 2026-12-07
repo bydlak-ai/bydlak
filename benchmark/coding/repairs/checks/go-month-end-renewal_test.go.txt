@@ -1,0 +1,33 @@
+package fixture_test
+
+import (
+	"testing"
+	"time"
+
+	"example.com/repair"
+)
+
+func TestNextRenewal(t *testing.T) {
+	loc := time.FixedZone("office", 5*60*60+45*60)
+	for _, tc := range []struct {
+		year          int
+		month         time.Month
+		day, wantYear int
+		wantMonth     time.Month
+		wantDay       int
+	}{
+		{2023, time.January, 31, 2023, time.February, 28},
+		{2024, time.January, 31, 2024, time.February, 29},
+		{2100, time.January, 30, 2100, time.February, 28},
+		{2024, time.March, 31, 2024, time.April, 30},
+		{2024, time.January, 29, 2024, time.February, 29},
+		{2024, time.February, 29, 2024, time.March, 29},
+		{2024, time.December, 31, 2025, time.January, 31},
+	} {
+		at := time.Date(tc.year, tc.month, tc.day, 0, 14, 53, 987654321, loc)
+		want := time.Date(tc.wantYear, tc.wantMonth, tc.wantDay, 0, 14, 53, 987654321, loc)
+		if got := fixture.NextRenewal(at); !got.Equal(want) || got.Location() != loc {
+			t.Errorf("NextRenewal(%v) = %v in %s, want %v in %s", at, got, got.Location(), want, loc)
+		}
+	}
+}

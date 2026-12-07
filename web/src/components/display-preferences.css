@@ -1,0 +1,23 @@
+:root { --bydlak-glow: var(--tint-accent); }
+html[data-no-glow] { --bydlak-glow: transparent; }
+html[data-no-display-headings] .wild-heading {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: normal;
+  text-shadow: none;
+}
+.chat-composer-glow, .theme-preview-composer { box-shadow: 0 0 30px 4px var(--bydlak-glow); }
+/* The lantern glow sits on its own layer so it can breathe on opacity alone:
+   slowly, and only behind the focused message box. Off means no glow at all. */
+.chat-composer-glow { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+@keyframes bydlak-lantern { from { opacity: 1; } to { opacity: .6; } }
+.chat-composer:focus-within .chat-composer-glow { animation: bydlak-lantern 3.5s ease-in-out infinite alternate; }
+html[data-no-glow] .chat-composer-glow { display: none; }
+.shell-session-dot[data-state="live"] { box-shadow: 0 0 8px 3px var(--bydlak-glow); }
+/* Focus mode holds the ember still: live work keeps a steady dot, without the pulse. */
+html[data-focus] .ember { animation: none !important; }
+.chat-diff, .chat-tool-summary, .chat-tool-summary .font-mono, .theme-preview-report code { font-size: var(--bydlak-code-size, 13px); }
+html[data-density="compact"] .chat-column > .chat-turn:not(:last-child) { margin-block-end: 6px; }
+html[data-density="compact"] .chat-turn > :not(:last-child) { margin-block-end: 4px; }
+html[data-density="compact"] .chat-primary .chat-tool-summary { padding-block: 3px; }
+html[data-density="compact"] :is(.shell-session, .shell-history, .settings-row, .theme-preview-report) { padding-block: 4px; }

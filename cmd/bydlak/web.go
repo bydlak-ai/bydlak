@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -23,6 +24,7 @@ import (
 	"github.com/michalbe/bydlak/internal/engine"
 	"github.com/michalbe/bydlak/internal/gateway"
 	"github.com/michalbe/bydlak/internal/piwire"
+	"github.com/michalbe/bydlak/internal/plan"
 	"github.com/michalbe/bydlak/internal/secret"
 	"github.com/michalbe/bydlak/internal/settings"
 	"github.com/michalbe/bydlak/internal/tool/codingspec"
@@ -95,7 +97,21 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		}
 	}
 
+	var missions *plan.MissionService
 	if primary {
+		if cwd != "" {
+			missions, err = plan.NewMissionService(store, cwd, !approve && os.Getenv("BYDLAK_MISSIONS") == "1", piwire.MissionDrafter(cfg))
+			if err != nil {
+				return fmt.Errorf("mission workspace: %w", err)
+			}
+			missionCtx, cancelMissions := context.WithCancel(ctx)
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				missions.Run(missionCtx, piwire.NewLogger())
+			}()
+			defer func() { cancelMissions(); <-done }()
+		}
 		// Retire runs a previous instance left active when it died: a delegated
 		// child or scheduler wake that never reached its end-of-turn defer would
 		// otherwise spin forever in the activity feed. Holding the directory lock
@@ -158,7 +174,17 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 	// Jobs are keyed by workspace root (= this process's cwd, same as the
 	// toolset); the ✕ on a running job in the UI lands here. cwd was resolved
 	// above when taking the directory lock.
+	skills := make([]gateway.SkillInfo, 0, len(host.Skills))
+	for _, skill := range host.Skills {
+		skills = append(skills, gateway.SkillInfo{
+			Name: skill.Name, Description: skill.Description,
+			Scope: string(skill.Scope), ManualOnly: skill.DisableModelInvocation,
+		})
+	}
+	slices.SortFunc(skills, func(a, b gateway.SkillInfo) int { return strings.Compare(a.Name, b.Name) })
 	gw := &gateway.Server{
+		Skills:       skills,
+		Missions:     missions,
 		Engine:       host.Engine,
 		Store:        store,
 		NewSessionID: piwire.NewSessionID,
@@ -169,6 +195,7 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		// The surface panels (show's canvases, code, docs) read workspace
 		// files back through the gateway, rooted where the tools run.
 		Root:          cwd,
+		Version:       buildVersion(),
 		CheckEvidence: webCheckEvidence(cwd),
 		KillJob: func(id string) error {
 			_, err := codingspec.KillJob(cwd, id)
