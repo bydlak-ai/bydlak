@@ -30,7 +30,7 @@ import { argsPreview } from "@/lib/format";
 import { additionLines, settledDiffLines, type DiffLine } from "@/lib/patchEvidence";
 import { detailsSurface, dirSurface, fileSurface, type Surface } from "@/lib/surface";
 import { detailsJob, jobFromDetails, type TermRef } from "@/lib/term";
-import type { ChatState, TranscriptItem } from "@/lib/transcript";
+import { threadBlocks, workSummary, type ChatState, type ThreadBlock, type TranscriptItem } from "@/lib/transcript";
 import type { Citation, ContentBlock, ToolCall } from "@/lib/types";
 import { useAutosize } from "@/lib/useAutosize";
 import { useClipboard } from "@/lib/useClipboard";
@@ -123,12 +123,16 @@ export interface TranscriptEditHooks {
 export function ChatView({
   items,
   working,
+  live,
   hooks,
 }: {
   items: TranscriptItem[];
   /** The turn is live but nothing is visibly streaming — show the "working"
    *  line so the page reacts the instant a prompt is sent. */
   working?: boolean;
+  /** A turn is running (including while it waits on you): its work stays
+   *  open and its newest step reads as live. */
+  live?: boolean;
   hooks?: TranscriptHooks;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -158,7 +162,7 @@ export function ChatView({
       onScroll={onScroll}
       className="chat-motion-arrival min-h-0 min-w-0 flex-1 overflow-y-auto"
     >
-      <TranscriptList items={items} working={working} hooks={hooks} thread />
+      <TranscriptList items={items} working={working} live={live} hooks={hooks} thread />
     </div>
   );
 }
@@ -170,11 +174,13 @@ export function ChatView({
 export function TranscriptList({
   items,
   working,
+  live = false,
   hooks,
   thread = false,
 }: {
   items: TranscriptItem[];
   working?: boolean;
+  live?: boolean;
   hooks?: TranscriptHooks;
   /** The chat's reading layout: your message as a right-aligned bubble, one
    *  author line per turn, prose with no box. The Workbench keeps the
@@ -207,23 +213,38 @@ export function TranscriptList({
   const turns = groupTurns(items);
 
   if (thread) {
+    let workingTail = false;
     return (
       <div className="chat-column chat-thread">
-        {turns.map((turn) => {
+        {turns.map((turn, t) => {
           const lead = turn[0].kind === "user" ? 1 : 0;
+          const blocks = threadBlocks(turn.slice(lead));
+          const turnLive = live && t === turns.length - 1;
+          if (turnLive) workingTail = blocks.at(-1)?.kind === "work";
           return (
             <section key={turn[0].id} className="chat-turn">
               {turn.slice(0, lead).map((item) => (
                 <Item key={item.id} item={item} hooks={hooks} thread />
               ))}
-              {turn.length > lead && <TurnAuthor />}
-              {turn.slice(lead).map((item) => (
-                <Item key={item.id} item={item} hooks={hooks} thread />
-              ))}
+              {blocks.length > 0 && <TurnAuthor />}
+              {blocks.map((block, b) =>
+                block.kind === "work" ? (
+                  <WorkGroup
+                    key={`work-${block.id}`}
+                    block={block}
+                    turnLive={turnLive}
+                    tail={b === blocks.length - 1}
+                    hooks={hooks}
+                  />
+                ) : (
+                  <Item key={block.item.id} item={block.item} hooks={hooks} thread />
+                ),
+              )}
             </section>
           );
         })}
-        {working && (!liveTail || stale) && <WorkingIndicator last={last} />}
+        {/* A running work list already says it is working. */}
+        {working && !workingTail && (!liveTail || stale) && <WorkingIndicator last={last} />}
       </div>
     );
   }
@@ -241,6 +262,190 @@ export function TranscriptList({
     </div>
   );
 }
+
+type WorkBlock = Extract<ThreadBlock, { kind: "work" }>;
+
+/**
+ * A run of quiet tool work as one disclosure line: "✓ Worked through 10 steps
+ * 2 lists · 6 reads · 2 commands". Open while its turn runs (the newest step
+ * live), folded once the turn is done; either way a click toggles it.
+ */
+function WorkGroup({
+  block,
+  turnLive,
+  tail,
+  hooks,
+}: {
+  block: WorkBlock;
+  turnLive: boolean;
+  tail: boolean;
+  hooks?: TranscriptHooks;
+}) {
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
+  const open = userOpen ?? turnLive;
+  const working = turnLive && tail;
+  const { steps, items } = block;
+  const settled = steps.every((s) => s.result);
+  const stopped = steps.some((s) => s.interrupted && !s.result);
+  const count = steps.length;
+  const newest = items[items.length - 1];
+  const live = (it: TranscriptItem) =>
+    working &&
+    it === newest &&
+    ((it.kind === "tool" && !it.result && !it.interrupted) || (it.kind === "thinking" && it.streaming));
+
+  return (
+    <div className="chat-work" data-working={working || undefined}>
+      <button
+        type="button"
+        className="chat-work-head"
+        aria-expanded={open}
+        onClick={() => setUserOpen(!open)}
+      >
+        <ChevronDown size={14} aria-hidden="true" className={`chat-work-chevron ${open ? "" : "-rotate-90"}`} />
+        {working ? (
+          <span className="chat-work-ember" aria-hidden="true" />
+        ) : (
+          <span className="chat-work-glyph" data-state={stopped ? "stopped" : settled ? "done" : "running"} aria-hidden="true">
+            {stopped ? "–" : settled ? "✓" : "…"}
+          </span>
+        )}
+        <span className="chat-work-title">
+          {working ? `Working · step ${count}` : `Worked through ${count} ${count === 1 ? "step" : "steps"}`}
+        </span>
+        <span className="chat-work-counts">{workSummary(steps)}</span>
+      </button>
+      {open && (
+        <ol className="chat-work-rows">
+          {items.map((it) =>
+            it.kind === "tool" ? (
+              <WorkRow key={it.id} item={it} live={live(it)} hooks={hooks} />
+            ) : it.kind === "thinking" ? (
+              <ThinkingRow key={it.id} item={it} live={live(it)} />
+            ) : null,
+          )}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** What a step acted on: a path, a command, a URL or a pattern. */
+function stepTarget(call: ToolCall): string {
+  const a = args(call);
+  const browse = [str(a.action), str(a.url) || str(a.selector)].filter(Boolean).join(" ");
+  return (
+    str(a.path) || str(a.command) || str(a.url) || str(a.pattern) || browse ||
+    (call.Name === "plan" && a.node !== undefined ? `#${a.node} ${str(a.status)}`.trim() : "") ||
+    argsPreview(call, 120)
+  );
+}
+
+/**
+ * One step in the work list: the tool, what it touched, and the agent's own
+ * note for it. Its output stays hidden until you click the row.
+ */
+const WorkRow = memo(function WorkRow({
+  item,
+  live,
+  hooks,
+}: {
+  item: ToolTranscriptItem;
+  live: boolean;
+  hooks?: TranscriptHooks;
+}) {
+  const [open, setOpen] = useState(false);
+  const { call, result } = item;
+  const a = args(call);
+  const target = stepTarget(call);
+  const description = str(a.description);
+  const report = call.Name === "bash" ? trimJobReport(result?.Content.trimEnd() ?? "") : null;
+  const output = (report ? report.text : result?.Content.trimEnd()) ?? "";
+  const jobId = call.Name === "bash"
+    ? (result ? (detailsJob(result) ?? report?.job) : jobFromDetails(item.liveDetails))
+    : undefined;
+  const command = str(a.command);
+  const note = item.composing && !result
+    ? `preparing${item.composing.bytes > 0 ? ` · ${fmtBytes(item.composing.bytes)}` : ""}`
+    : item.interrupted && !result ? "stopped" : "";
+  const canOpen = !!result || !!jobId;
+
+  return (
+    <li className="chat-work-row" data-live={live || undefined}>
+      <button
+        type="button"
+        className="chat-work-step"
+        aria-expanded={canOpen ? open : undefined}
+        disabled={!canOpen}
+        onClick={() => setOpen(!open)}
+        title={target}
+      >
+        <span className="chat-work-verb">{call.Name}</span>
+        <span className="chat-work-target">{target}</span>
+        {description && <span className="chat-work-note">{description}</span>}
+        {note && <span className="chat-work-note">{note}</span>}
+      </button>
+      {open && canOpen && (
+        <div className="chat-work-output">
+          <pre>{output || "(no output)"}</pre>
+          {(jobId || call.Name === "ls" || call.Name === "fetch") && (
+            <div className="chat-work-actions">
+              {jobId && hooks?.onOpenTerminal && (
+                <button
+                  type="button"
+                  className="chat-text-action"
+                  title="Open as terminal tab"
+                  onClick={() => hooks.onOpenTerminal?.({ kind: "job", job: jobId, command: command || argsPreview(call) })}
+                >
+                  Open in terminal
+                </button>
+              )}
+              {call.Name === "ls" && result && hooks?.onOpenSurface && (
+                <button
+                  type="button"
+                  className="chat-text-action"
+                  onClick={() => hooks.onOpenSurface?.(dirSurface(str(a.path) || "."))}
+                >
+                  Browse {str(a.path) || "."}
+                </button>
+              )}
+              {call.Name === "fetch" && str(a.url) && (
+                <a className="chat-text-action" href={str(a.url)} target="_blank" rel="noreferrer">
+                  Open page
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  );
+});
+
+/** The model's reasoning between steps, as a row whose text opens on click. */
+const ThinkingRow = memo(function ThinkingRow({
+  item,
+  live,
+}: {
+  item: Extract<TranscriptItem, { kind: "thinking" }>;
+  live: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const text = item.text.trim();
+  return (
+    <li className="chat-work-row" data-live={live || undefined}>
+      <button type="button" className="chat-work-step" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="chat-work-verb">think</span>
+        <span className="chat-work-target chat-work-prose">{firstLine(text)}</span>
+      </button>
+      {open && (
+        <div className="chat-work-output">
+          <p>{text}</p>
+        </div>
+      )}
+    </li>
+  );
+});
 
 /** Who speaks for the rest of the turn: the bison and "bydlak", once. */
 function TurnAuthor() {
