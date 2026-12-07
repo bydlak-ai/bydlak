@@ -687,6 +687,96 @@ function trackBackground(
   return { ...state, jobs, scheduled };
 }
 
+/* ------------------------------------------------------------------ */
+/* Work list: a turn's quiet tool work folds into one disclosure line.  */
+/* ------------------------------------------------------------------ */
+
+type ToolItem = Extract<TranscriptItem, { kind: "tool" }>;
+
+/** A stretch of a turn as the thread shows it: one item, or a run of quiet
+ *  work steps with no prose between them. */
+export type ThreadBlock =
+  | { kind: "item"; item: TranscriptItem }
+  | { kind: "work"; id: number; items: TranscriptItem[]; steps: ToolItem[] };
+
+/** Calls that keep their own card: sub-agents, shown files, saved memories,
+ *  questions and file changes are things you look at, not steps. */
+const OWN_CARD = new Set(["delegate", "show", "remember", "ask", "write", "edit"]);
+
+/**
+ * Whether a tool call folds into the work list. A failed call or a command
+ * still running as a background job stays out, so nothing that needs you is
+ * hidden behind a collapsed line.
+ */
+export function isWorkStep(item: TranscriptItem): item is ToolItem {
+  if (item.kind !== "tool") return false;
+  const { call, result } = item;
+  if (OWN_CARD.has(call.Name)) return false;
+  if (call.Name === "plan" && objArgs(call).op === "add") return false;
+  if (result?.IsError) return false;
+  if (call.Name === "bash" && result && JOB_BACKGROUNDED.test(result.Content)) return false;
+  return true;
+}
+
+/**
+ * Split a turn's items (after its prompt) into blocks: consecutive work steps
+ * become one work block, along with any reasoning or empty assistant segments
+ * between them. A run with no actual step stays as plain items.
+ */
+export function threadBlocks(items: TranscriptItem[]): ThreadBlock[] {
+  const blocks: ThreadBlock[] = [];
+  let run: TranscriptItem[] = [];
+  const flush = () => {
+    const steps = run.filter(isWorkStep);
+    if (steps.length > 0) blocks.push({ kind: "work", id: run[0].id, items: run, steps });
+    else for (const item of run) blocks.push({ kind: "item", item });
+    run = [];
+  };
+  for (const item of items) {
+    const quiet =
+      isWorkStep(item) ||
+      item.kind === "thinking" ||
+      (item.kind === "assistant" && !item.text.trim() && !item.images?.length);
+    if (quiet) {
+      run.push(item);
+    } else {
+      flush();
+      blocks.push({ kind: "item", item });
+    }
+  }
+  flush();
+  return blocks;
+}
+
+const STEP_NOUNS: Record<string, [string, string]> = {
+  ls: ["list", "lists"],
+  read: ["read", "reads"],
+  bash: ["command", "commands"],
+  grep: ["search", "searches"],
+  find: ["file search", "file searches"],
+  fetch: ["fetch", "fetches"],
+  await: ["wait", "waits"],
+  jobs: ["job check", "job checks"],
+  undo: ["undo", "undos"],
+  plan: ["plan update", "plan updates"],
+  browser: ["browser action", "browser actions"],
+  changes: ["change review", "change reviews"],
+  ui: ["panel action", "panel actions"],
+};
+
+/** "2 lists · 6 reads · 2 commands": steps counted by tool, in the order each
+ *  tool first ran. A tool without a noun is counted by its own name. */
+export function workSummary(steps: ToolItem[]): string {
+  const counts = new Map<string, number>();
+  for (const s of steps) counts.set(s.call.Name, (counts.get(s.call.Name) ?? 0) + 1);
+  return [...counts]
+    .map(([name, n]) => {
+      const noun = STEP_NOUNS[name];
+      return `${n} ${noun ? noun[n === 1 ? 0 : 1] : name}`;
+    })
+    .join(" · ");
+}
+
 /**
  * Fold a replayed event log into transcript items — the persisted-history
  * mirror of applyEnvelope. Tool calls come from assistant messages; results

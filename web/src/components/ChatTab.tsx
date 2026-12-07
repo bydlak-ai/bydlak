@@ -1604,7 +1604,7 @@ export function ChatTab({
       )}
       {boundSession && <MissionPanel key={boundSession} session={boundSession} active={active && docVisible} />}
       {!fresh && (
-        <ChatView items={chat.items} working={working} hooks={transcriptHooks} />
+        <ChatView items={chat.items} working={working} live={chat.turnActive} hooks={transcriptHooks} />
       )}
       {accepting && (
         <BranchDialog
