@@ -241,6 +241,10 @@ try {
   const working = await evaluate('motionProbe.bySystem.work');
   await wait('working sparks keep rising', `motionProbe.bySystem.work > ${working} && ${query(canvas)}.dataset.system === 'work'`);
   assert.equal(await evaluate('motionProbe.starts.burst'), 0, 'no burst while the turn runs');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('#${right} .shimmer')].map(e => e.closest('.chat-composer-working') ? 'composer' : e.className)`),
+    ['composer'], 'only the live Working line shimmers');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('#${right} .chat-thread *')].filter(e => !['none', 'spin'].includes(getComputedStyle(e).animationName)).map(e => e.className)`),
+    [], 'nothing in the thread pulses or blinks while the turn runs');
   observe(`y acknowledged ${approval.request_id} with approved=true; turn still running with working sparks`);
 
   const liveTab = `${tabs}[aria-controls="${right}"]`;

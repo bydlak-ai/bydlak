@@ -6,7 +6,13 @@ html[data-no-display-headings] .wild-heading {
   letter-spacing: normal;
   text-shadow: none;
 }
-.chat-composer, .theme-preview-composer { box-shadow: 0 0 30px 4px var(--bydlak-glow); }
+.chat-composer-glow, .theme-preview-composer { box-shadow: 0 0 30px 4px var(--bydlak-glow); }
+/* The lantern glow sits on its own layer so it can breathe on opacity alone:
+   slowly, and only behind the focused message box. Off means no glow at all. */
+.chat-composer-glow { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+@keyframes bydlak-lantern { from { opacity: 1; } to { opacity: .6; } }
+.chat-composer:focus-within .chat-composer-glow { animation: bydlak-lantern 3.5s ease-in-out infinite alternate; }
+html[data-no-glow] .chat-composer-glow { display: none; }
 .shell-session-dot[data-state="live"] { box-shadow: 0 0 8px 3px var(--bydlak-glow); }
 /* Focus mode holds the ember still: live work keeps a steady dot, without the pulse. */
 html[data-focus] .ember { animation: none !important; }

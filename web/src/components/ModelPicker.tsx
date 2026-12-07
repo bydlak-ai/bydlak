@@ -175,7 +175,7 @@ export function ModelPicker({
         // Still resolving (the session's model arrives with the replay, the
         // catalog with /api/models) — a quiet placeholder beats flashing the
         // literal word "model" as if it were a value.
-        <span className="w-12 animate-pulse rounded-sm bg-hover text-transparent select-none">
+        <span className="w-12 rounded-sm bg-hover text-transparent select-none">
           &nbsp;
         </span>
       )}
