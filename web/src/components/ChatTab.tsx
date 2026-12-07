@@ -1382,6 +1382,11 @@ export function ChatTab({
       echoAcceptedSend(lastUser.text, lastUser.parts);
     }
   }, [echoAcceptedSend]);
+  // The end-of-turn /canvas action drafts the same export as the header's
+  // button. It reads the composer through a ref so typing never rebuilds the
+  // hooks (and with them every transcript row).
+  const draftCanvasRef = useRef(() => {});
+  const onCanvas = useCallback(() => draftCanvasRef.current(), []);
   const transcriptHooks = useMemo(
     () => ({
       children: chat.children,
@@ -1395,6 +1400,7 @@ export function ChatTab({
       onConfigureProvider: () => handleRef.current.onConfigureProvider?.(),
       onRetry,
       canRetry: usable && !chat.turnActive,
+      onCanvas,
       edit: {
         editingId,
         canEdit: usable,
@@ -1416,6 +1422,7 @@ export function ChatTab({
       editingId,
       usable,
       onRetry,
+      onCanvas,
       onEditStart,
       onEditCancel,
       onEditSubmit,
@@ -1544,6 +1551,11 @@ export function ChatTab({
     : chat.turnActive ? "Working"
     : undefined;
   const canExport = usable && !approval && !questions && !text.trim() && attachments.length === 0;
+  draftCanvasRef.current = () => {
+    // A draft in the composer is never overwritten; focus it instead.
+    if (canExport) setText("/canvas ");
+    focusComposer();
+  };
 
   return (
     <div ref={rootRef} className="chat-primary relative flex min-h-0 min-w-0 flex-1 flex-col" data-fresh={fresh || undefined}>

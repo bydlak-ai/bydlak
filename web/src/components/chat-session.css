@@ -475,6 +475,34 @@ html[data-focus] .chat-king-stamp { display: none; }
 .chat-thread .chat-prose a.text-accent { color: var(--text-2); text-decoration: none; }
 .chat-thread .chat-prose a.text-accent:hover { color: var(--text); text-decoration: underline; }
 
+/* End of turn: one quiet line, never a box. Only failure gets colour. */
+.chat-turn-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-top: 4px;
+  color: var(--faint);
+  font-size: var(--size-meta);
+}
+
+.chat-turn-end-state { min-width: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.chat-turn-end-advice { color: var(--text-2); }
+.chat-turn-end[data-failed] .chat-turn-end-state { color: var(--danger); }
+.chat-turn-end[data-failed] .chat-text-action { color: var(--text-2); }
+
+.chat-notice {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--size-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-notice svg { flex: none; translate: 0 1px; }
+
 /* Work list: a turn's tool steps folded into one line, rows on a rule. */
 .chat-work { display: flex; flex-direction: column; min-width: 0; }
 

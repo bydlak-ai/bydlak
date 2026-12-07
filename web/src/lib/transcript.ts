@@ -112,13 +112,23 @@ export type TranscriptItem =
        */
       category: ErrorCategory;
     }
-  /** Outbox delivery — the agent speaking up between turns. */
-  | { kind: "notice"; id: number; text: string; liveTurn?: boolean }
+  /**
+   * Outbox delivery — the agent speaking up between turns — or a turn's
+   * recorded state. `turn` marks the latter, so the thread can show how the
+   * turn ended as one quiet line.
+   */
+  | { kind: "notice"; id: number; text: string; liveTurn?: boolean; turn?: TurnStateMark }
   /**
    * A sub-agent that arrived without a delegate row to attach to (e.g. a
    * relay from a tool the UI doesn't know) — still a clickable tab.
    */
   | { kind: "subagent"; id: number; session: string; label: string };
+
+/** A turn_state row as the transcript keeps it. */
+export interface TurnStateMark {
+  state: Extract<ReplayEvent, { type: "turn_state" }>["state"];
+  reason?: string;
+}
 
 export interface PendingApproval {
   requestId: string;
@@ -504,7 +514,12 @@ function applyEnvelope(state: ChatState, env: Envelope): ChatState {
         });
       }
       if (ev.data.stop_reason === "max_steps" || ev.data.stop_reason === "length_limit") {
-        s = push(s, { kind: "notice", id: s.nextId, text: budgetNotice(ev.data.stop_reason) });
+        s = push(s, {
+          kind: "notice",
+          id: s.nextId,
+          text: budgetNotice(ev.data.stop_reason),
+          turn: { state: "complete", reason: ev.data.stop_reason },
+        });
       }
       return s;
     }
@@ -777,6 +792,78 @@ export function workSummary(steps: ToolItem[]): string {
     .join(" · ");
 }
 
+/* ------------------------------------------------------------------ */
+/* End of turn: one quiet line saying how the turn finished.           */
+/* ------------------------------------------------------------------ */
+
+type ErrorItem = Extract<TranscriptItem, { kind: "error" }>;
+
+export type TurnEnd =
+  | { kind: "answered"; steps: number; answer: string }
+  | { kind: "stopped"; steps: number }
+  /** Finished at the step budget or the response length limit. */
+  | { kind: "budget"; steps: number; limit: "max_steps" | "length_limit" }
+  | { kind: "failed"; steps: number; reason: string; error?: ErrorItem }
+  /** Cut off by a host stop or restart: the effects need checking. */
+  | { kind: "cut"; steps: number; state: "interrupted" | "crash"; reason?: string };
+
+/** Whether a notice is a running turn's state rather than how one ended. */
+export function isLiveTurnNotice(item: TranscriptItem): boolean {
+  return item.kind === "notice" && !!item.liveTurn;
+}
+
+/**
+ * How a turn ended, read from its items after the prompt: the item that
+ * records the ending (an error, a stop, a turn_state row), or, for a turn that
+ * finished live with an answer, nothing at all. `marker` is that item, which
+ * the end line replaces. Null while the turn runs, or when nothing says.
+ */
+export function turnEnd(
+  items: TranscriptItem[],
+  finished: boolean,
+): { end: TurnEnd; marker?: TranscriptItem } | null {
+  const steps = items.filter((it) => it.kind === "tool").length;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.kind === "notice" && (it.liveTurn || !it.turn)) continue;
+    if (it.kind === "error") {
+      return { end: { kind: "failed", steps, reason: it.message, error: it }, marker: it };
+    }
+    if (it.kind === "interrupted") return { end: { kind: "stopped", steps }, marker: it };
+    if (it.kind === "notice" && it.turn) {
+      const { state, reason } = it.turn;
+      switch (state) {
+        case "complete":
+          if (reason === "max_steps" || reason === "length_limit") {
+            return { end: { kind: "budget", steps, limit: reason }, marker: it };
+          }
+          return { end: { kind: "answered", steps, answer: lastAnswer(items) }, marker: it };
+        case "stopped":
+          return { end: { kind: "stopped", steps }, marker: it };
+        case "error":
+          return { end: { kind: "failed", steps, reason: reason?.replaceAll("_", " ") ?? "" }, marker: it };
+        case "interrupted":
+        case "crash":
+          return { end: { kind: "cut", steps, state, reason: reason?.replaceAll("_", " ") }, marker: it };
+        default:
+          return null;
+      }
+    }
+    break;
+  }
+  if (!finished) return null;
+  const answer = lastAnswer(items);
+  return answer ? { end: { kind: "answered", steps, answer } } : null;
+}
+
+function lastAnswer(items: TranscriptItem[]): string {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.kind === "assistant" && it.text.trim()) return it.text;
+  }
+  return "";
+}
+
 /**
  * Fold a replayed event log into transcript items — the persisted-history
  * mirror of applyEnvelope. Tool calls come from assistant messages; results
@@ -886,7 +973,7 @@ export function replayToItems(events: ReplayEvent[]): TranscriptItem[] {
         } else if (ev.state === "crash" || ev.state === "interrupted" || ev.state === "error") {
           text += ". Check any prior tool or job effects before giving a new instruction.";
         }
-        items.push({ kind: "notice", id: id++, liveTurn, text });
+        items.push({ kind: "notice", id: id++, liveTurn, text, turn: { state: ev.state, reason: ev.reason } });
         break;
       }
       case "interrupted":

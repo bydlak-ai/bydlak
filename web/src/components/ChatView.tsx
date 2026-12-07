@@ -30,7 +30,16 @@ import { argsPreview } from "@/lib/format";
 import { additionLines, settledDiffLines, type DiffLine } from "@/lib/patchEvidence";
 import { detailsSurface, dirSurface, fileSurface, type Surface } from "@/lib/surface";
 import { detailsJob, jobFromDetails, type TermRef } from "@/lib/term";
-import { threadBlocks, workSummary, type ChatState, type ThreadBlock, type TranscriptItem } from "@/lib/transcript";
+import {
+  isLiveTurnNotice,
+  threadBlocks,
+  turnEnd,
+  workSummary,
+  type ChatState,
+  type ThreadBlock,
+  type TranscriptItem,
+  type TurnEnd,
+} from "@/lib/transcript";
 import type { Citation, ContentBlock, ToolCall } from "@/lib/types";
 import { useAutosize } from "@/lib/useAutosize";
 import { useClipboard } from "@/lib/useClipboard";
@@ -75,6 +84,9 @@ export interface TranscriptHooks {
   onRetry?: (errorId: number) => void;
   /** Whether a retry can be issued now (seam connected and no turn running). */
   canRetry?: boolean;
+  /** Draft /canvas in the composer, as the header's Export does — the end of
+   *  turn line's /canvas action. Absent in read-only panels. */
+  onCanvas?: () => void;
   /** Open the Provider settings panel — the error card's shortcut when a turn
    *  failed on a bad or missing API key. Absent in read-only panels. */
   onConfigureProvider?: () => void;
@@ -218,15 +230,25 @@ export function TranscriptList({
       <div className="chat-column chat-thread">
         {turns.map((turn, t) => {
           const lead = turn[0].kind === "user" ? 1 : 0;
-          const blocks = threadBlocks(turn.slice(lead));
           const turnLive = live && t === turns.length - 1;
+          const rest = turn.slice(lead);
+          const ending = turnEnd(rest, !turnLive);
+          // A running turn's state rows say what the work list and composer
+          // already say; only a wait on a background job is worth a line.
+          const blocks = threadBlocks(
+            rest.filter(
+              (it) =>
+                it !== ending?.marker &&
+                !(isLiveTurnNotice(it) && !(it === last && it.kind === "notice" && it.turn?.state === "waiting_job")),
+            ),
+          );
           if (turnLive) workingTail = blocks.at(-1)?.kind === "work";
           return (
             <section key={turn[0].id} className="chat-turn">
               {turn.slice(0, lead).map((item) => (
                 <Item key={item.id} item={item} hooks={hooks} thread />
               ))}
-              {blocks.length > 0 && <TurnAuthor />}
+              {(blocks.length > 0 || ending) && <TurnAuthor />}
               {blocks.map((block, b) =>
                 block.kind === "work" ? (
                   <WorkGroup
@@ -240,6 +262,7 @@ export function TranscriptList({
                   <Item key={block.item.id} item={block.item} hooks={hooks} thread />
                 ),
               )}
+              {ending && <TurnEndLine end={ending.end} hooks={hooks} />}
             </section>
           );
         })}
@@ -447,6 +470,89 @@ const ThinkingRow = memo(function ThinkingRow({
   );
 });
 
+const BUDGET_LABEL = { max_steps: "the step budget", length_limit: "the response length limit" };
+
+/**
+ * How the turn ended, as one quiet line under it: "Answered · 10 steps" with
+ * Copy and /canvas, "Stopped by you · 4 steps", or a failure in the danger
+ * colour with its reason and Retry when the turn can be re-run.
+ */
+function TurnEndLine({ end, hooks }: { end: TurnEnd; hooks?: TranscriptHooks }) {
+  const steps = end.steps > 0 ? ` · ${end.steps} ${end.steps === 1 ? "step" : "steps"}` : "";
+  switch (end.kind) {
+    case "answered":
+      return (
+        <div className="chat-turn-end">
+          <span className="chat-turn-end-state">Answered{steps}</span>
+          {end.answer && <CopyText text={end.answer} label="Copy answer" />}
+          {hooks?.onCanvas && (
+            <button
+              type="button"
+              className="chat-text-action"
+              title="Put /canvas in the composer to export this session"
+              onClick={hooks.onCanvas}
+            >
+              /canvas
+            </button>
+          )}
+        </div>
+      );
+    case "stopped":
+      return (
+        <div className="chat-turn-end">
+          <span className="chat-turn-end-state">Stopped by you{steps}</span>
+        </div>
+      );
+    case "budget":
+      return (
+        <div className="chat-turn-end">
+          <span className="chat-turn-end-state">Stopped at {BUDGET_LABEL[end.limit]}{steps}</span>
+          <span className="chat-turn-end-advice">Review the work so far before giving a new instruction.</span>
+        </div>
+      );
+    case "cut":
+      return (
+        <div className="chat-turn-end">
+          <span className="chat-turn-end-state">
+            {end.state === "crash" ? "Ended without a recorded outcome before restart" : "Interrupted"}
+            {end.reason && end.state !== "crash" ? ` (${end.reason})` : ""}
+            {steps}
+          </span>
+          <span className="chat-turn-end-advice">Check any prior tool or job effects before giving a new instruction.</span>
+        </div>
+      );
+    case "failed": {
+      const error = end.error;
+      const reason = firstLine(end.reason);
+      const retry = error?.retryable && hooks?.onRetry ? () => hooks.onRetry?.(error.id) : undefined;
+      const provider = error?.category === "provider" && !error.retryable ? hooks?.onConfigureProvider : undefined;
+      return (
+        <div className="chat-turn-end" data-failed role={error ? "alert" : undefined}>
+          <span className="chat-turn-end-state" title={end.reason || undefined}>
+            ✕ Failed{steps}{reason && ` · ${reason}`}
+          </span>
+          {retry && (
+            <button
+              type="button"
+              className="chat-text-action"
+              disabled={!hooks?.canRetry}
+              title={hooks?.canRetry ? "Resend the last message" : "Reconnecting…"}
+              onClick={retry}
+            >
+              Retry
+            </button>
+          )}
+          {provider && (
+            <button type="button" className="chat-text-action" title="Open Provider settings" onClick={provider}>
+              Provider settings
+            </button>
+          )}
+        </div>
+      );
+    }
+  }
+}
+
 /** Who speaks for the rest of the turn: the bison and "bydlak", once. */
 function TurnAuthor() {
   return (
@@ -573,7 +679,7 @@ const Item = memo(function Item({
           {item.citations && item.citations.length > 0 && (
             <SourcesStrip citations={item.citations} />
           )}
-          {!item.streaming && item.stopReason && item.stopReason !== "answered" && (
+          {!thread && !item.streaming && item.stopReason && item.stopReason !== "answered" && (
             <div className="mt-1 text-[12px] text-warn">
               stopped: {item.stopReason}
             </div>
@@ -635,9 +741,18 @@ const Item = memo(function Item({
       return <div className="text-muted">Queued · {item.text}</div>;
 
     case "interrupted":
+      if (thread) return <TurnEndLine end={{ kind: "stopped", steps: 0 }} hooks={hooks} />;
       return <div className="text-muted">Stopped</div>;
 
     case "notice":
+      if (thread) {
+        return (
+          <div className="chat-notice">
+            {!item.turn && <Bell size={12} aria-hidden="true" />}
+            <span>{item.text}</span>
+          </div>
+        );
+      }
       // The agent's voice between turns (outbox): a scheduled firing or
       // finished background work speaking up, ambient like Cursor's rows.
       return (
@@ -650,6 +765,11 @@ const Item = memo(function Item({
       );
 
     case "error":
+      if (thread) {
+        return (
+          <TurnEndLine end={{ kind: "failed", steps: 0, reason: item.message, error: item }} hooks={hooks} />
+        );
+      }
       return (
         <ErrorCard
           message={item.message}
