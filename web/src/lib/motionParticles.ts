@@ -76,14 +76,14 @@ export function owningSystem(oneShot: MotionSystem | null, emitters: Iterable<"d
 type Box = { left: number; top: number; width: number; height: number };
 type Random = () => number;
 
-/** A slow ember rising from the forest line of the New session screen. */
+/** A slow ember rising through the lower half of the New session screen, past the hero. */
 export function driftSpark(box: Box, now: number, r: Random): Particle {
   return {
     x: box.left + r() * box.width,
-    y: box.top + box.height - r() * 70,
-    vx: (r() - .5) * 6, vy: -(22 + r() * 22), gravity: 0,
-    born: now, life: 7000 + r() * 4000,
-    radius: .9 + r() * 1.4, opacity: .35 + r() * .4,
+    y: box.top + box.height * (.4 + r() * .6),
+    vx: (r() - .5) * 8, vy: -(28 + r() * 26), gravity: 0,
+    born: now, life: 8000 + r() * 5000,
+    radius: 1.1 + r() * 1.4, opacity: .45 + r() * .4,
     color: r() < .7 ? 0 : 1, puff: false, fade: "in-out",
     sway: 4 + r() * 10, phase: r() * Math.PI * 2,
   };

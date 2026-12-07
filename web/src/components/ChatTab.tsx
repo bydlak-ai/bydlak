@@ -49,7 +49,7 @@ import {
   type SessionSummary,
 } from "@/lib/api";
 import { liveContext, replayContext, type ProjectedContext } from "@/lib/contextLabel";
-import { acceptedChatSend, cancelChatMotion } from "@/lib/chatMotion";
+import { acceptedChatSend, cancelChatMotion, holdSparks } from "@/lib/chatMotion";
 import { notifyRunComplete } from "@/lib/notify";
 import {
   blobBase64,
@@ -873,6 +873,13 @@ export function ChatTab({
     }
     return steps;
   }, [chat.items, chat.turnActive]);
+
+  // Embers drift up behind the New session hero while it is on screen.
+  const drifting = active && docVisible && (!resumeId || replayEmpty) && chat.items.length === 0;
+  useEffect(() => {
+    const pane = rootRef.current;
+    return drifting && pane ? holdSparks(pane, "drift") : undefined;
+  }, [drifting]);
 
   // Voice memos still transcribing when the user hits Enter: submit awaits
   // these so a fast send never spools an empty transcript.
