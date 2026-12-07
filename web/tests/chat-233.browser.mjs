@@ -333,7 +333,21 @@ try {
     return { frames: frames.length, gapP95ms: p95(gaps), drawP95ms: p95(frames.map(f => f[1]).sort((a,b) => a-b)), colors: [...motionProbe.colors] };
   })()`);
   assert.ok(metrics.frames >= 12, JSON.stringify(metrics));
-  assert.ok(metrics.colors.length >= 2, 'sparks use the accent tokens');
+  // Every spark is painted from a theme token (resolved the way the engine
+  // does, then normalised the way a canvas reports fillStyle).
+  const tokenColors = await evaluate(`(() => {
+    const probe = document.createElement('i'), ctx = document.createElement('canvas').getContext('2d');
+    document.documentElement.append(probe);
+    const out = ['--accent', '--accent-hover', '--text', '--muted'].map((token) => {
+      probe.style.color = 'var(' + token + ')';
+      ctx.fillStyle = getComputedStyle(probe).color;
+      return ctx.fillStyle;
+    });
+    probe.remove();
+    return out;
+  })()`);
+  assert.ok(metrics.colors.length >= 1 && metrics.colors.every((color) => tokenColors.includes(color)),
+    `sparks use the theme tokens: ${JSON.stringify({ drawn: metrics.colors, tokens: tokenColors })}`);
   assert.equal(await evaluate('motionProbe.starts.burst'), 0);
   fixture.delta(slash, 'Slash answer.');
   fixture.finish(slash);
