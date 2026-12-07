@@ -1792,7 +1792,7 @@ export function ChatTab({
               <span className="chat-composer-pickers flex flex-wrap items-center gap-2 select-none">
                 {working && (
                   <span className="chat-composer-working">
-                    <span className="chat-composer-working-dot" aria-hidden="true" />
+                    <span className="chat-composer-working-dot ember" aria-hidden="true" />
                     {turnSteps > 0 ? `Working · step ${turnSteps}` : "Working"}
                   </span>
                 )}

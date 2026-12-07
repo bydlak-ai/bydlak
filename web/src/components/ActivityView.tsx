@@ -301,7 +301,7 @@ export function ActivityView({ onOpenChat, onOpenPlan, onBusy, active = true }: 
                         <span className="project-run-meta">{summary.meta}</span>
                       </span>
                       <span className="project-run-state" data-state={summary.state}>
-                        {summary.state === "live" && <span className="project-ember" aria-hidden="true" />}{summary.state}
+                        {summary.state === "live" && <span className="project-ember ember" aria-hidden="true" />}{summary.state}
                       </span>
                     </button>
                   </li>)}
