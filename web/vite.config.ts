@@ -28,5 +28,6 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
+    license: { fileName: "licenses/THIRD-PARTY-JS.md" },
   },
 });

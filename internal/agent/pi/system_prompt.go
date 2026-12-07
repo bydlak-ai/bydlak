@@ -8,8 +8,16 @@ import (
 	"github.com/michalbe/bydlak/internal/tool/codingspec"
 )
 
+type SkillScope string
+
+const (
+	SkillGlobal SkillScope = "global"
+	SkillLocal  SkillScope = "local"
+)
+
 // Skill is a discovered SKILL.md or an explicitly installed snapshot.
 type Skill struct {
+	Scope                  SkillScope
 	Name                   string
 	Description            string
 	FilePath               string

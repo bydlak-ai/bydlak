@@ -5,6 +5,7 @@ import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 
 import { fetchJobTail, killJob, type JobTail } from "@/lib/api";
+import { getSettings, useSettings } from "@/lib/settings";
 import type { TermRef } from "@/lib/term";
 import { useTheme } from "@/lib/theme";
 import type { Theme } from "@/lib/themes";
@@ -18,7 +19,7 @@ import { useDocumentVisible } from "@/lib/useDocumentVisible";
 const JOB_POLL_MS = 1200;
 
 const FONT_MONO =
-  'ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace';
+  '"Space Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 function xtermTheme(theme: Theme) {
   return {
@@ -75,6 +76,7 @@ function useXterm(active: boolean, opts: { readOnly: boolean; convertEol: boolea
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const theme = useTheme();
+  const { codeSize } = useSettings();
   const themeRef = useRef(theme);
   themeRef.current = theme;
   const [ready, setReady] = useState(0);
@@ -86,7 +88,7 @@ function useXterm(active: boolean, opts: { readOnly: boolean; convertEol: boolea
       convertEol: opts.convertEol,
       disableStdin: opts.readOnly,
       fontFamily: FONT_MONO,
-      fontSize: 12,
+      fontSize: getSettings().codeSize,
       lineHeight: 1.25,
       scrollback: 8000,
       theme: xtermTheme(themeRef.current),
@@ -120,13 +122,18 @@ function useXterm(active: boolean, opts: { readOnly: boolean; convertEol: boolea
     if (t) t.options.theme = xtermTheme(theme);
   }, [theme, ready]);
 
+  useEffect(() => {
+    const terminal = termRef.current;
+    if (terminal) terminal.options.fontSize = codeSize;
+  }, [codeSize, ready]);
+
   // Becoming visible: the pane just got real dimensions — fit to them.
   useEffect(() => {
     const el = containerRef.current;
     if (active && el && el.clientWidth > 0 && el.clientHeight > 0) {
       fitRef.current?.fit();
     }
-  }, [active, ready]);
+  }, [active, ready, codeSize]);
 
   return { containerRef, termRef, ready };
 }

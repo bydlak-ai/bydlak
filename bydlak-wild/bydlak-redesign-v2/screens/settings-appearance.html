@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bydlak — appearance settings (v2)</title>
+<!-- bydlak redesign · exported from the design canvas.
+     Static snapshot of the default state. Interactive states and component specs: ../DESIGN.md
+     Tokens: ../tokens.css · Original templated source: ../source/Settings.dc.html -->
+<link rel="stylesheet" href="../assets/fonts/fonts.css">
+<style>
+body{margin:0;background:#0b0a08}
+a{color:#c9bfac;text-decoration:none}a:hover{color:#f3e9d6}
+button{font:inherit;color:inherit;cursor:pointer}
+textarea::placeholder,input::placeholder{color:#8a8273}
+</style>
+</head>
+<body>
+<div style="height: 100vh; min-height: 760px; display: flex; flex-direction: column; background: #0b0a08; color: #f3e9d6; font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 15px; line-height: 1.5; overflow: hidden">
+
+  <!-- Title bar: one amber mark (the active tab underline) -->
+  <header style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 10px 0 14px; border-bottom: 1px solid #2b261e; background: #0e0c0a; flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <img src="../assets/bison.svg" alt="" style="width: 20px; height: 20px">
+      <span style="font-family: 'Rubik Mono One', monospace; font-size: 11px; letter-spacing: .02em">BYDLAK</span>
+    </div>
+    <nav aria-label="Open tabs" style="display: flex; align-items: flex-end; gap: 0; align-self: stretch; flex: 1; min-width: 280px; padding-left: 8px">
+      <span style="display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; height: 44px; box-sizing: border-box; font-size: 14px"><a href="session.html" style="color: #9b9282">what is in this repo?</a><button type="button" aria-label="Close tab; the session stays in the sidebar" style="width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: #8a8273"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+      <span aria-hidden="true" style="align-self: center; width: 1px; height: 16px; margin: 0 8px; background: #2b261e"></span>
+      <a href="project-night-watch.html" style="display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 44px; color: #9b9282; font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>Project</a>
+      <a href="settings-general.html" style="display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 44px; box-sizing: border-box; border-bottom: 2px solid #ffa600; color: #f3e9d6; font-size: 14px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Settings</a>
+      <a href="#" aria-label="Open something new" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 44px; color: #8a8273"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    </nav>
+    <button type="button" style="display: flex; align-items: center; gap: 10px; width: 240px; height: 30px; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #8a8273; font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span style="flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Search or jump to…</span><span style="font-family: 'Space Mono', monospace; font-size: 10px; padding: 1px 5px; border: 1px solid #2b261e; border-radius: 4px">⌘K</span></button>
+  </header>
+
+  <div style="display: flex; flex: 1; min-height: 0">
+    <!-- Rail -->
+    <nav aria-label="Workspace" style="width: 52px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; border-right: 1px solid #2b261e; background: #0e0c0a">
+      <button type="button" aria-pressed="false" aria-label="Sessions sidebar, hidden, ⌘B" title="Show sessions  ⌘B" style="width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>
+      <span aria-hidden="true" style="width: 22px; height: 1px; margin: 6px 0; background: #2b261e"></span>
+      <a href="project-night-watch.html" aria-label="Project: night watch and skills" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></a>
+      <a href="#" aria-label="Files" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></a>
+      <a href="#" aria-label="Terminal" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"></path></svg></a>
+      <a href="#" aria-label="Browser" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></a>
+      <div style="flex: 1"></div>
+      <a href="settings-general.html" aria-label="Settings" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; background: #1d1913; color: #f3e9d6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></a>
+    </nav>
+
+<aside style="width: 220px; display: flex; flex-direction: column; gap: 14px; padding: 18px 12px; border-right: 1px solid #2b261e; background: #0e0c0a">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 0 6px">
+        <span style="width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #2b261e; font-weight: 700">A</span>
+        <span style="display: flex; flex-direction: column; line-height: 1.25"><strong style="font-size: 14px">Bydlak</strong><span style="font-size: 12px; color: #9b9282">Local workspace</span></span>
+      </div>
+      <label style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #9b9282"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Search settings" style="flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #f3e9d6; font: inherit; font-size: 14px"></label>
+      <div style="display: flex; flex-direction: column; gap: 2px; font-size: 14px">
+        <a href="settings-general.html" style="padding: 8px 10px; border-radius: 8px; color: #c9bfac">General</a>
+        <a href="#" aria-current="page" style="padding: 8px 10px; border-radius: 8px; background: #1d1913; color: #f3e9d6; font-weight: 600">Appearance</a>
+        <a href="#" style="padding: 8px 10px; border-radius: 8px; color: #c9bfac">Providers</a>
+        <a href="#" style="padding: 8px 10px; border-radius: 8px; color: #c9bfac">Secrets vault</a>
+      </div>
+    </aside>
+
+    <main style="flex: 1 1 auto; min-width: 0; overflow-y: auto">
+      <div style="max-width: 1140px; padding: 22px 32px 24px; display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start">
+
+        <div style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <h1 style="margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700">Appearance</h1>
+            <p style="margin: 0; color: #9b9282">Pick a skin. The type, the layout and the bison stay put.</p>
+          </div>
+
+          <section style="display: flex; flex-direction: column; gap: 12px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #c9bfac">bydlak themes</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px">
+              
+                <button type="button" aria-pressed="true" style="display: flex; flex-direction: column; gap: 8px; padding: 8px; text-align: left; background: #16130f; border: 1px solid #ffa600; border-radius: 12px; box-shadow: 0 0 0 2px #ffa600">
+                  <span aria-hidden="true" style="position: relative; display: flex; height: 78px; border-radius: 7px; overflow: hidden; background: #0b0a08; border: 1px solid #2b261e">
+                    <span style="width: 22%; background: #16130f; border-right: 1px solid #2b261e"></span>
+                    <span style="flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 9px 8px">
+                      <span style="height: 5px; width: 70%; border-radius: 3px; background: #f3e9d6"></span>
+                      <span style="height: 5px; width: 45%; border-radius: 3px; background: #9b9282"></span>
+                      <span style="height: 5px; width: 55%; border-radius: 3px; background: #3fb3a6"></span>
+                      <span style="align-self: flex-end; margin-top: auto; height: 12px; width: 26px; border-radius: 3px; background: #ffa600"></span>
+                    </span>
+                  </span>
+                  <span style="display: flex; flex-direction: column; padding: 0 2px 2px; line-height: 1.3">
+                    <strong style="font-size: 14px">Lantern</strong>
+                    <span style="font-size: 12px; color: #9b9282">The site, at night. Default.</span>
+                  </span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 8px; padding: 8px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 12px; box-shadow: none">
+                  <span aria-hidden="true" style="position: relative; display: flex; height: 78px; border-radius: 7px; overflow: hidden; background: #0b100c; border: 1px solid #253026">
+                    <span style="width: 22%; background: #131b15; border-right: 1px solid #253026"></span>
+                    <span style="flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 9px 8px">
+                      <span style="height: 5px; width: 70%; border-radius: 3px; background: #e4ebd8"></span>
+                      <span style="height: 5px; width: 45%; border-radius: 3px; background: #93a08e"></span>
+                      <span style="height: 5px; width: 55%; border-radius: 3px; background: #4fb3a0"></span>
+                      <span style="align-self: flex-end; margin-top: auto; height: 12px; width: 26px; border-radius: 3px; background: #b5d96b"></span>
+                    </span>
+                  </span>
+                  <span style="display: flex; flex-direction: column; padding: 0 2px 2px; line-height: 1.3">
+                    <strong style="font-size: 14px">Moss</strong>
+                    <span style="font-size: 12px; color: #9b9282">Lichen and lamplight.</span>
+                  </span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 8px; padding: 8px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 12px; box-shadow: none">
+                  <span aria-hidden="true" style="position: relative; display: flex; height: 78px; border-radius: 7px; overflow: hidden; background: #110807; border: 1px solid #3a1f18">
+                    <span style="width: 22%; background: #1c0f0c; border-right: 1px solid #3a1f18"></span>
+                    <span style="flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 9px 8px">
+                      <span style="height: 5px; width: 70%; border-radius: 3px; background: #f6e3d3"></span>
+                      <span style="height: 5px; width: 45%; border-radius: 3px; background: #a98f80"></span>
+                      <span style="height: 5px; width: 55%; border-radius: 3px; background: #6fd6c8"></span>
+                      <span style="align-self: flex-end; margin-top: auto; height: 12px; width: 26px; border-radius: 3px; background: #ff6a2b"></span>
+                    </span>
+                  </span>
+                  <span style="display: flex; flex-direction: column; padding: 0 2px 2px; line-height: 1.3">
+                    <strong style="font-size: 14px">Ember</strong>
+                    <span style="font-size: 12px; color: #9b9282">Hotter, for 3 a.m.</span>
+                  </span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 8px; padding: 8px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 12px; box-shadow: none">
+                  <span aria-hidden="true" style="position: relative; display: flex; height: 78px; border-radius: 7px; overflow: hidden; background: #0e1214; border: 1px solid #263035">
+                    <span style="width: 22%; background: #161c1f; border-right: 1px solid #263035"></span>
+                    <span style="flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 9px 8px">
+                      <span style="height: 5px; width: 70%; border-radius: 3px; background: #e2e8ea"></span>
+                      <span style="height: 5px; width: 45%; border-radius: 3px; background: #8d9a9f"></span>
+                      <span style="height: 5px; width: 55%; border-radius: 3px; background: #7fb069"></span>
+                      <span style="align-self: flex-end; margin-top: auto; height: 12px; width: 26px; border-radius: 3px; background: #6fd3c4"></span>
+                    </span>
+                  </span>
+                  <span style="display: flex; flex-direction: column; padding: 0 2px 2px; line-height: 1.3">
+                    <strong style="font-size: 14px">Fog</strong>
+                    <span style="font-size: 12px; color: #9b9282">Cold dawn, teal first.</span>
+                  </span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 8px; padding: 8px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 12px; box-shadow: none">
+                  <span aria-hidden="true" style="position: relative; display: flex; height: 78px; border-radius: 7px; overflow: hidden; background: #f3e9d6; border: 1px solid #ddcfb6">
+                    <span style="width: 22%; background: #fbf6ec; border-right: 1px solid #ddcfb6"></span>
+                    <span style="flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 9px 8px">
+                      <span style="height: 5px; width: 70%; border-radius: 3px; background: #1c1813"></span>
+                      <span style="height: 5px; width: 45%; border-radius: 3px; background: #6b604f"></span>
+                      <span style="height: 5px; width: 55%; border-radius: 3px; background: #1d7a70"></span>
+                      <span style="align-self: flex-end; margin-top: auto; height: 12px; width: 26px; border-radius: 3px; background: #9a5200"></span>
+                    </span>
+                  </span>
+                  <span style="display: flex; flex-direction: column; padding: 0 2px 2px; line-height: 1.3">
+                    <strong style="font-size: 14px">Birch</strong>
+                    <span style="font-size: 12px; color: #9b9282">Daylight on parchment.</span>
+                  </span>
+                </button>
+              
+            </div>
+          </section>
+
+          <section style="display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+              <h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #c9bfac">Classic editor themes</h2>
+              <span style="font-size: 13px; color: #9b9282">Recolor surfaces and syntax. Brackets and type stay bydlak.</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px">
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #181818; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #d6d6dd; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #228df2; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Cursor Dark</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #1e1e1e; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #d4d4d4; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #569cd6; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Dark+</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #1f1f1f; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #0000ff; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Light+</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #272822; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #f8f8f2; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #f92672; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Monokai</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #282a36; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #f8f8f2; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #bd93f9; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Dracula</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #282c34; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #abb2bf; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #61afef; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">One Dark Pro</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #011627; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #d6deeb; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #82aaff; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Night Owl</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #0d1117; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #e6edf3; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #58a6ff; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">GitHub Dark</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #1f2328; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #0969da; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">GitHub Light</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #002b36; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #93a1a1; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #b58900; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Solarized Dark</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #fdf6e3; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #586e75; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #b58900; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Solarized Light</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #2e3440; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #d8dee9; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #88c0d0; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Nord</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #1a1b26; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #c0caf5; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #7aa2f7; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Tokyo Night</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #282828; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #ebdbb2; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #fabd2f; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Gruvbox Dark</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #fbf1c7; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #3c3836; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #b57614; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Gruvbox Light</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #1e1e2e; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #cdd6f4; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #cba6f7; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Catppuccin Mocha</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #eff1f5; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #4c4f69; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #8839ef; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Catppuccin Latte</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #0b0e14; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #bfbdb6; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #e6b450; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Ayu Dark</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #1f2430; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #cccac2; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #ffcc66; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Ayu Mirage</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #292d3e; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #a6accd; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #c792ea; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Material Palenight</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #191724; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #e0def4; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #ebbcba; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Rosé Pine</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #193549; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #ffc600; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Cobalt2</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #262335; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #ff7edb; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">SynthWave '84</span>
+                </button>
+              
+                <button type="button" aria-pressed="false" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; font-size: 13px; color: #c9bfac">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: #2d353b; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #d3c6aa; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: #a7c080; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Everforest Dark</span>
+                </button>
+              
+            </div>
+          </section>
+
+          <section style="display: flex; flex-direction: column; gap: 12px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #c9bfac">Display</h2>
+            <div style="border: 1px solid #2b261e; border-radius: 12px; background: #16130f">
+              <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px">
+                <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Lantern glow</strong><span style="font-size: 13px; color: #9b9282">A low amber light behind the composer and anything live.</span></span>
+                <button type="button" role="switch" aria-checked="true" aria-label="Lantern glow" style="width: 40px; height: 22px; padding: 2px; border: 0; border-radius: 999px; background: #ffa600; display: flex; justify-content: flex-end"><span style="width: 18px; height: 18px; border-radius: 50%; background: #0b0a08"></span></button>
+              </div>
+              <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid #2b261e">
+                <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Display type for headings</strong><span style="font-size: 13px; color: #9b9282">Rubik Mono One on the New session hero and panel labels.</span></span>
+                <button type="button" role="switch" aria-checked="true" aria-label="Display type for headings" style="width: 40px; height: 22px; padding: 2px; border: 0; border-radius: 999px; background: #ffa600; display: flex; justify-content: flex-end"><span style="width: 18px; height: 18px; border-radius: 50%; background: #0b0a08"></span></button>
+              </div>
+              <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid #2b261e; flex-wrap: wrap">
+                <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Density</strong><span style="font-size: 13px; color: #9b9282">Compact tightens rows in the thread and side panels.</span></span>
+                <div role="group" aria-label="Density" style="display: flex; padding: 2px; background: #0b0a08; border: 1px solid #2b261e; border-radius: 8px"><button type="button" aria-pressed="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: #2b261e; font-size: 13px; font-weight: 600">Comfortable</button><button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #9b9282; font-size: 13px; font-weight: 600">Compact</button></div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid #2b261e; flex-wrap: wrap">
+                <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Code size</strong><span style="font-size: 13px; color: #9b9282">Space Mono in diffs, tool rows and the terminal.</span></span>
+                <div role="group" aria-label="Code size" style="display: flex; padding: 2px; background: #0b0a08; border: 1px solid #2b261e; border-radius: 8px; font-family: 'Space Mono', monospace"><button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #9b9282; font-size: 12px">12</button><button type="button" aria-pressed="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: #2b261e; font-size: 12px">13</button><button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #9b9282; font-size: 12px">14</button></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Live preview -->
+        <aside aria-label="Theme preview" style="flex: 0 1 340px; min-width: 280px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline">
+            <span style="font-family: 'Rubik Mono One', monospace; font-size: 11px; letter-spacing: .04em; color: #9b9282">PREVIEW</span>
+            <span style="font-size: 13px; color: #c9bfac">Lantern · default</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #0b0a08; border: 1px solid #2b261e; border-radius: 14px; color: #f3e9d6">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px"><img src="../assets/bison.svg" alt="" style="width: 18px; height: 18px"><strong>bydlak</strong><span style="font-family: 'Space Mono', monospace; font-size: 10px; color: #9b9282">03:40</span></div>
+            <div style="padding: 10px 12px; background: #16130f; border: 1px solid #2b261e; border-radius: 10px; display: flex; flex-direction: column; gap: 6px">
+              <span style="display: flex; align-items: center; gap: 8px"><span style="padding: 1px 6px; border-radius: 5px; background: #1d2d27; color: #3fb3a6; font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700">✓ PASSED</span><strong style="font-size: 13px">R5 · Context headroom</strong></span>
+              <span style="font-size: 13px; color: #9b9282">10/10 frontend tests, no live provider calls.</span>
+              <code style="font-family: 'Space Mono', monospace; font-size: 11px; color: #ffa600">go test -count=1 ./...</code>
+            </div>
+            <div style="position: relative; padding: 10px 10px 10px 12px; background: #16130f; border: 1px solid #2b261e; border-radius: 10px; display: flex; align-items: center; gap: 8px">
+              <span aria-hidden="true" style="position: absolute; top: -1px; left: -1px; width: 24px; height: 16px; border-top: 2px solid #ffa600; border-left: 2px solid #ffa600; border-top-left-radius: 10px"></span>
+              <span aria-hidden="true" style="position: absolute; bottom: -1px; right: -1px; width: 24px; height: 16px; border-bottom: 2px solid #ffa600; border-right: 2px solid #ffa600; border-bottom-right-radius: 10px"></span>
+              <span style="flex: 1; font-size: 13px; color: #9b9282">Ask, plan, or steer…</span>
+              <span style="width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; background: #ffa600; color: #0b0a08"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></span>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; color: #9b9282">Applies to every pane, the terminal and exported /canvas pages.</p>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <footer style="display: flex; align-items: center; gap: 16px; min-height: 24px; padding: 0 14px; border-top: 1px solid #2b261e; background: #0e0c0a; font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273; flex-wrap: wrap">
+    <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #3fb3a6"></span>127.0.0.1:8420</span>
+    <span>wild-redesign</span>
+    <span style="flex: 1"></span>
+    <span>bydlak v0.0.0-20261207000410</span>
+  </footer>
+</div>
+</body>
+</html>

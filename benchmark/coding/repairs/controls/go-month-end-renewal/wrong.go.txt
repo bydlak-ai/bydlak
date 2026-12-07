@@ -1,0 +1,11 @@
+package fixture
+
+import "time"
+
+func NextRenewal(at time.Time) time.Time {
+	year, month, day := at.Date()
+	nextMonth := time.Date(year, month+1, 1, 0, 0, 0, 0, time.UTC)
+	lastDay := time.Date(nextMonth.Year(), nextMonth.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	hour, minute, second := at.Clock()
+	return time.Date(nextMonth.Year(), nextMonth.Month(), min(day, lastDay), hour, minute, second, 0, at.Location())
+}

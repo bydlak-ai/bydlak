@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 
+import { ChatMark } from "./ChatSessionChrome";
 import { ErrorCard } from "./ErrorCard";
 import { CopyButton, Highlight, Markdown } from "./Markdown";
 import { PartImages } from "./PartImages";
@@ -29,9 +30,19 @@ import { argsPreview } from "@/lib/format";
 import { additionLines, settledDiffLines, type DiffLine } from "@/lib/patchEvidence";
 import { detailsSurface, dirSurface, fileSurface, type Surface } from "@/lib/surface";
 import { detailsJob, jobFromDetails, type TermRef } from "@/lib/term";
-import type { ChatState, TranscriptItem } from "@/lib/transcript";
+import {
+  isLiveTurnNotice,
+  threadBlocks,
+  turnEnd,
+  workSummary,
+  type ChatState,
+  type ThreadBlock,
+  type TranscriptItem,
+  type TurnEnd,
+} from "@/lib/transcript";
 import type { Citation, ContentBlock, ToolCall } from "@/lib/types";
 import { useAutosize } from "@/lib/useAutosize";
+import { useClipboard } from "@/lib/useClipboard";
 
 /** A resolved (or open) discussion-branch anchor, as the parent transcript
  *  needs it to render a "discussed" marker on the branched message. */
@@ -73,6 +84,9 @@ export interface TranscriptHooks {
   onRetry?: (errorId: number) => void;
   /** Whether a retry can be issued now (seam connected and no turn running). */
   canRetry?: boolean;
+  /** Draft /canvas in the composer, as the header's Export does — the end of
+   *  turn line's /canvas action. Absent in read-only panels. */
+  onCanvas?: () => void;
   /** Open the Provider settings panel — the error card's shortcut when a turn
    *  failed on a bad or missing API key. Absent in read-only panels. */
   onConfigureProvider?: () => void;
@@ -121,12 +135,16 @@ export interface TranscriptEditHooks {
 export function ChatView({
   items,
   working,
+  live,
   hooks,
 }: {
   items: TranscriptItem[];
   /** The turn is live but nothing is visibly streaming — show the "working"
    *  line so the page reacts the instant a prompt is sent. */
   working?: boolean;
+  /** A turn is running (including while it waits on you): its work stays
+   *  open and its newest step reads as live. */
+  live?: boolean;
   hooks?: TranscriptHooks;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -154,9 +172,9 @@ export function ChatView({
     <div
       ref={scrollRef}
       onScroll={onScroll}
-      className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+      className="chat-motion-arrival min-h-0 min-w-0 flex-1 overflow-y-auto"
     >
-      <TranscriptList items={items} working={working} hooks={hooks} />
+      <TranscriptList items={items} working={working} live={live} hooks={hooks} thread />
     </div>
   );
 }
@@ -168,11 +186,18 @@ export function ChatView({
 export function TranscriptList({
   items,
   working,
+  live = false,
   hooks,
+  thread = false,
 }: {
   items: TranscriptItem[];
   working?: boolean;
+  live?: boolean;
   hooks?: TranscriptHooks;
+  /** The chat's reading layout: your message as a right-aligned bubble, one
+   *  author line per turn, prose with no box. The Workbench keeps the
+   *  compact run log. */
+  thread?: boolean;
 }) {
   // The heartbeat only shows when nothing is already moving: prose/thinking
   // streaming or a tool spinning carry their own motion, so a second line
@@ -199,16 +224,340 @@ export function TranscriptList({
   // only one pinned prompt is ever visible.
   const turns = groupTurns(items);
 
+  if (thread) {
+    let workingTail = false;
+    return (
+      <div className="chat-column chat-thread">
+        {turns.map((turn, t) => {
+          const lead = turn[0].kind === "user" ? 1 : 0;
+          const turnLive = live && t === turns.length - 1;
+          const rest = turn.slice(lead);
+          const ending = turnEnd(rest, !turnLive);
+          // A running turn's state rows say what the work list and composer
+          // already say; only a wait on a background job is worth a line.
+          const blocks = threadBlocks(
+            rest.filter(
+              (it) =>
+                it !== ending?.marker &&
+                !(isLiveTurnNotice(it) && !(it === last && it.kind === "notice" && it.turn?.state === "waiting_job")),
+            ),
+          );
+          if (turnLive) workingTail = blocks.at(-1)?.kind === "work";
+          return (
+            <section key={turn[0].id} className="chat-turn">
+              {turn.slice(0, lead).map((item) => (
+                <Item key={item.id} item={item} hooks={hooks} thread />
+              ))}
+              {(blocks.length > 0 || ending) && <TurnAuthor />}
+              {blocks.map((block, b) =>
+                block.kind === "work" ? (
+                  <WorkGroup
+                    key={`work-${block.id}`}
+                    block={block}
+                    turnLive={turnLive}
+                    tail={b === blocks.length - 1}
+                    hooks={hooks}
+                  />
+                ) : (
+                  <Item key={block.item.id} item={block.item} hooks={hooks} thread />
+                ),
+              )}
+              {ending && <TurnEndLine end={ending.end} hooks={hooks} />}
+            </section>
+          );
+        })}
+        {/* A running work list already says it is working. */}
+        {working && !workingTail && (!liveTail || stale) && <WorkingIndicator last={last} />}
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-2 px-3.5 py-4">
+    <div className="chat-column mx-auto w-full max-w-4xl space-y-3 px-3.5 py-4">
       {turns.map((turn) => (
-        <div key={turn[0].id} className="space-y-2">
+        <div key={turn[0].id} className="chat-turn space-y-2">
           {turn.map((item) => (
             <Item key={item.id} item={item} hooks={hooks} />
           ))}
         </div>
       ))}
       {working && (!liveTail || stale) && <WorkingIndicator last={last} />}
+    </div>
+  );
+}
+
+type WorkBlock = Extract<ThreadBlock, { kind: "work" }>;
+
+/**
+ * A run of quiet tool work as one disclosure line: "✓ Worked through 10 steps
+ * 2 lists · 6 reads · 2 commands". Open while its turn runs (the newest step
+ * live), folded once the turn is done; either way a click toggles it.
+ */
+function WorkGroup({
+  block,
+  turnLive,
+  tail,
+  hooks,
+}: {
+  block: WorkBlock;
+  turnLive: boolean;
+  tail: boolean;
+  hooks?: TranscriptHooks;
+}) {
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
+  const open = userOpen ?? turnLive;
+  const working = turnLive && tail;
+  const { steps, items } = block;
+  const settled = steps.every((s) => s.result);
+  const stopped = steps.some((s) => s.interrupted && !s.result);
+  const count = steps.length;
+  const newest = items[items.length - 1];
+  const live = (it: TranscriptItem) =>
+    working &&
+    it === newest &&
+    ((it.kind === "tool" && !it.result && !it.interrupted) || (it.kind === "thinking" && it.streaming));
+
+  return (
+    <div className="chat-work" data-working={working || undefined}>
+      <button
+        type="button"
+        className="chat-work-head"
+        aria-expanded={open}
+        onClick={() => setUserOpen(!open)}
+      >
+        <ChevronDown size={14} aria-hidden="true" className={`chat-work-chevron ${open ? "" : "-rotate-90"}`} />
+        {working ? (
+          <span className="chat-work-ember ember" aria-hidden="true" />
+        ) : (
+          <span className="chat-work-glyph" data-state={stopped ? "stopped" : settled ? "done" : "running"} aria-hidden="true">
+            {stopped ? "–" : settled ? "✓" : "…"}
+          </span>
+        )}
+        <span className="chat-work-title">
+          {working ? `Working · step ${count}` : `Worked through ${count} ${count === 1 ? "step" : "steps"}`}
+        </span>
+        <span className="chat-work-counts">{workSummary(steps)}</span>
+      </button>
+      {open && (
+        <ol className="chat-work-rows">
+          {items.map((it) =>
+            it.kind === "tool" ? (
+              <WorkRow key={it.id} item={it} live={live(it)} hooks={hooks} />
+            ) : it.kind === "thinking" ? (
+              <ThinkingRow key={it.id} item={it} live={live(it)} />
+            ) : null,
+          )}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** What a step acted on: a path, a command, a URL or a pattern. */
+function stepTarget(call: ToolCall): string {
+  const a = args(call);
+  const browse = [str(a.action), str(a.url) || str(a.selector)].filter(Boolean).join(" ");
+  return (
+    str(a.path) || str(a.command) || str(a.url) || str(a.pattern) || browse ||
+    (call.Name === "plan" && a.node !== undefined ? `#${a.node} ${str(a.status)}`.trim() : "") ||
+    argsPreview(call, 120)
+  );
+}
+
+/**
+ * One step in the work list: the tool, what it touched, and the agent's own
+ * note for it. Its output stays hidden until you click the row.
+ */
+const WorkRow = memo(function WorkRow({
+  item,
+  live,
+  hooks,
+}: {
+  item: ToolTranscriptItem;
+  live: boolean;
+  hooks?: TranscriptHooks;
+}) {
+  const [open, setOpen] = useState(false);
+  const { call, result } = item;
+  const a = args(call);
+  const target = stepTarget(call);
+  const description = str(a.description);
+  const report = call.Name === "bash" ? trimJobReport(result?.Content.trimEnd() ?? "") : null;
+  const output = (report ? report.text : result?.Content.trimEnd()) ?? "";
+  const jobId = call.Name === "bash"
+    ? (result ? (detailsJob(result) ?? report?.job) : jobFromDetails(item.liveDetails))
+    : undefined;
+  const command = str(a.command);
+  const note = item.composing && !result
+    ? `preparing${item.composing.bytes > 0 ? ` · ${fmtBytes(item.composing.bytes)}` : ""}`
+    : item.interrupted && !result ? "stopped" : "";
+  const canOpen = !!result || !!jobId;
+
+  return (
+    <li className="chat-work-row" data-live={live || undefined}>
+      <button
+        type="button"
+        className="chat-work-step"
+        aria-expanded={canOpen ? open : undefined}
+        disabled={!canOpen}
+        onClick={() => setOpen(!open)}
+        title={target}
+      >
+        <span className="chat-work-verb">{call.Name}</span>
+        <span className="chat-work-target">{target}</span>
+        {description && <span className="chat-work-note">{description}</span>}
+        {note && <span className="chat-work-note">{note}</span>}
+      </button>
+      {open && canOpen && (
+        <div className="chat-work-output">
+          <pre>{output || "(no output)"}</pre>
+          {(jobId || call.Name === "ls" || call.Name === "fetch") && (
+            <div className="chat-work-actions">
+              {jobId && hooks?.onOpenTerminal && (
+                <button
+                  type="button"
+                  className="chat-text-action"
+                  title="Open as terminal tab"
+                  onClick={() => hooks.onOpenTerminal?.({ kind: "job", job: jobId, command: command || argsPreview(call) })}
+                >
+                  Open in terminal
+                </button>
+              )}
+              {call.Name === "ls" && result && hooks?.onOpenSurface && (
+                <button
+                  type="button"
+                  className="chat-text-action"
+                  onClick={() => hooks.onOpenSurface?.(dirSurface(str(a.path) || "."))}
+                >
+                  Browse {str(a.path) || "."}
+                </button>
+              )}
+              {call.Name === "fetch" && str(a.url) && (
+                <a className="chat-text-action" href={str(a.url)} target="_blank" rel="noreferrer">
+                  Open page
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  );
+});
+
+/** The model's reasoning between steps, as a row whose text opens on click. */
+const ThinkingRow = memo(function ThinkingRow({
+  item,
+  live,
+}: {
+  item: Extract<TranscriptItem, { kind: "thinking" }>;
+  live: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const text = item.text.trim();
+  return (
+    <li className="chat-work-row" data-live={live || undefined}>
+      <button type="button" className="chat-work-step" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="chat-work-verb">think</span>
+        <span className="chat-work-target chat-work-prose">{firstLine(text)}</span>
+      </button>
+      {open && (
+        <div className="chat-work-output">
+          <p>{text}</p>
+        </div>
+      )}
+    </li>
+  );
+});
+
+const BUDGET_LABEL = { max_steps: "the step budget", length_limit: "the response length limit" };
+
+/**
+ * How the turn ended, as one quiet line under it: "Answered · 10 steps" with
+ * Copy and /canvas, "Stopped by you · 4 steps", or a failure in the danger
+ * colour with its reason and Retry when the turn can be re-run.
+ */
+function TurnEndLine({ end, hooks }: { end: TurnEnd; hooks?: TranscriptHooks }) {
+  const steps = end.steps > 0 ? ` · ${end.steps} ${end.steps === 1 ? "step" : "steps"}` : "";
+  switch (end.kind) {
+    case "answered":
+      return (
+        <div className="chat-turn-end">
+          <span className="chat-turn-end-state">Answered{steps}</span>
+          {end.answer && <CopyText text={end.answer} label="Copy answer" />}
+          {hooks?.onCanvas && (
+            <button
+              type="button"
+              className="chat-text-action"
+              title="Put /canvas in the composer to export this session"
+              onClick={hooks.onCanvas}
+            >
+              /canvas
+            </button>
+          )}
+        </div>
+      );
+    case "stopped":
+      return (
+        <div className="chat-turn-end">
+          <span className="chat-turn-end-state">Stopped by you{steps}</span>
+        </div>
+      );
+    case "budget":
+      return (
+        <div className="chat-turn-end">
+          <span className="chat-turn-end-state">Stopped at {BUDGET_LABEL[end.limit]}{steps}</span>
+          <span className="chat-turn-end-advice">Review the work so far before giving a new instruction.</span>
+        </div>
+      );
+    case "cut":
+      return (
+        <div className="chat-turn-end">
+          <span className="chat-turn-end-state">
+            {end.state === "crash" ? "Ended without a recorded outcome before restart" : "Interrupted"}
+            {end.reason && end.state !== "crash" ? ` (${end.reason})` : ""}
+            {steps}
+          </span>
+          <span className="chat-turn-end-advice">Check any prior tool or job effects before giving a new instruction.</span>
+        </div>
+      );
+    case "failed": {
+      const error = end.error;
+      const reason = firstLine(end.reason);
+      const retry = error?.retryable && hooks?.onRetry ? () => hooks.onRetry?.(error.id) : undefined;
+      const provider = error?.category === "provider" && !error.retryable ? hooks?.onConfigureProvider : undefined;
+      return (
+        <div className="chat-turn-end" data-failed role={error ? "alert" : undefined}>
+          <span className="chat-turn-end-state" title={end.reason || undefined}>
+            ✕ Failed{steps}{reason && ` · ${reason}`}
+          </span>
+          {retry && (
+            <button
+              type="button"
+              className="chat-text-action"
+              disabled={!hooks?.canRetry}
+              title={hooks?.canRetry ? "Resend the last message" : "Reconnecting…"}
+              onClick={retry}
+            >
+              Retry
+            </button>
+          )}
+          {provider && (
+            <button type="button" className="chat-text-action" title="Open Provider settings" onClick={provider}>
+              Provider settings
+            </button>
+          )}
+        </div>
+      );
+    }
+  }
+}
+
+/** Who speaks for the rest of the turn: the bison and "bydlak", once. */
+function TurnAuthor() {
+  return (
+    <div className="chat-turn-author">
+      <ChatMark /> <strong>bydlak</strong>
     </div>
   );
 }
@@ -254,7 +603,7 @@ function useStaleTail(last: TranscriptItem | undefined, working: boolean): boole
 
 /**
  * The between-steps heartbeat: the moment a prompt is sent (and again whenever
- * the model is deciding its next move with nothing streaming yet) a shimmering
+ * the model is deciding its next move with nothing streaming yet) a spinner
  * line keeps the page alive, the way Cursor never leaves a sent message
  * sitting in silence. The copy leans on what just happened — a fresh prompt is
  * "Planning next moves", a lull mid-turn is "Working".
@@ -264,7 +613,7 @@ function WorkingIndicator({ last }: { last?: TranscriptItem }) {
   return (
     <div className="flex items-center gap-2 py-0.5 text-muted">
       <Loader2 size={13} className="shrink-0 animate-spin text-faint" />
-      <span className="shimmer">{label}</span>
+      <span>{label}</span>
     </div>
   );
 }
@@ -279,15 +628,18 @@ function WorkingIndicator({ last }: { last?: TranscriptItem }) {
 const Item = memo(function Item({
   item,
   hooks,
+  thread = false,
 }: {
   item: TranscriptItem;
   hooks?: TranscriptHooks;
+  thread?: boolean;
 }) {
   switch (item.kind) {
     case "user":
       return (
         <UserItem
           item={item}
+          thread={thread}
           edit={hooks?.edit}
           onOpenSurface={hooks?.onOpenSurface}
           anchors={hooks?.anchors}
@@ -300,7 +652,12 @@ const Item = memo(function Item({
 
     case "assistant":
       return (
-        <div className="group/msg min-w-0 break-words py-1">
+        <div className={`group/msg min-w-0 break-words ${thread ? "chat-prose" : "py-1"}`}>
+          {!thread && (
+            <div className="mb-1.5 flex items-center gap-2 text-[12px] font-semibold text-bright">
+              <ChatMark /> bydlak
+            </div>
+          )}
           <BranchableText
             seq={item.seq}
             text={item.text}
@@ -322,13 +679,13 @@ const Item = memo(function Item({
           {item.citations && item.citations.length > 0 && (
             <SourcesStrip citations={item.citations} />
           )}
-          {!item.streaming && item.stopReason && item.stopReason !== "answered" && (
+          {!thread && !item.streaming && item.stopReason && item.stopReason !== "answered" && (
             <div className="mt-1 text-[12px] text-warn">
               stopped: {item.stopReason}
             </div>
           )}
           {!item.streaming && item.text.trim() && (
-            <div className="mt-1 flex justify-end opacity-0 transition-opacity group-hover/msg:opacity-100">
+            <div className="mt-1 flex justify-end opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
               <CopyButton text={item.text} title="Copy message" />
             </div>
           )}
@@ -384,9 +741,18 @@ const Item = memo(function Item({
       return <div className="text-muted">Queued · {item.text}</div>;
 
     case "interrupted":
+      if (thread) return <TurnEndLine end={{ kind: "stopped", steps: 0 }} hooks={hooks} />;
       return <div className="text-muted">Stopped</div>;
 
     case "notice":
+      if (thread) {
+        return (
+          <div className="chat-notice">
+            {!item.turn && <Bell size={12} aria-hidden="true" />}
+            <span>{item.text}</span>
+          </div>
+        );
+      }
       // The agent's voice between turns (outbox): a scheduled firing or
       // finished background work speaking up, ambient like Cursor's rows.
       return (
@@ -399,6 +765,11 @@ const Item = memo(function Item({
       );
 
     case "error":
+      if (thread) {
+        return (
+          <TurnEndLine end={{ kind: "failed", steps: 0, reason: item.message, error: item }} hooks={hooks} />
+        );
+      }
       return (
         <ErrorCard
           message={item.message}
@@ -484,6 +855,11 @@ function splitAttachments(text: string): { body: string; files: AttachedFile[] }
     else rest.push(line);
   }
   return { body: rest.join("\n").trim(), files };
+}
+
+export function promptTitle(text: string): string {
+  const { body, files } = splitAttachments(text);
+  return body.trim().split("\n", 1)[0] || files[0]?.name || "";
 }
 
 /** The chips themselves: filename rows that open the spooled file in a
@@ -768,6 +1144,7 @@ function BranchableText({
 
 function UserItem({
   item,
+  thread,
   edit,
   onOpenSurface,
   anchors,
@@ -777,6 +1154,7 @@ function UserItem({
   onDiscardBranch,
 }: {
   item: Extract<TranscriptItem, { kind: "user" }>;
+  thread?: boolean;
   edit?: TranscriptEditHooks;
   onOpenSurface?: (surface: Surface) => void;
   anchors?: BranchAnchorView[];
@@ -793,6 +1171,51 @@ function UserItem({
 }) {
   const editing = edit?.editingId === item.id;
   const { body, files } = splitAttachments(item.text);
+  const prose = body && (
+    <BranchableText
+      seq={item.seq}
+      text={body}
+      anchors={anchors}
+      onBranch={onBranch}
+      onOpenBranch={onOpenBranch}
+      onResolveBranch={onResolveBranch}
+      onDiscardBranch={onDiscardBranch}
+    >
+      <CollapsiblePromptBody body={body} />
+    </BranchableText>
+  );
+  if (thread) {
+    // No time is recorded per message, so the line under the bubble carries
+    // only who spoke and what you can do with it.
+    return (
+      <div className="chat-user">
+        {editing && edit ? (
+          <UserEditCard item={item} edit={edit} />
+        ) : (
+          <>
+            <div
+              onDoubleClick={edit?.canEdit ? () => edit.onStart(item.id) : undefined}
+              title={edit?.canEdit ? "Double-click to edit and resubmit from here" : undefined}
+              className="chat-user-bubble"
+            >
+              <AttachmentChips files={files} onOpenSurface={onOpenSurface} />
+              {prose}
+              <UserAttachments parts={item.parts} />
+            </div>
+            <div className="chat-user-meta">
+              <span>You</span>
+              {edit?.canEdit && (
+                <button type="button" onClick={() => edit.onStart(item.id)} className="chat-text-action">
+                  Edit and resubmit
+                </button>
+              )}
+              <CopyText text={item.text} label="Copy message" />
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="sticky top-0 z-10 -mx-3.5 bg-canvas px-3.5 pt-1 pb-1">
       {editing && edit ? (
@@ -803,41 +1226,42 @@ function UserItem({
             edit?.canEdit ? () => edit.onStart(item.id) : undefined
           }
           title={edit?.canEdit ? "Double-click to edit and resubmit from here" : undefined}
-          // Cursor's alignment: the card's TEXT shares the body prose column,
-          // while the rounded background bleeds outward by its own padding (the
-          // negative margin cancels the px), so a prompt and the answer beneath
-          // it line up on the same left edge instead of the card text sitting
-          // indented from the prose.
-          className="group relative -mx-3 min-w-0 space-y-1.5 rounded-md border border-line/70 bg-card px-3 py-2 text-bright"
+          className="relative min-w-0 space-y-1.5 rounded-lg border border-line bg-card px-3 py-2 text-bright"
         >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold">You</span>
+            {edit?.canEdit && (
+              <button
+                type="button"
+                onClick={() => edit.onStart(item.id)}
+                className="chat-quiet-action"
+              >
+                <Pencil size={12} /> Edit and resubmit
+              </button>
+            )}
+          </div>
           <AttachmentChips files={files} onOpenSurface={onOpenSurface} />
-          {body && (
-            <BranchableText
-              seq={item.seq}
-              text={body}
-              anchors={anchors}
-              onBranch={onBranch}
-              onOpenBranch={onOpenBranch}
-              onResolveBranch={onResolveBranch}
-              onDiscardBranch={onDiscardBranch}
-            >
-              <CollapsiblePromptBody body={body} />
-            </BranchableText>
-          )}
+          {prose}
           <UserAttachments parts={item.parts} />
-          {edit?.canEdit && (
-            <button
-              type="button"
-              onClick={() => edit.onStart(item.id)}
-              title="Edit and resubmit from here"
-              className="absolute right-1.5 top-1.5 flex size-6 cursor-pointer items-center justify-center rounded bg-card text-faint opacity-0 transition-all group-hover:opacity-100 hover:bg-hover hover:text-text"
-            >
-              <Pencil size={12} />
-            </button>
-          )}
         </div>
       )}
     </div>
+  );
+}
+
+/** A text action that copies, then says "Copied" (or that the browser
+ *  blocked it) for a moment. */
+function CopyText({ text, label }: { text: string; label: string }) {
+  const { state, copy, reset } = useClipboard();
+  useEffect(() => {
+    if (state === "idle") return;
+    const id = window.setTimeout(reset, 1500);
+    return () => window.clearTimeout(id);
+  }, [state, reset]);
+  return (
+    <button type="button" className="chat-text-action" aria-label={label} onClick={() => void copy(text)}>
+      {state === "ok" ? "Copied" : state === "blocked" ? "Copy blocked" : "Copy"}
+    </button>
   );
 }
 
@@ -867,12 +1291,14 @@ function UserEditCard({
   };
 
   return (
-    <div className="-mx-3 rounded-md border border-accent/50 bg-card px-3 py-2 text-bright ring-1 ring-accent/30">
+    <div className="rounded-lg border border-accent/50 bg-card px-3 py-2 text-bright ring-1 ring-accent/30">
       <textarea
         ref={taRef}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
+        aria-label="Edit message"
         onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
             submit();
@@ -926,7 +1352,7 @@ function UserAttachments({ parts }: { parts?: ContentBlock[] }) {
 
 /**
  * The model's reasoning as Cursor renders it: a quiet `Thinking ⌄` header
- * (shimmering while it streams) over dim prose, collapsible once you've
+ * over dim prose, collapsible once you've
  * read enough. Always expanded while streaming so thought scrolls live.
  */
 function ThinkingBlock({
@@ -944,7 +1370,7 @@ function ThinkingBlock({
         onClick={() => setCollapsed(!collapsed)}
         className="flex cursor-pointer items-center gap-1 text-muted transition-colors hover:text-text"
       >
-        <span className={item.streaming ? "shimmer" : ""}>Thinking</span>
+        <span>Thinking</span>
         <ChevronDown
           size={13}
           className={`text-faint transition-transform ${open ? "" : "-rotate-90"}`}
@@ -1071,7 +1497,7 @@ function ComposingRow({ item }: { item: ToolTranscriptItem }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-muted">
       <Loader2 size={12} className="shrink-0 animate-spin text-faint" />
-      <span className="shrink-0 shimmer">{composingVerb(item.call.Name)}</span>
+      <span className="shrink-0">{composingVerb(item.call.Name)}</span>
       {bytes > 0 && (
         <span className="shrink-0 font-mono text-[11px] text-faint">{fmtBytes(bytes)}</span>
       )}
@@ -1410,7 +1836,7 @@ function SubagentChip({
         <span
           className={`mt-0.5 block truncate pl-[21px] text-[12px] ${
             failed ? "text-red/80" : "text-faint"
-          } ${running ? "shimmer" : ""}`}
+          }`}
         >
           {status}
         </span>
@@ -1476,12 +1902,13 @@ function SummaryRow({
   const { verb, arg } = summary(item.call);
 
   return (
-    <div className="text-muted">
+    <div className="chat-tool-summary text-muted">
       <div className="flex min-w-0 items-center gap-1.5">
         {running && (
-          <Loader2 size={12} className="shrink-0 animate-spin text-faint" />
+          <Loader2 size={12} className="shrink-0 animate-spin text-faint" aria-label="Running" />
         )}
-        {failed && <X size={12} className="shrink-0 text-red" />}
+        {failed && <X size={12} className="shrink-0 text-red" aria-label="Failed" />}
+        {!running && !failed && <Check size={12} className="chat-tool-success shrink-0 text-green" aria-label="Completed" />}
         <span className="shrink-0">{verb}</span>
         {arg && (onArg ? (
           <button
@@ -1522,7 +1949,7 @@ function FetchRow({ item }: { item: ToolTranscriptItem }) {
           <Loader2 size={12} className="shrink-0 animate-spin text-faint" />
         )}
         {failed && <X size={12} className="shrink-0 text-red" />}
-        <span className={`shrink-0 ${running ? "shimmer" : ""}`}>
+        <span className="shrink-0">
           {running ? "Fetching page" : "Fetched page"}
         </span>
         {url && (
@@ -1660,12 +2087,12 @@ function TerminalCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: Trans
         <SquareTerminal size={13} className="shrink-0 text-muted" />
         <span className="min-w-0 flex-1 truncate">
           {description && (
-            <span className={`text-muted${active ? " shimmer" : ""}`}>
+            <span className="text-muted">
               {description}{" "}
             </span>
           )}
           <span
-            className={`font-mono text-[11.5px] text-faint${active ? " shimmer" : ""}`}
+            className="font-mono text-[11.5px] text-faint"
           >
             {command}
           </span>
@@ -2063,9 +2490,9 @@ function DiffCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: Transcrip
         <span
           onClick={openFile}
           title={openFile ? `Open ${path}` : undefined}
-          className={`min-w-0 truncate text-[12px] text-text ${
-            streaming ? "shimmer" : ""
-          } ${openFile ? "hover:text-accent hover:underline" : ""}`}
+          className={`min-w-0 truncate text-[12px] text-text${
+            openFile ? " hover:text-accent hover:underline" : ""
+          }`}
         >
           {name || composingVerb(item.call.Name)}
         </span>
@@ -2084,7 +2511,7 @@ function DiffCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: Transcrip
       {open && !failed && shown.length > 0 && (
         <div
           ref={bodyRef}
-          className="max-h-56 overflow-y-auto py-1 font-mono text-[11.5px] leading-[1.5]"
+          className="chat-diff max-h-56 overflow-y-auto py-1 font-mono leading-[1.5]"
         >
           {streaming && lines.length > shown.length && (
             <div className="px-3 text-faint select-none">⋯</div>
@@ -2103,7 +2530,7 @@ function DiffCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: Transcrip
               >
                 {l.text ? <Highlight text={l.text} /> : " "}
                 {streaming && i === lastShown && (
-                  <span className="ml-px inline-block h-[1em] w-[0.5em] translate-y-[0.15em] bg-muted/70 animate-pulse" />
+                  <span className="ml-px inline-block h-[1em] w-[0.5em] translate-y-[0.15em] bg-muted/70" />
                 )}
               </div>
             ),

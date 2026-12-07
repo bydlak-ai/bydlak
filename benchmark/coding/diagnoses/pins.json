@@ -1,0 +1,39 @@
+{
+  "catalog-locale-cache": {
+    "fixtures/catalog-locale-cache/TASK.md": "47cf95fdf92c885e46c63083016c797d1a62013a6b1ad8d79a0af75df9ec86d1",
+    "fixtures/catalog-locale-cache/catalog.rb": "1ad8888deb307284d5600f1c02ca805b49519ec7058aa91d2ea0e50b2e1cd9f0",
+    "fixtures/catalog-locale-cache/requests.log": "817d2b51e72f856ecf1810968ce9e755210e42e16ee8817aa99c4008d5601845",
+    "fixtures/catalog-locale-cache/translations.csv": "9441a0d59a11cd402aaaa5a86f2a83bbaa3d8b5d19116b6c953123bc77d03b33",
+    "keys/catalog-locale-cache.json": "0bbcf051eec61e1a35291ade739cf8e1b00ab9326cdb26e376d6729ec62e056b"
+  },
+  "daily-sales-cutoff": {
+    "fixtures/daily-sales-cutoff/TASK.md": "8b29a1263a4c20ef26421ebdb3ab750f33b2d3f53eb57babd916d3e8a74bb6a0",
+    "fixtures/daily-sales-cutoff/orders.csv": "2df28a2283a4de960827e6e446af6c519b05214284a713fe7ddcc243dfdbaf65",
+    "fixtures/daily-sales-cutoff/report.py": "f84fca1fc3f120b9ecd08de0bbfc8de7d2a301bb703bcb5b3b2c7f1e67457c7b",
+    "fixtures/daily-sales-cutoff/store.ini": "e5c8ced709689f1236f6859967481bf09aabecce964908bf6378ef42505fd7ed",
+    "keys/daily-sales-cutoff.json": "6bd2feba4221313295fe0494ddc23ddfbb7bfc8975183c25a0b7b270912cc727"
+  },
+  "dispatch-duration-units": {
+    "fixtures/dispatch-duration-units/TASK.md": "dbd011ad3be3f77bb0d966dcfde5dfff32ccc967ab88703330928889a170b46b",
+    "fixtures/dispatch-duration-units/dispatch.json": "6d68c7a4b37562d2f287fecab891d4315ad93b0e36a253615b34c1b467c90833",
+    "fixtures/dispatch-duration-units/node-timer-contract.md": "5b7efb7243ae17c0b329e0c9343cbd39fa7e08f2052983bcc19a36e7050da3a9",
+    "fixtures/dispatch-duration-units/poller.mjs": "f5e35c8e90a5c241ae155423eca4afc54cfe77a6e05ed49ba8b4b3f27ad4c034",
+    "fixtures/dispatch-duration-units/staging.log": "984329b7fc5afacf83864cfc13523e95caf96b42012e33b14dead0bbf6c92484",
+    "keys/dispatch-duration-units.json": "7209e2ef6b54abafdc6c2aa907dd79d249bed4ce3ccbebdd161c6d430d286ed8"
+  },
+  "invoice-retry-duplicate": {
+    "fixtures/invoice-retry-duplicate/TASK.md": "66a6c2c61c5a8b18cd881b780a48da9caaed11c2ee26735e85ea5db37a7c9de6",
+    "fixtures/invoice-retry-duplicate/billing-contract.md": "21fa0e298fe2a8afceab260c16aac8c3457f62f6d2f626ce7e0df67460e31a8f",
+    "fixtures/invoice-retry-duplicate/billing.log": "b4ea9306f7d37afb2064fca7cb002489e773dd2329596c2f8b126d1ec5bb0c1c",
+    "fixtures/invoice-retry-duplicate/sender.py": "bdd60dd707417286813f52ae29061f6403e8d5f68316cf505cda4613598aec3f",
+    "keys/invoice-retry-duplicate.json": "fefe22c2caf8c62f3aa372d163adbcdcfcb4301016f345ba9adea53d8d5c34f0"
+  },
+  "shipment-join-drop": {
+    "fixtures/shipment-join-drop/TASK.md": "c7ac64dc1e0d73dd9d4a759bbe15c1337b63e5c7b0ac22b22f60019eda8f77d5",
+    "fixtures/shipment-join-drop/carriers.csv": "a9eb024da9ae9dfda64192d7ab123d786bfeec63510958d7b3d4d1adfff9d596",
+    "fixtures/shipment-join-drop/export-contract.md": "1a8bce41a1feb79a301fe97810a4259e7bb5ecb80962ee0bd6b168cc57d17196",
+    "fixtures/shipment-join-drop/export.sql": "07850f0f3aeaf93d248859cac7fd5b8e01c0a67bd39f2368efb57e7c913cd67b",
+    "fixtures/shipment-join-drop/parcels.csv": "1a6248ba2baf905bfb51561f22fcbb6acea5f3fecbd956803357a88cb9f3a972",
+    "keys/shipment-join-drop.json": "b9d140e2cd313f1c62cad86767858c2f75313836c94476606449f413b3e922d3"
+  }
+}

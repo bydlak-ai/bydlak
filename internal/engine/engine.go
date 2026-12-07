@@ -29,6 +29,10 @@ type Config struct {
 	Model              string
 	SystemPrompt       string
 	MaxIterations      int
+	// StepWindowExtensions grants bounded extra windows after new successful
+	// tool activity. Zero preserves MaxIterations as a hard cap.
+	StepWindowExtensions int
+	ChatMission          func(context.Context, core.SessionID, int64) (key, instruction string, err error)
 	// Reasoning is the requested reasoning effort for every turn; "" = provider
 	// default. CacheRetention is the prompt-cache hint; "" = provider default.
 	// Both flow onto each LLMRequest unchanged (the provider adapter maps them).
@@ -210,8 +214,9 @@ func New(provider ports.LLMProvider, tools ports.ToolRuntime, store ports.Sessio
 // read Events; they never touch session internals directly. (Named distinctly
 // from core.Session, which is the persisted metadata.)
 type Conversation struct {
-	id      core.SessionID
-	intents chan core.Intent
+	id              core.SessionID
+	canStartMission bool
+	intents         chan core.Intent
 	// awaits is an UNBUFFERED rendezvous: the turn goroutine registers a waiter
 	// here and the actor receives it before the turn proceeds, so a response
 	// intent can never arrive before its waiter is registered.
@@ -538,11 +543,12 @@ func (e *Engine) StartSession(ctx context.Context, id core.SessionID, opts ...Se
 		}
 	}
 	c := &Conversation{
-		id:       id,
-		intents:  make(chan core.Intent, 8),
-		done:     make(chan struct{}),
-		awaits:   make(chan awaitReg), // unbuffered rendezvous
-		observer: e.observer,
+		id:              id,
+		canStartMission: sess.Owner == "" && sess.ParentID == "" && sess.Origin != core.OriginScheduler,
+		intents:         make(chan core.Intent, 8),
+		done:            make(chan struct{}),
+		awaits:          make(chan awaitReg), // unbuffered rendezvous
+		observer:        e.observer,
 		// Session.Model is the durable authority; the actor caches it so a
 		// resumed session keeps the model a SetModelIntent switched it to.
 		model: sess.Model,
@@ -1049,13 +1055,25 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		c.emit(ctx, core.ErrorEvent{Category: core.ErrHistory, Err: "load history: " + err.Error()})
 		return true
 	}
+	mission, err := e.chatMission(ctx, c, userText)
+	if err != nil {
+		if ctx.Err() != nil {
+			return false
+		}
+		c.emit(ctx, core.ErrorEvent{Category: core.ErrInternal, Err: err.Error()})
+		return true
+	}
+	if mission.root != 0 || hasMissionContext(events) {
+		event := core.NewContextEvent(c.id, []core.Segment{mission.segment()}, e.clock.Now())
+		if !e.append(ctx, c, event) {
+			return true
+		}
+		events = append(events, *event)
+	}
 	msgs := e.project(events)
 
-	// contextMsgs is the injected-context suffix (memory/plan/jobs). It is fixed
-	// for the turn's duration — context events are only created at turn start —
-	// so it is computed once and re-appended after the (growing) conversation on
-	// every request, keeping it the trailing block and out of the cacheable
-	// conversation prefix.
+	// Keep injected context out of the cacheable conversation prefix. An
+	// explicit mission handoff refreshes the suffix after recording it.
 	contextMsgs := e.projectContext(events)
 
 	// turnUsage aggregates token accounting across every LLM call in this turn,
@@ -1094,7 +1112,8 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		c.emit(ctx, result)
 	}
 	canResendPrompt := true
-	for iter := 0; iter < e.cfg.MaxIterations; iter++ {
+	windows := newStepWindows(e.cfg.MaxIterations, e.cfg.StepWindowExtensions)
+	for iter := 0; iter < windows.limit; iter++ {
 		if ctx.Err() != nil {
 			return false
 		}
@@ -1200,7 +1219,37 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		}
 
 		if len(sr.toolCalls) == 0 {
-			complete(sr.content, stopReasonFor(sr.finishReason))
+			reason := stopReasonFor(sr.finishReason)
+			if reason == core.StopAnswered && mission.root != 0 {
+				key, instruction, err := e.cfg.ChatMission(ctx, c.id, mission.root)
+				if ctx.Err() != nil {
+					return false
+				}
+				if err != nil {
+					c.emit(ctx, core.ErrorEvent{Category: core.ErrInternal, Err: "check mission continuation: " + err.Error()})
+					return true
+				}
+				if key != "" {
+					if iter+1 == windows.limit {
+						complete(sr.content, core.StopMaxSteps)
+						return true
+					}
+					if !mission.advance(key, instruction) {
+						c.emit(ctx, core.ErrorEvent{Category: core.ErrInternal, Err: fmt.Sprintf("mission #%d still has unfinished work; continuation stopped after repeated work state or reaching the handoff limit. Inspect the plan before resuming.", mission.root)})
+						return true
+					}
+					event := core.NewContextEvent(c.id, []core.Segment{mission.segment()}, e.clock.Now())
+					if !e.append(ctx, c, event) {
+						return true
+					}
+					events = append(events, *event)
+					contextMsgs = e.projectContext(events)
+					fixedTokens = estimateTokens(contextMsgs) + estimateToolTokens(tools)
+					canResendPrompt = false
+					continue
+				}
+			}
+			complete(sr.content, reason)
 			return true
 		}
 
@@ -1229,12 +1278,15 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 			complete("", core.StopTerminated)
 			return true
 		}
+		if ctx.Err() != nil {
+			return false
+		}
+		windows.record(sr.toolCalls, dr.successes)
+		if iter+1 == windows.limit {
+			windows.extend()
+		}
 	}
 
-	// Hitting the iteration cap is a legible terminal state, not an error: the
-	// turn produced real work and simply stopped at the guardrail. Surface it as
-	// a completion with a distinct StopReason so the frontend shows partial
-	// progress instead of a red error.
 	complete("", core.StopMaxSteps)
 	return true
 }

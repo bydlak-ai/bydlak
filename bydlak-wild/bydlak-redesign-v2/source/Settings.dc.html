@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>bydlak — appearance settings (v2)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&amp;family=Source+Sans+3:wght@400;600;700&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0b0a08}
+a{color:#c9bfac;text-decoration:none}a:hover{color:#f3e9d6}
+button{font:inherit;color:inherit;cursor:pointer}
+textarea::placeholder,input::placeholder{color:#8a8273}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 760px; display: flex; flex-direction: column; background: #0b0a08; color: #f3e9d6; font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 15px; line-height: 1.5; overflow: hidden">
+
+  <!-- Title bar: one amber mark (the active tab underline) -->
+  <header style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 10px 0 14px; border-bottom: 1px solid #2b261e; background: #0e0c0a; flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <img src="/_blob/107257d2ecff64f59915a36bbc46270c" alt="" style="width: 20px; height: 20px">
+      <span style="font-family: 'Rubik Mono One', monospace; font-size: 11px; letter-spacing: .02em">BYDLAK</span>
+    </div>
+    <nav aria-label="Open tabs" style="display: flex; align-items: flex-end; gap: 0; align-self: stretch; flex: 1; min-width: 280px; padding-left: 8px">
+      <span style="display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; height: 44px; box-sizing: border-box; font-size: 14px"><a href="Main.dc.html" style="color: #9b9282">what is in this repo?</a><button type="button" aria-label="Close tab; the session stays in the sidebar" style="width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: #8a8273"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+      <span aria-hidden="true" style="align-self: center; width: 1px; height: 16px; margin: 0 8px; background: #2b261e"></span>
+      <a href="NightWatch.dc.html" style="display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 44px; color: #9b9282; font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>Project</a>
+      <a href="SettingsGeneral.dc.html" style="display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 44px; box-sizing: border-box; border-bottom: 2px solid #ffa600; color: #f3e9d6; font-size: 14px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Settings</a>
+      <a href="Workbench.dc.html" aria-label="Open something new" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 44px; color: #8a8273"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    </nav>
+    <button type="button" style="display: flex; align-items: center; gap: 10px; width: 240px; height: 30px; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #8a8273; font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span style="flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Search or jump to…</span><span style="font-family: 'Space Mono', monospace; font-size: 10px; padding: 1px 5px; border: 1px solid #2b261e; border-radius: 4px">⌘K</span></button>
+  </header>
+
+  <div style="display: flex; flex: 1; min-height: 0">
+    <!-- Rail -->
+    <nav aria-label="Workspace" style="width: 52px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; border-right: 1px solid #2b261e; background: #0e0c0a">
+      <button type="button" aria-pressed="false" aria-label="Sessions sidebar, hidden, ⌘B" title="Show sessions  ⌘B" style="width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>
+      <span aria-hidden="true" style="width: 22px; height: 1px; margin: 6px 0; background: #2b261e"></span>
+      <a href="NightWatch.dc.html" aria-label="Project: night watch and skills" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></a>
+      <a href="#" aria-label="Files" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></a>
+      <a href="Workbench.dc.html" aria-label="Terminal" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"></path></svg></a>
+      <a href="Workbench.dc.html" aria-label="Browser" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></a>
+      <div style="flex: 1"></div>
+      <a href="SettingsGeneral.dc.html" aria-label="Settings" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; background: #1d1913; color: #f3e9d6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></a>
+    </nav>
+
+<aside style="width: 220px; display: flex; flex-direction: column; gap: 14px; padding: 18px 12px; border-right: 1px solid #2b261e; background: #0e0c0a">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 0 6px">
+        <span style="width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #2b261e; font-weight: 700">A</span>
+        <span style="display: flex; flex-direction: column; line-height: 1.25"><strong style="font-size: 14px">Bydlak</strong><span style="font-size: 12px; color: #9b9282">Local workspace</span></span>
+      </div>
+      <label style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #9b9282"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Search settings" style="flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #f3e9d6; font: inherit; font-size: 14px"></label>
+      <div style="display: flex; flex-direction: column; gap: 2px; font-size: 14px">
+        <a href="SettingsGeneral.dc.html" style="padding: 8px 10px; border-radius: 8px; color: #c9bfac">General</a>
+        <a href="#" aria-current="page" style="padding: 8px 10px; border-radius: 8px; background: #1d1913; color: #f3e9d6; font-weight: 600">Appearance</a>
+        <a href="#" style="padding: 8px 10px; border-radius: 8px; color: #c9bfac">Providers</a>
+        <a href="#" style="padding: 8px 10px; border-radius: 8px; color: #c9bfac">Secrets vault</a>
+      </div>
+    </aside>
+
+    <main style="flex: 1 1 auto; min-width: 0; overflow-y: auto">
+      <div style="max-width: 1140px; padding: 22px 32px 24px; display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start">
+
+        <div style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <h1 style="margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700">Appearance</h1>
+            <p style="margin: 0; color: #9b9282">Pick a skin. The type, the layout and the bison stay put.</p>
+          </div>
+
+          <section style="display: flex; flex-direction: column; gap: 12px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #c9bfac">bydlak themes</h2>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px">
+              <sc-for list="{{ native }}" as="t" hint-placeholder-count="5">
+                <button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="display: flex; flex-direction: column; gap: 8px; padding: 8px; text-align: left; background: #16130f; border: 1px solid {{ t.border }}; border-radius: 12px; box-shadow: {{ t.ring }}">
+                  <span aria-hidden="true" style="position: relative; display: flex; height: 78px; border-radius: 7px; overflow: hidden; background: {{ t.bg }}; border: 1px solid {{ t.line }}">
+                    <span style="width: 22%; background: {{ t.surface }}; border-right: 1px solid {{ t.line }}"></span>
+                    <span style="flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 9px 8px">
+                      <span style="height: 5px; width: 70%; border-radius: 3px; background: {{ t.text }}"></span>
+                      <span style="height: 5px; width: 45%; border-radius: 3px; background: {{ t.muted }}"></span>
+                      <span style="height: 5px; width: 55%; border-radius: 3px; background: {{ t.accent2 }}"></span>
+                      <span style="align-self: flex-end; margin-top: auto; height: 12px; width: 26px; border-radius: 3px; background: {{ t.accent }}"></span>
+                    </span>
+                  </span>
+                  <span style="display: flex; flex-direction: column; padding: 0 2px 2px; line-height: 1.3">
+                    <strong style="font-size: 14px">{{ t.name }}</strong>
+                    <span style="font-size: 12px; color: #9b9282">{{ t.note }}</span>
+                  </span>
+                </button>
+              </sc-for>
+            </div>
+          </section>
+
+          <section style="display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+              <h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #c9bfac">Classic editor themes</h2>
+              <span style="font-size: 13px; color: #9b9282">Recolor surfaces and syntax. Brackets and type stay bydlak.</span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px">
+              <sc-for list="{{ classic }}" as="c" hint-placeholder-count="24">
+                <button type="button" onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; text-align: left; background: {{ c.tile }}; border: 1px solid {{ c.border }}; border-radius: 8px; font-size: 13px; color: {{ c.label }}">
+                  <span aria-hidden="true" style="display: flex; flex: none">
+                    <span style="width: 12px; height: 12px; border-radius: 50%; background: {{ c.bg }}; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: {{ c.text }}; box-shadow: 0 0 0 1px #3a3328"></span>
+                    <span style="width: 12px; height: 12px; margin-left: -3px; border-radius: 50%; background: {{ c.accent }}; box-shadow: 0 0 0 1px #3a3328"></span>
+                  </span>
+                  <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ c.name }}</span>
+                </button>
+              </sc-for>
+            </div>
+          </section>
+
+          <section style="display: flex; flex-direction: column; gap: 12px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600; color: #c9bfac">Display</h2>
+            <div style="border: 1px solid #2b261e; border-radius: 12px; background: #16130f">
+              <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px">
+                <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Lantern glow</strong><span style="font-size: 13px; color: #9b9282">A low amber light behind the composer and anything live.</span></span>
+                <button type="button" role="switch" aria-checked="true" aria-label="Lantern glow" style="width: 40px; height: 22px; padding: 2px; border: 0; border-radius: 999px; background: #ffa600; display: flex; justify-content: flex-end"><span style="width: 18px; height: 18px; border-radius: 50%; background: #0b0a08"></span></button>
+              </div>
+              <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid #2b261e">
+                <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Display type for headings</strong><span style="font-size: 13px; color: #9b9282">Rubik Mono One on the New session hero and panel labels.</span></span>
+                <button type="button" role="switch" aria-checked="true" aria-label="Display type for headings" style="width: 40px; height: 22px; padding: 2px; border: 0; border-radius: 999px; background: #ffa600; display: flex; justify-content: flex-end"><span style="width: 18px; height: 18px; border-radius: 50%; background: #0b0a08"></span></button>
+              </div>
+              <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid #2b261e; flex-wrap: wrap">
+                <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Density</strong><span style="font-size: 13px; color: #9b9282">Compact tightens rows in the thread and side panels.</span></span>
+                <div role="group" aria-label="Density" style="display: flex; padding: 2px; background: #0b0a08; border: 1px solid #2b261e; border-radius: 8px"><button type="button" aria-pressed="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: #2b261e; font-size: 13px; font-weight: 600">Comfortable</button><button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #9b9282; font-size: 13px; font-weight: 600">Compact</button></div>
+              </div>
+              <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid #2b261e; flex-wrap: wrap">
+                <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Code size</strong><span style="font-size: 13px; color: #9b9282">Space Mono in diffs, tool rows and the terminal.</span></span>
+                <div role="group" aria-label="Code size" style="display: flex; padding: 2px; background: #0b0a08; border: 1px solid #2b261e; border-radius: 8px; font-family: 'Space Mono', monospace"><button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #9b9282; font-size: 12px">12</button><button type="button" aria-pressed="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: #2b261e; font-size: 12px">13</button><button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: #9b9282; font-size: 12px">14</button></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Live preview -->
+        <aside aria-label="Theme preview" style="flex: 0 1 340px; min-width: 280px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline">
+            <span style="font-family: 'Rubik Mono One', monospace; font-size: 11px; letter-spacing: .04em; color: #9b9282">PREVIEW</span>
+            <span style="font-size: 13px; color: #c9bfac">{{ p.name }}</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: {{ p.bg }}; border: 1px solid {{ p.line }}; border-radius: 14px; color: {{ p.text }}">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px"><img src="/_blob/107257d2ecff64f59915a36bbc46270c" alt="" style="width: 18px; height: 18px"><strong>bydlak</strong><span style="font-family: 'Space Mono', monospace; font-size: 10px; color: {{ p.muted }}">03:40</span></div>
+            <div style="padding: 10px 12px; background: {{ p.surface }}; border: 1px solid {{ p.line }}; border-radius: 10px; display: flex; flex-direction: column; gap: 6px">
+              <span style="display: flex; align-items: center; gap: 8px"><span style="padding: 1px 6px; border-radius: 5px; background: {{ p.okBg }}; color: {{ p.accent2 }}; font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700">✓ PASSED</span><strong style="font-size: 13px">R5 · Context headroom</strong></span>
+              <span style="font-size: 13px; color: {{ p.muted }}">10/10 frontend tests, no live provider calls.</span>
+              <code style="font-family: 'Space Mono', monospace; font-size: 11px; color: {{ p.accent }}">go test -count=1 ./...</code>
+            </div>
+            <div style="position: relative; padding: 10px 10px 10px 12px; background: {{ p.surface }}; border: 1px solid {{ p.line }}; border-radius: 10px; display: flex; align-items: center; gap: 8px">
+              <span aria-hidden="true" style="position: absolute; top: -1px; left: -1px; width: 24px; height: 16px; border-top: 2px solid {{ p.accent }}; border-left: 2px solid {{ p.accent }}; border-top-left-radius: 10px"></span>
+              <span aria-hidden="true" style="position: absolute; bottom: -1px; right: -1px; width: 24px; height: 16px; border-bottom: 2px solid {{ p.accent }}; border-right: 2px solid {{ p.accent }}; border-bottom-right-radius: 10px"></span>
+              <span style="flex: 1; font-size: 13px; color: {{ p.muted }}">Ask, plan, or steer…</span>
+              <span style="width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; background: {{ p.accent }}; color: {{ p.ink }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></span>
+            </div>
+          </div>
+          <p style="margin: 0; font-size: 13px; color: #9b9282">Applies to every pane, the terminal and exported /canvas pages.</p>
+        </aside>
+      </div>
+    </main>
+  </div>
+
+  <footer style="display: flex; align-items: center; gap: 16px; min-height: 24px; padding: 0 14px; border-top: 1px solid #2b261e; background: #0e0c0a; font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273; flex-wrap: wrap">
+    <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #3fb3a6"></span>127.0.0.1:8420</span>
+    <span>wild-redesign</span>
+    <span style="flex: 1"></span>
+    <span>bydlak v0.0.0-20261207000410</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { theme: 'lantern' }; }
+  renderVals() {
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const mix = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+    const lum = (h) => { const c = hex(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const native = [
+      { id: 'lantern', name: 'Lantern', note: 'The site, at night. Default.', bg: '#0b0a08', surface: '#16130f', line: '#2b261e', text: '#f3e9d6', muted: '#9b9282', accent: '#ffa600', accent2: '#3fb3a6' },
+      { id: 'moss', name: 'Moss', note: 'Lichen and lamplight.', bg: '#0b100c', surface: '#131b15', line: '#253026', text: '#e4ebd8', muted: '#93a08e', accent: '#b5d96b', accent2: '#4fb3a0' },
+      { id: 'ember', name: 'Ember', note: 'Hotter, for 3 a.m.', bg: '#110807', surface: '#1c0f0c', line: '#3a1f18', text: '#f6e3d3', muted: '#a98f80', accent: '#ff6a2b', accent2: '#6fd6c8' },
+      { id: 'fog', name: 'Fog', note: 'Cold dawn, teal first.', bg: '#0e1214', surface: '#161c1f', line: '#263035', text: '#e2e8ea', muted: '#8d9a9f', accent: '#6fd3c4', accent2: '#7fb069' },
+      { id: 'birch', name: 'Birch', note: 'Daylight on parchment.', bg: '#f3e9d6', surface: '#fbf6ec', line: '#ddcfb6', text: '#1c1813', muted: '#6b604f', accent: '#9a5200', accent2: '#1d7a70' }
+    ];
+    const raw = [
+      ['Cursor Dark', '#181818', '#d6d6dd', '#228df2'], ['Dark+', '#1e1e1e', '#d4d4d4', '#569cd6'], ['Light+', '#ffffff', '#1f1f1f', '#0000ff'],
+      ['Monokai', '#272822', '#f8f8f2', '#f92672'], ['Dracula', '#282a36', '#f8f8f2', '#bd93f9'], ['One Dark Pro', '#282c34', '#abb2bf', '#61afef'],
+      ['Night Owl', '#011627', '#d6deeb', '#82aaff'], ['GitHub Dark', '#0d1117', '#e6edf3', '#58a6ff'], ['GitHub Light', '#ffffff', '#1f2328', '#0969da'],
+      ['Solarized Dark', '#002b36', '#93a1a1', '#b58900'], ['Solarized Light', '#fdf6e3', '#586e75', '#b58900'], ['Nord', '#2e3440', '#d8dee9', '#88c0d0'],
+      ['Tokyo Night', '#1a1b26', '#c0caf5', '#7aa2f7'], ['Gruvbox Dark', '#282828', '#ebdbb2', '#fabd2f'], ['Gruvbox Light', '#fbf1c7', '#3c3836', '#b57614'],
+      ['Catppuccin Mocha', '#1e1e2e', '#cdd6f4', '#cba6f7'], ['Catppuccin Latte', '#eff1f5', '#4c4f69', '#8839ef'], ['Ayu Dark', '#0b0e14', '#bfbdb6', '#e6b450'],
+      ['Ayu Mirage', '#1f2430', '#cccac2', '#ffcc66'], ['Material Palenight', '#292d3e', '#a6accd', '#c792ea'], ['Rosé Pine', '#191724', '#e0def4', '#ebbcba'],
+      ['Cobalt2', '#193549', '#ffffff', '#ffc600'], ["SynthWave '84", '#262335', '#ffffff', '#ff7edb'], ['Everforest Dark', '#2d353b', '#d3c6aa', '#a7c080']
+    ];
+    const classicDefs = raw.map(([name, bg, text, accent]) => ({
+      id: name, name, bg, text, accent, accent2: '#3fb3a6',
+      surface: mix(bg, text, 0.06), line: mix(bg, text, 0.16), muted: mix(text, bg, 0.35)
+    }));
+    const cur = this.state.theme;
+    const ring = (on) => (on ? '0 0 0 2px #ffa600' : 'none');
+    const nativeOut = native.map((t) => ({
+      ...t, on: t.id === cur ? 'true' : 'false', ring: ring(t.id === cur),
+      border: t.id === cur ? '#ffa600' : '#2b261e', pick: () => this.setState({ theme: t.id })
+    }));
+    const classic = classicDefs.map((c) => ({
+      ...c, on: c.id === cur ? 'true' : 'false',
+      tile: c.id === cur ? '#221d16' : '#16130f', border: c.id === cur ? '#ffa600' : '#2b261e',
+      label: c.id === cur ? '#f3e9d6' : '#c9bfac', pick: () => this.setState({ theme: c.id })
+    }));
+    const sel = native.find((t) => t.id === cur) || classicDefs.find((c) => c.id === cur) || native[0];
+    const p = {
+      ...sel,
+      name: sel.id === 'lantern' ? 'Lantern · default' : sel.name,
+      ink: lum(sel.accent) > 0.35 ? '#0b0a08' : '#ffffff',
+      okBg: mix(sel.surface, sel.accent2, 0.16)
+    };
+    return { native: nativeOut, classic, p };
+  }
+}
+</script>
+</body>
+</html>

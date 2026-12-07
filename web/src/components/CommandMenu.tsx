@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Pencil } from "lucide-react";
 
 import type { SlashCommand } from "@/lib/api";
+import "./command-menu.css";
 
 /**
  * Cursor-style slash command popup: anchored to the composer and filtered as
@@ -45,79 +46,61 @@ export function CommandMenu({
   return (
     <div
       data-keep-focus
-      className={`absolute inset-x-0 z-30 max-h-80 overflow-hidden rounded-xl border border-line bg-card shadow-xl shadow-black/40 ${
+      className={`cmd-menu absolute inset-x-0 z-30 overflow-hidden rounded-xl border border-line bg-card shadow-xl shadow-black/40 ${
         below ? "top-full mt-1" : "bottom-full mb-1"
       }`}
     >
-      <div className="max-h-80 overflow-y-auto py-1.5">
-        {commands.length > 0 && (
-          <div className="px-3.5 pb-1 pt-1.5 text-[12px] text-muted">
-            Commands
-          </div>
-        )}
+      <div className="cmd-menu-scroll overflow-y-auto py-1.5" role="listbox" aria-label="Commands">
         <div ref={listRef}>
           {commands.map((c, i) => (
             <div
               key={c.name}
+              role="option"
+              aria-selected={i === highlight}
               onMouseEnter={() => onHover(i)}
               // mousedown, not click: the composer must keep focus through a pick.
               onMouseDown={(e) => {
                 e.preventDefault();
                 onPick(c);
               }}
-              className={`group flex w-full cursor-pointer items-center gap-2 px-3.5 py-1.5 text-left transition-colors ${
-                i === highlight ? "bg-hover" : ""
-              }`}
+              className="cmd-row group"
             >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2">
-                  <span className="truncate text-[13px] text-bright">
-                    /{c.name}
-                  </span>
-                  {c.argument_hint && (
-                    <span className="shrink-0 truncate text-[12px] text-faint">
-                      {c.argument_hint}
-                    </span>
-                  )}
-                </div>
-                {c.description && (
-                  <div className="truncate text-[12px] leading-snug text-muted">
-                    {c.description}
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                title={`Edit /${c.name}`}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onEdit(c);
-                }}
-                className={`shrink-0 cursor-pointer rounded p-1 text-faint transition-opacity hover:text-text ${
-                  i === highlight ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-                }`}
-              >
-                <Pencil size={12} />
-              </button>
+              <span className="cmd-name">/{c.name}</span>
+              <span className="cmd-desc" title={[c.description, c.argument_hint && `Usage: /${c.name} ${c.argument_hint}`].filter(Boolean).join("\n")}>
+                {c.description ?? ""}
+              </span>
+              <span className="cmd-meta">
+                {!c.path && <span className="cmd-scope">built-in</span>}
+                <button
+                  type="button"
+                  aria-label={`Edit /${c.name}`}
+                  title={`Edit /${c.name}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onEdit(c);
+                  }}
+                  className="cmd-edit"
+                >
+                  <Pencil size={12} />
+                </button>
+              </span>
             </div>
           ))}
           {createName && (
             <div
+              role="option"
+              aria-selected={highlight === commands.length}
               onMouseEnter={() => onHover(commands.length)}
               onMouseDown={(e) => {
                 e.preventDefault();
                 onCreate(createName);
               }}
-              className={`w-full cursor-pointer px-3.5 py-1.5 text-left transition-colors ${
-                highlight === commands.length ? "bg-hover" : ""
-              } ${commands.length > 0 ? "mt-1 border-t border-line/60 pt-2" : ""}`}
+              className={`cmd-row${commands.length > 0 ? " cmd-row-split" : ""}`}
             >
-              <div className="text-[13px] text-bright">/{createName}</div>
-              <div className="truncate text-[12px] leading-snug text-muted">
-                Create this command — write a prompt you can run with /
-                {createName}
-              </div>
+              <span className="cmd-name">/{createName}</span>
+              <span className="cmd-desc">No such command. Create it: write a prompt you can run with /{createName}.</span>
+              <span className="cmd-meta"><span className="cmd-scope">new</span></span>
             </div>
           )}
         </div>

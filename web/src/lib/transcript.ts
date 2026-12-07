@@ -112,13 +112,23 @@ export type TranscriptItem =
        */
       category: ErrorCategory;
     }
-  /** Outbox delivery — the agent speaking up between turns. */
-  | { kind: "notice"; id: number; text: string; liveTurn?: boolean }
+  /**
+   * Outbox delivery — the agent speaking up between turns — or a turn's
+   * recorded state. `turn` marks the latter, so the thread can show how the
+   * turn ended as one quiet line.
+   */
+  | { kind: "notice"; id: number; text: string; liveTurn?: boolean; turn?: TurnStateMark }
   /**
    * A sub-agent that arrived without a delegate row to attach to (e.g. a
    * relay from a tool the UI doesn't know) — still a clickable tab.
    */
   | { kind: "subagent"; id: number; session: string; label: string };
+
+/** A turn_state row as the transcript keeps it. */
+export interface TurnStateMark {
+  state: Extract<ReplayEvent, { type: "turn_state" }>["state"];
+  reason?: string;
+}
 
 export interface PendingApproval {
   requestId: string;
@@ -504,7 +514,12 @@ function applyEnvelope(state: ChatState, env: Envelope): ChatState {
         });
       }
       if (ev.data.stop_reason === "max_steps" || ev.data.stop_reason === "length_limit") {
-        s = push(s, { kind: "notice", id: s.nextId, text: budgetNotice(ev.data.stop_reason) });
+        s = push(s, {
+          kind: "notice",
+          id: s.nextId,
+          text: budgetNotice(ev.data.stop_reason),
+          turn: { state: "complete", reason: ev.data.stop_reason },
+        });
       }
       return s;
     }
@@ -687,6 +702,168 @@ function trackBackground(
   return { ...state, jobs, scheduled };
 }
 
+/* ------------------------------------------------------------------ */
+/* Work list: a turn's quiet tool work folds into one disclosure line.  */
+/* ------------------------------------------------------------------ */
+
+type ToolItem = Extract<TranscriptItem, { kind: "tool" }>;
+
+/** A stretch of a turn as the thread shows it: one item, or a run of quiet
+ *  work steps with no prose between them. */
+export type ThreadBlock =
+  | { kind: "item"; item: TranscriptItem }
+  | { kind: "work"; id: number; items: TranscriptItem[]; steps: ToolItem[] };
+
+/** Calls that keep their own card: sub-agents, shown files, saved memories,
+ *  questions and file changes are things you look at, not steps. */
+const OWN_CARD = new Set(["delegate", "show", "remember", "ask", "write", "edit"]);
+
+/**
+ * Whether a tool call folds into the work list. A failed call or a command
+ * still running as a background job stays out, so nothing that needs you is
+ * hidden behind a collapsed line.
+ */
+export function isWorkStep(item: TranscriptItem): item is ToolItem {
+  if (item.kind !== "tool") return false;
+  const { call, result } = item;
+  if (OWN_CARD.has(call.Name)) return false;
+  if (call.Name === "plan" && objArgs(call).op === "add") return false;
+  if (result?.IsError) return false;
+  if (call.Name === "bash" && result && JOB_BACKGROUNDED.test(result.Content)) return false;
+  return true;
+}
+
+/**
+ * Split a turn's items (after its prompt) into blocks: consecutive work steps
+ * become one work block, along with any reasoning or empty assistant segments
+ * between them. A run with no actual step stays as plain items.
+ */
+export function threadBlocks(items: TranscriptItem[]): ThreadBlock[] {
+  const blocks: ThreadBlock[] = [];
+  let run: TranscriptItem[] = [];
+  const flush = () => {
+    const steps = run.filter(isWorkStep);
+    if (steps.length > 0) blocks.push({ kind: "work", id: run[0].id, items: run, steps });
+    else for (const item of run) blocks.push({ kind: "item", item });
+    run = [];
+  };
+  for (const item of items) {
+    const quiet =
+      isWorkStep(item) ||
+      item.kind === "thinking" ||
+      (item.kind === "assistant" && !item.text.trim() && !item.images?.length);
+    if (quiet) {
+      run.push(item);
+    } else {
+      flush();
+      blocks.push({ kind: "item", item });
+    }
+  }
+  flush();
+  return blocks;
+}
+
+const STEP_NOUNS: Record<string, [string, string]> = {
+  ls: ["list", "lists"],
+  read: ["read", "reads"],
+  bash: ["command", "commands"],
+  grep: ["search", "searches"],
+  find: ["file search", "file searches"],
+  fetch: ["fetch", "fetches"],
+  await: ["wait", "waits"],
+  jobs: ["job check", "job checks"],
+  undo: ["undo", "undos"],
+  plan: ["plan update", "plan updates"],
+  browser: ["browser action", "browser actions"],
+  changes: ["change review", "change reviews"],
+  ui: ["panel action", "panel actions"],
+};
+
+/** "2 lists · 6 reads · 2 commands": steps counted by tool, in the order each
+ *  tool first ran. A tool without a noun is counted by its own name. */
+export function workSummary(steps: ToolItem[]): string {
+  const counts = new Map<string, number>();
+  for (const s of steps) counts.set(s.call.Name, (counts.get(s.call.Name) ?? 0) + 1);
+  return [...counts]
+    .map(([name, n]) => {
+      const noun = STEP_NOUNS[name];
+      return `${n} ${noun ? noun[n === 1 ? 0 : 1] : name}`;
+    })
+    .join(" · ");
+}
+
+/* ------------------------------------------------------------------ */
+/* End of turn: one quiet line saying how the turn finished.           */
+/* ------------------------------------------------------------------ */
+
+type ErrorItem = Extract<TranscriptItem, { kind: "error" }>;
+
+export type TurnEnd =
+  | { kind: "answered"; steps: number; answer: string }
+  | { kind: "stopped"; steps: number }
+  /** Finished at the step budget or the response length limit. */
+  | { kind: "budget"; steps: number; limit: "max_steps" | "length_limit" }
+  | { kind: "failed"; steps: number; reason: string; error?: ErrorItem }
+  /** Cut off by a host stop or restart: the effects need checking. */
+  | { kind: "cut"; steps: number; state: "interrupted" | "crash"; reason?: string };
+
+/** Whether a notice is a running turn's state rather than how one ended. */
+export function isLiveTurnNotice(item: TranscriptItem): boolean {
+  return item.kind === "notice" && !!item.liveTurn;
+}
+
+/**
+ * How a turn ended, read from its items after the prompt: the item that
+ * records the ending (an error, a stop, a turn_state row), or, for a turn that
+ * finished live with an answer, nothing at all. `marker` is that item, which
+ * the end line replaces. Null while the turn runs, or when nothing says.
+ */
+export function turnEnd(
+  items: TranscriptItem[],
+  finished: boolean,
+): { end: TurnEnd; marker?: TranscriptItem } | null {
+  const steps = items.filter((it) => it.kind === "tool").length;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.kind === "notice" && (it.liveTurn || !it.turn)) continue;
+    if (it.kind === "error") {
+      return { end: { kind: "failed", steps, reason: it.message, error: it }, marker: it };
+    }
+    if (it.kind === "interrupted") return { end: { kind: "stopped", steps }, marker: it };
+    if (it.kind === "notice" && it.turn) {
+      const { state, reason } = it.turn;
+      switch (state) {
+        case "complete":
+          if (reason === "max_steps" || reason === "length_limit") {
+            return { end: { kind: "budget", steps, limit: reason }, marker: it };
+          }
+          return { end: { kind: "answered", steps, answer: lastAnswer(items) }, marker: it };
+        case "stopped":
+          return { end: { kind: "stopped", steps }, marker: it };
+        case "error":
+          return { end: { kind: "failed", steps, reason: reason?.replaceAll("_", " ") ?? "" }, marker: it };
+        case "interrupted":
+        case "crash":
+          return { end: { kind: "cut", steps, state, reason: reason?.replaceAll("_", " ") }, marker: it };
+        default:
+          return null;
+      }
+    }
+    break;
+  }
+  if (!finished) return null;
+  const answer = lastAnswer(items);
+  return answer ? { end: { kind: "answered", steps, answer } } : null;
+}
+
+function lastAnswer(items: TranscriptItem[]): string {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.kind === "assistant" && it.text.trim()) return it.text;
+  }
+  return "";
+}
+
 /**
  * Fold a replayed event log into transcript items — the persisted-history
  * mirror of applyEnvelope. Tool calls come from assistant messages; results
@@ -796,7 +973,7 @@ export function replayToItems(events: ReplayEvent[]): TranscriptItem[] {
         } else if (ev.state === "crash" || ev.state === "interrupted" || ev.state === "error") {
           text += ". Check any prior tool or job effects before giving a new instruction.";
         }
-        items.push({ kind: "notice", id: id++, liveTurn, text });
+        items.push({ kind: "notice", id: id++, liveTurn, text, turn: { state: ev.state, reason: ev.reason } });
         break;
       }
       case "interrupted":

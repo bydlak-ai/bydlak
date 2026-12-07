@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bydlak — system sheet</title>
+<!-- bydlak redesign · exported from the design canvas.
+     Static snapshot of the default state. Interactive states and component specs: ../DESIGN.md
+     Tokens: ../tokens.css · Original templated source: ../source/System.dc.html -->
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../wild.css">
+<script src="../wild.js" defer></script>
+<script src="../flow.js" defer></script>
+<script>document.documentElement.dataset.theme=new URLSearchParams(location.search).get("theme")||localStorage.getItem("bydlak-theme")||"lantern";if(/[?&]shot/.test(location.search))document.documentElement.classList.add("shot");if(localStorage.getItem("bydlak-focus")==="1"||/[?&]focus/.test(location.search))document.documentElement.dataset.focus=""</script>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-hover)}
+button{font:inherit;color:inherit;cursor:pointer}
+@keyframes ember{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent)}50%{box-shadow:0 0 0 6px color-mix(in srgb, var(--accent) 0%, transparent)}}
+.ember{animation:ember 1.8s ease-in-out infinite}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="bydlak-zubr" viewBox="255 115 1040 800"><g style="fill:var(--zubr-fur)"><path d="m558 355 106-52 54-53-42 25q20-37 60-72h-13l85-37-40 3q42-27 94-35l-11-3q28-10 55-2 51 10 92 46l-16-21q43 16 73 56l-4-14 40 37-3-7 17 15-27 22q-23-23-47-33l2 7-20-29 1 33q-18-43-46-62l11 25q-40-41-100-42l31 30q-55-19-97-6l30 10q-55 1-78 14l-22 20q26-7 41-4-57 32-107 93l-80 41Z"/><path d="M1078 262q-31 25-35 62-2 25 15 49-15 13-21 29-4-23 2-46-22 14-36 40 0-43 23-80-40 20-63 74-8-46 29-93-31 7-58 28 31-68 104-62l-16 14q32-17 56-15Zm62 19 54 15-8-8q51 12 78 71l-18-11q37 28 43 72l-13-12q12 33 4 73l-9-1q-11-36-20-57l17 12q-3-40-34-67l10 23q-19-22-41-33l13 1q-21-19-64-33 16-6 35-5l-53-27Zm-62 107q20 7 43 9-16 7-32 8l-10 25q-17-23-1-42Zm82 11 26-9-7-8q41 13 59 53l-19-8-5-7q-25-16-54-21Zm18 19 12 4q-3 17 20 14l-8 19 1-10q-24-1-25-27Z"/><path d="M1132 443q-10 29-6 50 9-14 19-22-5 19 2 42l13-21q4 23 14 50 5-15 12-24-1 27 11 54 6-24 13-33 16-10 42-5-9 13-26 15-6 6-8 30-10 28-39 50 7-32-6-55l-13 33q-3-38-15-61-8 16-10 36-15-35-16-64-10 14-15 38-28-63 28-113ZM929 465q34 47 42 95 30-39 9-100 22 22 36 52 4-22 0-52 43 70 13 115-2-19-11-37-5 34-28 68l2-12-17 35q-5-19-13-34-3 37-12 61-4-20-13-34 2 57-43 91l-29 49-12-8 26-39-27 6q38-27 54-62-19 13-41 18 31-28 42-56 13-29-9-74 17 16 31 43 26-53 0-125Zm123 116 6 36 17-42 4 28 20-26q-2 51-33 89v-24q-15 35-40 59l-11 34q0 24 12 51l20 13 27 44-23-1q-14-31-24-36-10-3-25 2l10-17-12-55 8-30q-19 17-45 23 31-36 44-86l5 29q28-33 40-91Z"/><path d="M590 613q88 33 181 49l3 10-6 16-24 12 4-6q-21 6-54 0l24-10q-26-8-75-37l-26 43-36 27q9 37 25 67l22 13 28 44-24 1q-15-31-24-36-10-3-28 2l10-17q-16-39-27-80l37-31 29-41ZM509 698q-1 21 18 36 23 37 20 68l15 11-5 29-17-1 5-22-18-11q7-35-12-55l-19-25Zm416 12q11 32 40 37 6 32 3 58l18 9-5 29-17-1 5-21-17-8q5-29-2-48-15-8-27-26Z"/><path d="M435 848q182-25 366 0l-4 9H439Zm490-7q180-13 249 16H935Z"/></g><g style="fill:var(--zubr-hide)"><path d="M1141 214q9 23-17 66-28 44 29 62 12 35-30 34-35-4-50-39-13-33 30-75 29-25 38-48Zm-580 141 124-9-13 17q71-56 137-70-34 32-110 167l8-64q-63 20-136 58l-1 24-17-28q23-34 60-64l-111 21-77 77q-9 39-2 81l33-37-36 89q-27 27-59 44l-3 35 26-12q-36 52-63 102l27-11q-20 36-30 75h23q11-16 52-14l-11-24q-7-10-31-5l20-16q19-47 46-97l55-35 64-56 51-74-39 93-73 63-50 24q-24 49-35 83l12 15 20 50H265l35-10 10-30-16-22q28-47 42-82l4-58q32-17 58-58-8-60 0-107 10-31 33-63-70 39-72 87-1 12 2 27 4 22-10 42-5 37-32 53l4-19q-22 23-23 48-23-36 3-76 6-8 29-22 17-10 15-33-4-29 0-45 12-60 83-92 32-22 59-35Z"/><path d="M833 392q-27 28-42 69 21-17 43-28-50 64-33 116 16-17 32-24-38 60-27 104l3 17 13-23q4 48-17 84l21-14q-12 25-10 51l20-15-25 75 20-1q-10 24-14 47h22q11-15 49-14l-11-24q-7-11-33-5l14-16q0-29 19-66-3 43-1 65l15 15 26 52H796l10-38-15-1 14-42-4-30-10 17q-5-24 2-46l-14 16q-2-19 15-66-13-42-13-54 1-17 6-40-21-34-22-67-18 25-24 60-11-40-1-92 27-59 93-82Zm392 105q-5 3-4 7 1-25 19-32 9-3 27 7l13 2 7 13-5 8-14-4q-19-11-26-9-7 1-17 8Zm32 7q9 5 19 3l-17 21q-12-5-30-2 10-9 24-13 6-3 4-9Z"/></g></symbol>
+<symbol id="bydlak-mark" viewBox="232 -34 1090 1090"><rect x="232" y="-34" width="1090" height="1090" rx="172" style="fill:var(--zubr-ground)"/><g style="fill:var(--zubr-fur)"><path d="M276 607V215a115 115 0 0 1 115-115h188v30H391a85 85 0 0 0-84 85v346q-19 18-31 46ZM1053 100h93a114 114 0 0 1 114 115v95l-31-28v-67a83 83 0 0 0-83-85h-93ZM1260 577v230a115 115 0 0 1-114 115h-111v-30h111a84 84 0 0 0 83-85V626ZM307 879l48 1a85 85 0 0 0 45 12h102v30H400q-56 0-93-43Z"/><path d="M375 176l71 42a6 6 0 0 1 3 5v15a6 6 0 0 1-3 5l-71 42q-8 4-8-5v-15q0-4 4-7l48-27-48-28q-4-2-4-7v-15q0-8 8-5Z"/><rect x="462" y="264" width="103" height="25" rx="3"/><path d="m558 355 106-52 54-53-42 25q20-37 60-72h-13l85-37-40 3q42-27 94-35l-11-3q28-10 55-2 51 10 92 46l-16-21q43 16 73 56l-4-14 40 37-3-7 17 15-27 22q-23-23-47-33l2 7-20-29 1 33q-18-43-46-62l11 25q-40-41-100-42l31 30q-55-19-97-6l30 10q-55 1-78 14l-22 20q26-7 41-4-57 32-107 93l-80 41Z"/><path d="M1078 262q-31 25-35 62-2 25 15 49-15 13-21 29-4-23 2-46-22 14-36 40 0-43 23-80-40 20-63 74-8-46 29-93-31 7-58 28 31-68 104-62l-16 14q32-17 56-15Zm62 19 54 15-8-8q51 12 78 71l-18-11q37 28 43 72l-13-12q12 33 4 73l-9-1q-11-36-20-57l17 12q-3-40-34-67l10 23q-19-22-41-33l13 1q-21-19-64-33 16-6 35-5l-53-27Zm-62 107q20 7 43 9-16 7-32 8l-10 25q-17-23-1-42Zm82 11 26-9-7-8q41 13 59 53l-19-8-5-7q-25-16-54-21Zm18 19 12 4q-3 17 20 14l-8 19 1-10q-24-1-25-27Z"/><path d="M1132 443q-10 29-6 50 9-14 19-22-5 19 2 42l13-21q4 23 14 50 5-15 12-24-1 27 11 54 6-24 13-33 16-10 42-5-9 13-26 15-6 6-8 30-10 28-39 50 7-32-6-55l-13 33q-3-38-15-61-8 16-10 36-15-35-16-64-10 14-15 38-28-63 28-113ZM929 465q34 47 42 95 30-39 9-100 22 22 36 52 4-22 0-52 43 70 13 115-2-19-11-37-5 34-28 68l2-12-17 35q-5-19-13-34-3 37-12 61-4-20-13-34 2 57-43 91l-29 49-12-8 26-39-27 6q38-27 54-62-19 13-41 18 31-28 42-56 13-29-9-74 17 16 31 43 26-53 0-125Zm123 116 6 36 17-42 4 28 20-26q-2 51-33 89v-24q-15 35-40 59l-11 34q0 24 12 51l20 13 27 44-23-1q-14-31-24-36-10-3-25 2l10-17-12-55 8-30q-19 17-45 23 31-36 44-86l5 29q28-33 40-91Z"/><path d="M590 613q88 33 181 49l3 10-6 16-24 12 4-6q-21 6-54 0l24-10q-26-8-75-37l-26 43-36 27q9 37 25 67l22 13 28 44-24 1q-15-31-24-36-10-3-28 2l10-17q-16-39-27-80l37-31 29-41ZM509 698q-1 21 18 36 23 37 20 68l15 11-5 29-17-1 5-22-18-11q7-35-12-55l-19-25Zm416 12q11 32 40 37 6 32 3 58l18 9-5 29-17-1 5-21-17-8q5-29-2-48-15-8-27-26Z"/><path d="M435 848q182-25 366 0l-4 9H439Zm490-7q180-13 249 16H935Z"/></g><g style="fill:var(--zubr-hide)"><path d="M1141 214q9 23-17 66-28 44 29 62 12 35-30 34-35-4-50-39-13-33 30-75 29-25 38-48Zm-580 141 124-9-13 17q71-56 137-70-34 32-110 167l8-64q-63 20-136 58l-1 24-17-28q23-34 60-64l-111 21-77 77q-9 39-2 81l33-37-36 89q-27 27-59 44l-3 35 26-12q-36 52-63 102l27-11q-20 36-30 75h23q11-16 52-14l-11-24q-7-10-31-5l20-16q19-47 46-97l55-35 64-56 51-74-39 93-73 63-50 24q-24 49-35 83l12 15 20 50H265l35-10 10-30-16-22q28-47 42-82l4-58q32-17 58-58-8-60 0-107 10-31 33-63-70 39-72 87-1 12 2 27 4 22-10 42-5 37-32 53l4-19q-22 23-23 48-23-36 3-76 6-8 29-22 17-10 15-33-4-29 0-45 12-60 83-92 32-22 59-35Z"/><path d="M833 392q-27 28-42 69 21-17 43-28-50 64-33 116 16-17 32-24-38 60-27 104l3 17 13-23q4 48-17 84l21-14q-12 25-10 51l20-15-25 75 20-1q-10 24-14 47h22q11-15 49-14l-11-24q-7-11-33-5l14-16q0-29 19-66-3 43-1 65l15 15 26 52H796l10-38-15-1 14-42-4-30-10 17q-5-24 2-46l-14 16q-2-19 15-66-13-42-13-54 1-17 6-40-21-34-22-67-18 25-24 60-11-40-1-92 27-59 93-82Zm392 105q-5 3-4 7 1-25 19-32 9-3 27 7l13 2 7 13-5 8-14-4q-19-11-26-9-7 1-17 8Zm32 7q9 5 19 3l-17 21q-12-5-30-2 10-9 24-13 6-3 4-9Z"/></g></symbol>
+</defs></svg>
+<div style="min-height: 100vh; background: var(--bg); color: var(--text); font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 15px; line-height: 1.5">
+  <div style="max-width: 1312px; margin: 0 auto; padding: 56px 64px 64px; display: flex; flex-direction: column; gap: 28px">
+
+    <header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; flex-wrap: wrap; padding-bottom: 24px; border-bottom: 1px solid var(--line)">
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <span style="display: flex; align-items: center; gap: 10px"><svg class="mark" width="28" height="28" aria-hidden="true"><use href="#bydlak-mark"/></svg><span style="font-size: 15px; font-weight: 700; color: var(--accent)">bydlak UI system · Lantern theme</span></span>
+        <h1 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 72px; line-height: 1.02; letter-spacing: -.05em; text-shadow: 0 3px 12px rgba(5,4,3,.7)">THE PARTS.</h1>
+      </div>
+      <p style="margin: 0; max-width: 460px; color: var(--text-2)">Every screen on this canvas is built from these. Token names map one to one to CSS custom properties; the landing page already ships the first seven.</p>
+    </header>
+  <div class="campfire" aria-hidden="true"></div>
+
+    <!-- Color -->
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: var(--muted)">COLOR</h2>
+      <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px">
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line-strong)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--bg</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--bg)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--chrome); border: 1px solid var(--line-strong)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--chrome</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--chrome)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line-strong)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--surface</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--surface)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--line-strong)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--surface-2</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--surface-2)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--selected); border: 1px solid var(--line-strong)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--selected</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--selected)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--line)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--line</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--line)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--line-strong)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--line-strong</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--line-strong)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--text)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--text</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--text)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--text-2)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--text-2</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--text-2)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--muted)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--muted</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--muted)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--faint)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--faint</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--faint) · ≥4.5:1</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--accent)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--accent</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--accent) · lantern</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--accent-hover)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--accent-hover</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--accent-hover)</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--accent-2)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--accent-2</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--accent-2) · passed</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px"><span style="height: 56px; border-radius: 8px; background: var(--danger)"></span><code style="font-family: 'Space Mono', monospace; font-size: 11px">--danger</code><span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">var(--danger) · failed</span></div>
+        <div style="display: flex; flex-direction: column; gap: 6px; justify-content: center; padding: 0 4px; font-size: 13px; color: var(--muted)">Amber means act or attention. Teal means verified. Nothing else gets a hue.</div>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px">
+      <!-- Type -->
+      <section style="display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: var(--muted)">TYPE</h2>
+        <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px 20px; align-items: baseline">
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">Display · Rubik Mono One 36–72 · −0.05em</span><span style="font-family: 'Rubik Mono One', monospace; font-size: 34px; line-height: 1; letter-spacing: -.05em">3 STANDING.</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">Panel label · Rubik Mono One 11 · +0.04em</span><span style="font-family: 'Rubik Mono One', monospace; font-size: 11px; letter-spacing: .04em; color: var(--muted)">OVERNIGHT RUN</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">Eyebrow · Source Sans 3 700 · accent</span><span style="font-size: 14px; font-weight: 700; color: var(--accent)">Night watch · standing obligations</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">Title · Source Sans 3 700 · 17–22</span><span style="font-size: 20px; font-weight: 700; line-height: 1.2">Publish verified overnight changes</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">Body · Source Sans 3 400 · 15/1.5</span><span>Checkout compiles again and the full uncached Go suite passes.</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted)">Code · Space Mono 12–13</span><span style="font-family: 'Space Mono', monospace; font-size: 13px"><span style="color: var(--accent)">/plan</span> · <span style="color: var(--accent)">bydlak update</span> · node #31</span>
+        </div>
+      </section>
+
+      <!-- States -->
+      <section style="display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: var(--muted)">CHECK STATES</h2>
+        <p style="margin: 0; font-size: 14px; color: var(--text-2)">One vocabulary for tests, gates, steps and runs. Shape and word always travel with color.</p>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 10px"><span style="align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent-2) 14%, transparent); color: var(--accent-2-text); font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700">✓ PASSED</span><span style="font-size: 13px; color: var(--muted)">Verified against the current bytes.</span></span>
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 10px"><span style="align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700">✕ FAILED</span><span style="font-size: 13px; color: var(--muted)">Ran, and the check said no.</span></span>
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 10px"><span style="align-self: flex-start; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700">⊘ BLOCKED</span><span style="font-size: 13px; color: var(--muted)">Couldn't run; a dep or gate is missing.</span></span>
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px dashed var(--line-strong); border-radius: 10px"><span style="align-self: flex-start; padding: 1px 7px; border-radius: 6px; border: 1px dashed var(--line-dashed); color: var(--text-2); font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700">○ NOT CHECKED</span><span style="font-size: 13px; color: var(--muted)">Never shown as passed. Stale after a byte change.</span></span>
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--accent); border-radius: 10px; background: var(--surface-2)"><span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; color: var(--accent)"><span class="ember" style="width: 7px; height: 7px; border-radius: 50%; background: var(--accent)"></span>LIVE</span><span style="font-size: 13px; color: var(--muted)">Running now. The only thing that pulses.</span></span>
+          <span style="display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px dashed var(--line-strong); border-radius: 10px"><span style="align-self: flex-start; padding: 1px 7px; border: 1px dashed var(--line-dashed); border-radius: 999px; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; color: var(--text-2)">❚❚ CONDITION HELD</span><span style="font-size: 13px; color: var(--muted)">The scheduler's own words, shown as-is. Neutral, not a warning.</span></span>
+        </div>
+      </section>
+
+      <!-- Controls -->
+      <section style="display: flex; flex-direction: column; gap: 16px; padding: 22px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: var(--muted)">CONTROLS</h2>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center">
+          <button type="button" style="height: 40px; padding: 0 18px; background: var(--accent); border: 0; border-radius: 8px; color: var(--bg); font-weight: 700">Add obligation</button>
+          <button type="button" style="height: 40px; padding: 0 18px; background: none; border: 1px solid var(--line-strong); border-radius: 8px; font-weight: 600">Pause run</button>
+          <button type="button" style="height: 40px; padding: 0 12px; background: none; border: 0; color: var(--accent); font-weight: 600">Full instruction</button>
+          <button type="button" data-send aria-label="Send" style="width: 34px; height: 34px; display: grid; place-items: center; background: var(--accent); border: 0; border-radius: 9px; color: var(--bg)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></button>
+        </div>
+        <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center">
+          <div role="group" aria-label="Mode" style="display: flex; padding: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px"><button type="button" data-mode="inspect" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600">Inspect</button><button type="button" data-mode="approve" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600">Approve</button><button type="button" data-mode="run" aria-pressed="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: var(--accent); color: var(--bg); font-size: 13px; font-weight: 600">Run</button></div>
+          <span style="font-size: 13px; color: var(--muted)">Run turns amber: unrestricted is a choice you should see.</span>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+          <span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; background: var(--selected); border-radius: 6px; font-family: 'Space Mono', monospace; font-size: 12px; color: var(--accent)">@internal/gateway/ws.go</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--text-2); padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 999px">runs on deps</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: var(--text-2); padding: 2px 8px; border: 1px solid var(--line-strong); border-radius: 999px">↻ every 5m0s</span>
+          <span style="padding: 2px 10px; border: 1px dashed var(--line-dashed); border-radius: 999px; font-size: 13px; color: var(--text-2)">○ Still open</span>
+          <button type="button" role="switch" aria-checked="true" aria-label="Example switch, on" style="width: 40px; height: 22px; padding: 2px; border: 0; border-radius: 999px; background: var(--accent); display: flex; justify-content: flex-end"><span style="width: 18px; height: 18px; border-radius: 50%; background: var(--bg)"></span></button>
+          <button type="button" role="switch" aria-checked="false" aria-label="Example switch, off" style="width: 40px; height: 22px; padding: 2px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); display: flex; justify-content: flex-start; box-sizing: border-box"><span style="width: 16px; height: 16px; border-radius: 50%; background: var(--muted)"></span></button>
+        </div>
+      </section>
+
+      <!-- Signatures -->
+      <section style="display: flex; flex-direction: column; gap: 16px; padding: 22px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: var(--muted)">SIGNATURES, FROM THE SITE</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <span style="position: relative; height: 64px; border-radius: 10px; background: var(--chrome); border: 1px solid var(--line); display: grid; place-items: center; font-family: 'Space Mono', monospace; font-size: 11px; color: var(--accent)"><span aria-hidden="true" style="position: absolute; top: -1px; left: -1px; width: 30px; height: 20px; border-top: 2px solid var(--accent); border-left: 2px solid var(--accent); border-top-left-radius: 10px"></span><span aria-hidden="true" style="position: absolute; bottom: -1px; right: -1px; width: 30px; height: 20px; border-bottom: 2px solid var(--accent); border-right: 2px solid var(--accent); border-bottom-right-radius: 10px"></span>$ bydlak</span>
+            <strong style="font-size: 14px">Corner brackets</strong>
+            <span style="font-size: 13px; color: var(--muted)">2px accent L at two corners. Marks the one thing about to act: the composer, the next gate, the diff being applied.</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <span style="height: 64px; border-radius: 10px; background: var(--chrome); border: 1px solid var(--line); display: grid; place-items: center"><span class="ember" style="width: 10px; height: 10px; border-radius: 50%; background: var(--accent)"></span></span>
+            <strong style="font-size: 14px">Ember</strong>
+            <span style="font-size: 13px; color: var(--muted)">1.8s pulse. Only for work running right now; it stops the moment the run ends.</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <span style="height: 64px; border-radius: 10px; border: 1px solid var(--line); background: radial-gradient(ellipse 80% 90% at 50% 80%, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 0%, transparent) 70%), var(--chrome)"></span>
+            <strong style="font-size: 14px">Lantern glow</strong>
+            <span style="font-size: 13px; color: var(--muted)">One soft amber light, low and warm, behind the composer. Switch it off in Appearance.</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px">
+      <!-- Context ring -->
+      <section style="display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: var(--muted)">CONTEXT RING</h2>
+        <div style="display: flex; align-items: flex-start; gap: 14px">
+          <svg width="44" height="44" viewBox="0 0 36 36" role="img" aria-label="37 percent of context used" style="flex: none; margin-top: 4px"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--line)" stroke-width="4"></circle><circle cx="18" cy="18" r="14" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="33 88" transform="rotate(-90 18 18)"></circle></svg>
+          <div style="flex: 1; padding: 12px 14px; background: var(--chrome); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 16px 40px -12px rgba(0,0,0,.8); display: grid; grid-template-columns: auto auto; gap: 4px 16px; font-size: 13px">
+            <strong style="grid-column: 1 / -1; font-size: 13px; margin-bottom: 2px">Context headroom</strong>
+            <span style="color: var(--muted)">Input, est.</span><span style="font-family: 'Space Mono', monospace; text-align: right">74k</span>
+            <span style="color: var(--muted)">Headroom</span><span style="font-family: 'Space Mono', monospace; text-align: right">126k</span>
+            <span style="color: var(--muted)">Window</span><span style="font-family: 'Space Mono', monospace; text-align: right">200k</span>
+            <span style="color: var(--muted)">Auto-compact</span><span style="font-family: 'Space Mono', monospace; text-align: right">85%</span>
+          </div>
+        </div>
+        <span style="font-size: 13px; color: var(--muted)">Hover shows the estimate, independent of billing. Unknown stays unknown, never zero.</span>
+      </section>
+
+      <!-- Report anatomy -->
+      <section style="display: flex; flex-direction: column; gap: 14px; padding: 22px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: var(--muted)">RUN REPORT</h2>
+        <div style="background: var(--chrome); border: 1px solid var(--line); border-radius: 10px; font-size: 13px">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px"><span style="padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, var(--accent-2) 14%, transparent); color: var(--accent-2-text); font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700">✓ PASSED</span><strong>R6 · Usage integration</strong><span style="margin-left: auto; font-family: 'Space Mono', monospace; font-size: 10px; color: var(--faint)">#29</span></div>
+          <div style="display: grid; grid-template-columns: 130px minmax(0, 1fr); border-top: 1px solid var(--line)"><code style="padding: 7px 12px; font-family: 'Space Mono', monospace; font-size: 11px; color: var(--accent)">go test ./...</code><span style="padding: 7px 12px 7px 0; color: var(--text-2)">Passing, uncached</span></div>
+          <div style="margin: 0 8px 8px; padding: 7px 10px; border-radius: 7px; background: color-mix(in srgb, var(--accent) 8%, transparent)">△ Billing unknown for one call.</div>
+          <div style="padding: 8px 12px; border-top: 1px solid var(--line); color: var(--text-2)">Still open: <span style="color: var(--muted)">○ cost conversion</span></div>
+        </div>
+        <span style="font-size: 13px; color: var(--muted)">Order is fixed: status, what was claimed, evidence with its command, warnings, what's still open.</span>
+      </section>
+
+      <!-- Voice -->
+      <section style="display: flex; flex-direction: column; gap: 12px; padding: 22px 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px">
+        <h2 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 13px; letter-spacing: .04em; color: var(--muted)">VOICE</h2>
+        <p style="margin: 0; font-size: 14px; color: var(--text-2)">Dry, short, exact. The site's voice, inside the app.</p>
+        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+          <span style="padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px"><span style="color: var(--accent-2-text); font-weight: 700">Say</span> · Nothing pushed. Tests failed on R8.</span>
+          <span style="padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted)"><span style="color: var(--danger); font-weight: 700">Not</span> · Oops, something went wrong!</span>
+          <span style="padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px"><span style="color: var(--accent-2-text); font-weight: 700">Say</span> · Billing unknown.</span>
+          <span style="padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted)"><span style="color: var(--danger); font-weight: 700">Not</span> · Cost: $0.00</span>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</body>
+</html>

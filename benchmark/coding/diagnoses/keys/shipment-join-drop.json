@@ -1,0 +1,11 @@
+{
+  "evidence": [
+    "export-contract.md:2",
+    "export-contract.md:3",
+    "export.sql:3",
+    "parcels.csv:3"
+  ],
+  "join_type": "INNER",
+  "missing_column": "p.carrier_id",
+  "parcel_id": "P121"
+}

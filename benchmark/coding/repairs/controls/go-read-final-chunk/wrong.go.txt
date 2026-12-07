@@ -1,0 +1,21 @@
+package fixture
+
+import (
+	"errors"
+	"io"
+)
+
+func Capture(r io.Reader) ([]byte, error) {
+	buf := make([]byte, 256)
+	var data []byte
+	for {
+		n, err := r.Read(buf)
+		data = append(data, buf[:n]...)
+		if errors.Is(err, io.EOF) {
+			return data, nil
+		}
+		if err != nil {
+			return data, err
+		}
+	}
+}

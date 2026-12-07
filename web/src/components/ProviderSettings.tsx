@@ -14,6 +14,7 @@ import {
   type ProviderInput,
   type ProviderView,
 } from "@/lib/api";
+import { SettingsTitle } from "./SettingsTitle";
 
 /**
  * The providers a user can add by name. Picking one fills in everything for
@@ -119,6 +120,7 @@ export function ProviderSettings({ query }: { query: string }) {
   // add a second.
   return (
     <ProviderList
+      titled={!q}
       info={info}
       credits={credits}
       onChanged={(fresh) => sync(fresh)}
@@ -136,11 +138,13 @@ export function ProviderSettings({ query }: { query: string }) {
  * the boot id and adopts the rebuilt picture, mirroring the legacy flow.
  */
 function ProviderList({
+  titled,
   info,
   credits,
   onChanged,
   onRefreshCredits,
 }: {
+  titled: boolean;
   info: LLMInfo;
   credits: LLMCredits | null;
   onChanged: (fresh: LLMInfo) => void;
@@ -194,10 +198,12 @@ function ProviderList({
 
   const providers = info.providers ?? [];
   return (
-    <div className="mb-6">
-      <div className="mb-2 px-1 text-[12px] text-muted select-none">
-        Model Providers
-      </div>
+    <div className="settings-stack mb-6">
+      {titled ? (
+        <SettingsTitle title="Providers" facts={providerFacts(info)} />
+      ) : (
+        <h2 className="settings-heading">Providers</h2>
+      )}
       <div className="overflow-hidden rounded-xl bg-card/50">
         <p className="border-b border-line/30 px-4 py-2.5 text-[11.5px] leading-relaxed text-faint">
           Configure several providers and pick the active one. Switching
@@ -262,7 +268,7 @@ function ProviderList({
               type="button"
               onClick={() => setAdding(true)}
               disabled={busy}
-              className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12px] text-accent hover:bg-hover disabled:opacity-40"
+              className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[13px] text-text hover:bg-hover hover:text-bright disabled:opacity-40"
             >
               <Plus size={13} /> Add provider
             </button>
@@ -275,6 +281,18 @@ function ProviderList({
       </div>
     </div>
   );
+}
+
+/** "2 providers · OpenRouter active · key set". */
+function providerFacts(info: LLMInfo) {
+  const providers = info.providers ?? [];
+  const active = providers.find((p) => p.id === info.active_provider_id);
+  return [
+    `${providers.length} ${providers.length === 1 ? "provider" : "providers"}`,
+    (info.active_label || active?.label) && `${info.active_label || active?.label} active`,
+    info.model && `model ${info.model}`,
+    info.restart_pending && "restart pending",
+  ].filter(Boolean).join(" · ");
 }
 
 /** One row in the provider list. Two edit affordances (hidden for env-sourced
@@ -364,7 +382,7 @@ function ProviderRow({
             {p.key_set ? (
               <span className="text-green">key set</span>
             ) : (
-              <span className="text-warn">no key</span>
+              <span className="text-red">no key</span>
             )}
           </div>
         </div>

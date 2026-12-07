@@ -7,6 +7,7 @@ import {
   saveSecret,
   type SecretMeta,
 } from "@/lib/api";
+import { SettingsTitle } from "./SettingsTitle";
 
 /**
  * The Settings tab's managed-secret panel: the user names a secret, labels it,
@@ -60,20 +61,26 @@ export function SecretsSettings({ query }: { query: string }) {
     }
   };
 
+  const add = !editing && (
+    <button
+      type="button"
+      onClick={() => setEditing(blankDraft())}
+      className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[13px] text-muted hover:bg-hover hover:text-bright"
+    >
+      <Plus size={13} /> Add secret
+    </button>
+  );
+
   return (
-    <div className="mb-6">
-      <div className="mb-2 flex items-center justify-between px-1">
-        <span className="text-[12px] text-muted select-none">Secrets</span>
-        {!editing && (
-          <button
-            type="button"
-            onClick={() => setEditing(blankDraft())}
-            className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted hover:bg-hover hover:text-bright"
-          >
-            <Plus size={12} /> Add secret
-          </button>
-        )}
-      </div>
+    <div className="settings-stack mb-6">
+      {q ? (
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="settings-heading">Secrets vault</h2>
+          {add}
+        </div>
+      ) : (
+        <SettingsTitle title="Secrets vault" facts={secretFacts(secrets)} action={add} />
+      )}
 
       <div className="overflow-hidden rounded-xl bg-card/50">
         <p className="border-b border-line/30 px-4 py-2.5 text-[11.5px] leading-relaxed text-faint">
@@ -140,6 +147,16 @@ export function SecretsSettings({ query }: { query: string }) {
       </div>
     </div>
   );
+}
+
+/** "3 secrets · 1 exposed to shell tools · encrypted on this machine". */
+function secretFacts(secrets: SecretMeta[]) {
+  const shell = secrets.filter((s) => s.env).length;
+  return [
+    `${secrets.length} ${secrets.length === 1 ? "secret" : "secrets"}`,
+    shell > 0 && `${shell} exposed to shell tools`,
+    "encrypted on this machine",
+  ].filter(Boolean).join(" · ");
 }
 
 /** One stored secret: label, name, host chips, and the env-injection badge. */

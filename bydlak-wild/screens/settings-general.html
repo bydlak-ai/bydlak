@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bydlak — general settings</title>
+<!-- bydlak redesign · exported from the design canvas.
+     Static snapshot of the default state. Interactive states and component specs: ../DESIGN.md
+     Tokens: ../tokens.css · Original templated source: ../source/SettingsGeneral.dc.html -->
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../wild.css">
+<script src="../wild.js" defer></script>
+<script src="../flow.js" defer></script>
+<script>document.documentElement.dataset.theme=new URLSearchParams(location.search).get("theme")||localStorage.getItem("bydlak-theme")||"lantern";if(/[?&]shot/.test(location.search))document.documentElement.classList.add("shot");if(localStorage.getItem("bydlak-focus")==="1"||/[?&]focus/.test(location.search))document.documentElement.dataset.focus=""</script>
+<style>
+body{margin:0;background:var(--bg)}
+a{color:var(--accent);text-decoration:none}a:hover{color:var(--accent-hover)}
+button{font:inherit;color:inherit;cursor:pointer}
+input::placeholder{color:var(--faint)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="bydlak-zubr" viewBox="255 115 1040 800"><g style="fill:var(--zubr-fur)"><path d="m558 355 106-52 54-53-42 25q20-37 60-72h-13l85-37-40 3q42-27 94-35l-11-3q28-10 55-2 51 10 92 46l-16-21q43 16 73 56l-4-14 40 37-3-7 17 15-27 22q-23-23-47-33l2 7-20-29 1 33q-18-43-46-62l11 25q-40-41-100-42l31 30q-55-19-97-6l30 10q-55 1-78 14l-22 20q26-7 41-4-57 32-107 93l-80 41Z"/><path d="M1078 262q-31 25-35 62-2 25 15 49-15 13-21 29-4-23 2-46-22 14-36 40 0-43 23-80-40 20-63 74-8-46 29-93-31 7-58 28 31-68 104-62l-16 14q32-17 56-15Zm62 19 54 15-8-8q51 12 78 71l-18-11q37 28 43 72l-13-12q12 33 4 73l-9-1q-11-36-20-57l17 12q-3-40-34-67l10 23q-19-22-41-33l13 1q-21-19-64-33 16-6 35-5l-53-27Zm-62 107q20 7 43 9-16 7-32 8l-10 25q-17-23-1-42Zm82 11 26-9-7-8q41 13 59 53l-19-8-5-7q-25-16-54-21Zm18 19 12 4q-3 17 20 14l-8 19 1-10q-24-1-25-27Z"/><path d="M1132 443q-10 29-6 50 9-14 19-22-5 19 2 42l13-21q4 23 14 50 5-15 12-24-1 27 11 54 6-24 13-33 16-10 42-5-9 13-26 15-6 6-8 30-10 28-39 50 7-32-6-55l-13 33q-3-38-15-61-8 16-10 36-15-35-16-64-10 14-15 38-28-63 28-113ZM929 465q34 47 42 95 30-39 9-100 22 22 36 52 4-22 0-52 43 70 13 115-2-19-11-37-5 34-28 68l2-12-17 35q-5-19-13-34-3 37-12 61-4-20-13-34 2 57-43 91l-29 49-12-8 26-39-27 6q38-27 54-62-19 13-41 18 31-28 42-56 13-29-9-74 17 16 31 43 26-53 0-125Zm123 116 6 36 17-42 4 28 20-26q-2 51-33 89v-24q-15 35-40 59l-11 34q0 24 12 51l20 13 27 44-23-1q-14-31-24-36-10-3-25 2l10-17-12-55 8-30q-19 17-45 23 31-36 44-86l5 29q28-33 40-91Z"/><path d="M590 613q88 33 181 49l3 10-6 16-24 12 4-6q-21 6-54 0l24-10q-26-8-75-37l-26 43-36 27q9 37 25 67l22 13 28 44-24 1q-15-31-24-36-10-3-28 2l10-17q-16-39-27-80l37-31 29-41ZM509 698q-1 21 18 36 23 37 20 68l15 11-5 29-17-1 5-22-18-11q7-35-12-55l-19-25Zm416 12q11 32 40 37 6 32 3 58l18 9-5 29-17-1 5-21-17-8q5-29-2-48-15-8-27-26Z"/><path d="M435 848q182-25 366 0l-4 9H439Zm490-7q180-13 249 16H935Z"/></g><g style="fill:var(--zubr-hide)"><path d="M1141 214q9 23-17 66-28 44 29 62 12 35-30 34-35-4-50-39-13-33 30-75 29-25 38-48Zm-580 141 124-9-13 17q71-56 137-70-34 32-110 167l8-64q-63 20-136 58l-1 24-17-28q23-34 60-64l-111 21-77 77q-9 39-2 81l33-37-36 89q-27 27-59 44l-3 35 26-12q-36 52-63 102l27-11q-20 36-30 75h23q11-16 52-14l-11-24q-7-10-31-5l20-16q19-47 46-97l55-35 64-56 51-74-39 93-73 63-50 24q-24 49-35 83l12 15 20 50H265l35-10 10-30-16-22q28-47 42-82l4-58q32-17 58-58-8-60 0-107 10-31 33-63-70 39-72 87-1 12 2 27 4 22-10 42-5 37-32 53l4-19q-22 23-23 48-23-36 3-76 6-8 29-22 17-10 15-33-4-29 0-45 12-60 83-92 32-22 59-35Z"/><path d="M833 392q-27 28-42 69 21-17 43-28-50 64-33 116 16-17 32-24-38 60-27 104l3 17 13-23q4 48-17 84l21-14q-12 25-10 51l20-15-25 75 20-1q-10 24-14 47h22q11-15 49-14l-11-24q-7-11-33-5l14-16q0-29 19-66-3 43-1 65l15 15 26 52H796l10-38-15-1 14-42-4-30-10 17q-5-24 2-46l-14 16q-2-19 15-66-13-42-13-54 1-17 6-40-21-34-22-67-18 25-24 60-11-40-1-92 27-59 93-82Zm392 105q-5 3-4 7 1-25 19-32 9-3 27 7l13 2 7 13-5 8-14-4q-19-11-26-9-7 1-17 8Zm32 7q9 5 19 3l-17 21q-12-5-30-2 10-9 24-13 6-3 4-9Z"/></g></symbol>
+<symbol id="bydlak-mark" viewBox="232 -34 1090 1090"><rect x="232" y="-34" width="1090" height="1090" rx="172" style="fill:var(--zubr-ground)"/><g style="fill:var(--zubr-fur)"><path d="M276 607V215a115 115 0 0 1 115-115h188v30H391a85 85 0 0 0-84 85v346q-19 18-31 46ZM1053 100h93a114 114 0 0 1 114 115v95l-31-28v-67a83 83 0 0 0-83-85h-93ZM1260 577v230a115 115 0 0 1-114 115h-111v-30h111a84 84 0 0 0 83-85V626ZM307 879l48 1a85 85 0 0 0 45 12h102v30H400q-56 0-93-43Z"/><path d="M375 176l71 42a6 6 0 0 1 3 5v15a6 6 0 0 1-3 5l-71 42q-8 4-8-5v-15q0-4 4-7l48-27-48-28q-4-2-4-7v-15q0-8 8-5Z"/><rect x="462" y="264" width="103" height="25" rx="3"/><path d="m558 355 106-52 54-53-42 25q20-37 60-72h-13l85-37-40 3q42-27 94-35l-11-3q28-10 55-2 51 10 92 46l-16-21q43 16 73 56l-4-14 40 37-3-7 17 15-27 22q-23-23-47-33l2 7-20-29 1 33q-18-43-46-62l11 25q-40-41-100-42l31 30q-55-19-97-6l30 10q-55 1-78 14l-22 20q26-7 41-4-57 32-107 93l-80 41Z"/><path d="M1078 262q-31 25-35 62-2 25 15 49-15 13-21 29-4-23 2-46-22 14-36 40 0-43 23-80-40 20-63 74-8-46 29-93-31 7-58 28 31-68 104-62l-16 14q32-17 56-15Zm62 19 54 15-8-8q51 12 78 71l-18-11q37 28 43 72l-13-12q12 33 4 73l-9-1q-11-36-20-57l17 12q-3-40-34-67l10 23q-19-22-41-33l13 1q-21-19-64-33 16-6 35-5l-53-27Zm-62 107q20 7 43 9-16 7-32 8l-10 25q-17-23-1-42Zm82 11 26-9-7-8q41 13 59 53l-19-8-5-7q-25-16-54-21Zm18 19 12 4q-3 17 20 14l-8 19 1-10q-24-1-25-27Z"/><path d="M1132 443q-10 29-6 50 9-14 19-22-5 19 2 42l13-21q4 23 14 50 5-15 12-24-1 27 11 54 6-24 13-33 16-10 42-5-9 13-26 15-6 6-8 30-10 28-39 50 7-32-6-55l-13 33q-3-38-15-61-8 16-10 36-15-35-16-64-10 14-15 38-28-63 28-113ZM929 465q34 47 42 95 30-39 9-100 22 22 36 52 4-22 0-52 43 70 13 115-2-19-11-37-5 34-28 68l2-12-17 35q-5-19-13-34-3 37-12 61-4-20-13-34 2 57-43 91l-29 49-12-8 26-39-27 6q38-27 54-62-19 13-41 18 31-28 42-56 13-29-9-74 17 16 31 43 26-53 0-125Zm123 116 6 36 17-42 4 28 20-26q-2 51-33 89v-24q-15 35-40 59l-11 34q0 24 12 51l20 13 27 44-23-1q-14-31-24-36-10-3-25 2l10-17-12-55 8-30q-19 17-45 23 31-36 44-86l5 29q28-33 40-91Z"/><path d="M590 613q88 33 181 49l3 10-6 16-24 12 4-6q-21 6-54 0l24-10q-26-8-75-37l-26 43-36 27q9 37 25 67l22 13 28 44-24 1q-15-31-24-36-10-3-28 2l10-17q-16-39-27-80l37-31 29-41ZM509 698q-1 21 18 36 23 37 20 68l15 11-5 29-17-1 5-22-18-11q7-35-12-55l-19-25Zm416 12q11 32 40 37 6 32 3 58l18 9-5 29-17-1 5-21-17-8q5-29-2-48-15-8-27-26Z"/><path d="M435 848q182-25 366 0l-4 9H439Zm490-7q180-13 249 16H935Z"/></g><g style="fill:var(--zubr-hide)"><path d="M1141 214q9 23-17 66-28 44 29 62 12 35-30 34-35-4-50-39-13-33 30-75 29-25 38-48Zm-580 141 124-9-13 17q71-56 137-70-34 32-110 167l8-64q-63 20-136 58l-1 24-17-28q23-34 60-64l-111 21-77 77q-9 39-2 81l33-37-36 89q-27 27-59 44l-3 35 26-12q-36 52-63 102l27-11q-20 36-30 75h23q11-16 52-14l-11-24q-7-10-31-5l20-16q19-47 46-97l55-35 64-56 51-74-39 93-73 63-50 24q-24 49-35 83l12 15 20 50H265l35-10 10-30-16-22q28-47 42-82l4-58q32-17 58-58-8-60 0-107 10-31 33-63-70 39-72 87-1 12 2 27 4 22-10 42-5 37-32 53l4-19q-22 23-23 48-23-36 3-76 6-8 29-22 17-10 15-33-4-29 0-45 12-60 83-92 32-22 59-35Z"/><path d="M833 392q-27 28-42 69 21-17 43-28-50 64-33 116 16-17 32-24-38 60-27 104l3 17 13-23q4 48-17 84l21-14q-12 25-10 51l20-15-25 75 20-1q-10 24-14 47h22q11-15 49-14l-11-24q-7-11-33-5l14-16q0-29 19-66-3 43-1 65l15 15 26 52H796l10-38-15-1 14-42-4-30-10 17q-5-24 2-46l-14 16q-2-19 15-66-13-42-13-54 1-17 6-40-21-34-22-67-18 25-24 60-11-40-1-92 27-59 93-82Zm392 105q-5 3-4 7 1-25 19-32 9-3 27 7l13 2 7 13-5 8-14-4q-19-11-26-9-7 1-17 8Zm32 7q9 5 19 3l-17 21q-12-5-30-2 10-9 24-13 6-3 4-9Z"/></g></symbol>
+</defs></svg>
+<div style="height: 100vh; min-height: 760px; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 15px; line-height: 1.5; overflow: hidden">
+
+  <header style="display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); background: var(--chrome); flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 9px">
+      <svg class="mark" width="22" height="22" aria-hidden="true"><use href="#bydlak-mark"/></svg>
+      <span style="font-family: 'Rubik Mono One', monospace; font-size: 12px; letter-spacing: .02em">BYDLAK</span>
+    </div>
+    <div style="width: 1px; height: 18px; background: var(--line)"></div>
+    <nav aria-label="Open tabs" style="display: flex; align-items: flex-end; gap: 2px; align-self: stretch; flex: 1; min-width: 280px">
+      <a href="session.html" style="display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 46px; color: var(--muted); font-size: 14px"><span style="width: 7px; height: 7px; border-radius: 50%; background: var(--accent)"></span>Roadmap: where are we?</a>
+      <a href="#" style="display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 46px; color: var(--muted); font-size: 14px"><span style="width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--faint); box-sizing: border-box"></span>Why is CI red?</a>
+      <span aria-hidden="true" style="align-self: center; width: 1px; height: 18px; margin: 0 6px; background: var(--line-strong)"></span>
+      <a href="project-night-watch.html" style="display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 46px; color: var(--muted); font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>Project</a>
+      <span data-vt="tab" style="display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; height: 46px; background: var(--surface); border-bottom: 2px solid var(--accent); font-size: 14px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg><a href="#" style="color: var(--text)">Settings</a><button type="button" aria-label="Close tab" style="width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: var(--muted)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+    </nav>
+    <button type="button" style="display: flex; align-items: center; gap: 10px; width: 250px; height: 30px; padding: 0 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 13px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span style="flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Search or jump to…</span><span style="font-family: 'Space Mono', monospace; font-size: 11px; padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 4px">⌘K</span></button>
+  </header>
+  <div class="campfire" aria-hidden="true"></div>
+
+  <div style="display: flex; flex: 1; min-height: 0; flex-wrap: wrap">
+    <nav aria-label="Workspace" style="width: 56px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 0; border-right: 1px solid var(--line); background: var(--chrome)">
+      <button type="button" aria-pressed="false" aria-label="Sessions sidebar, hidden, ⌘B" title="Show sessions  ⌘B" style="width: 40px; height: 40px; display: grid; place-items: center; border: 1px dashed var(--line-strong); border-radius: 10px; background: none; color: var(--muted)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg></button>
+      <span aria-hidden="true" style="width: 24px; height: 1px; margin: 6px 0; background: var(--line)"></span>
+      <a href="project-night-watch.html" aria-label="Project: night watch and skills" style="width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--muted)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></a>
+      <a href="#" aria-label="Files" style="width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--muted)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></a>
+      <a href="workbench.html" aria-label="Terminal" style="width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; color: var(--muted)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"></path></svg></a>
+      <div style="flex: 1"></div>
+      <a href="#" aria-label="Settings" style="width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: var(--selected); color: var(--accent)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></a>
+    </nav>
+
+    <aside style="width: 220px; display: flex; flex-direction: column; gap: 14px; padding: 18px 12px; border-right: 1px solid var(--line); background: var(--chrome)">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 0 6px">
+        <span style="width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--line); font-weight: 700">A</span>
+        <span style="display: flex; flex-direction: column; line-height: 1.25"><strong style="font-size: 14px">Bydlak</strong><span style="font-size: 12px; color: var(--muted)">Local workspace</span></span>
+      </div>
+      <label style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; color: var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Search settings" style="flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; font-size: 14px"></label>
+      <div style="display: flex; flex-direction: column; gap: 2px; font-size: 14px">
+        <a href="#" aria-current="page" style="padding: 8px 10px; border-radius: 8px; background: var(--surface-2); color: var(--text); font-weight: 600">General</a>
+        <a href="settings-appearance.html" style="padding: 8px 10px; border-radius: 8px; color: var(--text-2)">Appearance</a>
+        <a href="#" style="padding: 8px 10px; border-radius: 8px; color: var(--text-2)">Providers</a>
+        <a href="#" style="padding: 8px 10px; border-radius: 8px; color: var(--text-2)">Secrets vault</a>
+        <a href="#" style="padding: 8px 10px; border-radius: 8px; color: var(--text-2)">MCP servers</a>
+        <a href="#" style="padding: 8px 10px; border-radius: 8px; color: var(--text-2)">Commands</a>
+        <a href="#" style="padding: 8px 10px; border-radius: 8px; color: var(--text-2)">Memory</a>
+      </div>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; overflow-y: auto">
+      <div style="max-width: 860px; padding: 22px 32px 32px; display: flex; flex-direction: column; gap: 28px">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <h1 style="margin: 0; font-family: 'Rubik Mono One', monospace; font-weight: 400; font-size: 38px; line-height: 1.02; letter-spacing: -.05em">GENERAL.</h1>
+          <p style="margin: 0; color: var(--muted)">How calm bydlak is, how it tells you an agent is done, and which models it starts on.</p>
+        </div>
+
+        <section style="display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--accent)">Focus</h2>
+          <div style="border: 1px solid var(--line); border-radius: 12px; background: var(--surface)">
+            <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px">
+              <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Focus mode</strong><span style="font-size: 13px; color: var(--muted)">Turns off everything that moves just for fun: particles, the stampede, screen shake, confetti, the breathing żubr, stamps and page glides.</span><span style="font-size: 12px; color: var(--faint)">Hovers, progress and the live dot stay. Always on when your system asks for reduced motion · <span style="color: var(--accent)">applies at once</span></span></span>
+              <button type="button" role="switch" data-setting="focus" aria-checked="false" aria-label="Focus mode" style="width: 40px; height: 22px; padding: 2px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); display: flex; justify-content: flex-start"><span style="width: 16px; height: 16px; border-radius: 50%; background: var(--muted)"></span></button>
+            </div>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--accent)">Notifications</h2>
+          <div style="border: 1px solid var(--line); border-radius: 12px; background: var(--surface)">
+            <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px">
+              <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">System notifications</strong><span style="font-size: 13px; color: var(--muted)">Show a system notification when an agent finishes while the window is unfocused</span></span>
+              <button type="button" role="switch" aria-checked="true" aria-label="System notifications" style="width: 40px; height: 22px; padding: 2px; box-sizing: border-box; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); display: flex; justify-content: flex-end"><span style="width: 16px; height: 16px; border-radius: 50%; background: var(--bg)"></span></button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid var(--line); opacity: 1">
+              <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Completion sound</strong><span style="font-size: 13px; color: var(--muted)">Play a sound when an agent finishes responding</span>
+                
+              </span>
+              <button type="button" role="switch" aria-checked="true" aria-label="Completion sound" style="width: 40px; height: 22px; padding: 2px; box-sizing: border-box; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); display: flex; justify-content: flex-end"><span style="width: 16px; height: 16px; border-radius: 50%; background: var(--bg)"></span></button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid var(--line)">
+              <span style="flex: 1; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Spoken responses</strong><span style="font-size: 13px; color: var(--muted)">Read the agent's reply aloud when it finishes (replaces the completion sound)</span></span>
+              <button type="button" role="switch" aria-checked="false" aria-label="Spoken responses" style="width: 40px; height: 22px; padding: 2px; box-sizing: border-box; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); display: flex; justify-content: flex-start"><span style="width: 16px; height: 16px; border-radius: 50%; background: var(--muted)"></span></button>
+            </div>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 14px; font-weight: 700; color: var(--accent)">Agent</h2>
+          <div style="border: 1px solid var(--line); border-radius: 12px; background: var(--surface)">
+            <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; flex-wrap: wrap">
+              <span style="flex: 1 1 300px; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Default model</strong><span style="font-size: 13px; color: var(--muted)">Model new sessions start on.</span><span style="font-size: 12px; color: var(--faint)">Unset follows the launch environment · <span style="color: var(--accent)">applies at the next bydlak start</span></span></span>
+              <button type="button" style="display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; font-family: 'Space Mono', monospace; font-size: 12px; color: var(--text-2)">launch default<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: 1px solid var(--line); flex-wrap: wrap">
+              <span style="flex: 1 1 300px; display: flex; flex-direction: column"><strong style="font-size: 15px; font-weight: 600">Subagent model</strong><span style="font-size: 13px; color: var(--muted)">Model delegated sub-agents run on.</span><span style="font-size: 12px; color: var(--faint)">Unset follows the main model</span></span>
+              <span style="display: inline-flex; align-items: center; gap: 6px">
+                <button type="button" aria-label="Clear subagent model; follow the main model" style="width: 30px; height: 30px; display: grid; place-items: center; background: none; border: 0; border-radius: 6px; color: var(--muted)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+                <button type="button" style="display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; font-family: 'Space Mono', monospace; font-size: 12px; color: var(--text)"><span style="color: var(--muted)">openai /</span>gpt-6.2-sol<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <a href="settings-appearance.html" style="display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--text-2)">
+          <span aria-hidden="true" style="display: flex"><span style="width: 14px; height: 14px; border-radius: 50%; background: var(--bg); box-shadow: 0 0 0 1px var(--line-strong)"></span><span style="width: 14px; height: 14px; margin-left: -4px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 1px var(--line-strong)"></span><span style="width: 14px; height: 14px; margin-left: -4px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--line-strong)"></span></span>
+          <span style="flex: 1; font-size: 14px">Theme moved to Appearance · <strong style="color: var(--text)">Lantern</strong></span>
+          <span style="font-size: 13px; font-weight: 600; color: var(--accent)">Appearance →</span>
+        </a>
+      </div>
+    </main>
+  </div>
+
+  <footer style="display: flex; align-items: center; gap: 18px; min-height: 26px; padding: 0 14px; border-top: 1px solid var(--line); background: var(--chrome); font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); flex-wrap: wrap">
+    <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: var(--accent-2)"></span>127.0.0.1:8420</span>
+    <span>saved to ~/.bydlak/config.json</span>
+    <span style="flex: 1"></span>
+    <span>bydlak v0.9</span>
+  </footer>
+</div>
+</body>
+</html>

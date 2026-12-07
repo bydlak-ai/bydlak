@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
-import { ActivityView } from "./components/ActivityView";
-import { ChatTab } from "./components/ChatTab";
+import { ProjectView } from "./components/ProjectView";
+import { ChatTab, type ChatDraftHandle } from "./components/ChatTab";
 import { HistoryView } from "./components/HistoryView";
 import { RunView, type RunRef } from "./components/RunView";
 import { lazyPanel } from "./lib/lazyPanel";
@@ -23,15 +23,8 @@ const PlanView = lazyPanel(() =>
 const TerminalView = lazyPanel(() =>
   import("./components/TerminalView").then((m) => ({ default: m.TerminalView })),
 );
-import {
-  ActivityButton,
-  GlobalActions,
-  HistoryButton,
-  SettingsButton,
-  TabStrip,
-  type NewTabKind,
-  type TabInfo,
-} from "./components/TabStrip";
+import { TabStrip, tabId, tabPanelId, type NewTabKind, type TabInfo } from "./components/TabStrip";
+import { WorkspaceShell } from "./components/WorkspaceShell";
 import {
   closeTerminal,
   createTerminal,
@@ -66,6 +59,7 @@ export interface TabState extends TabInfo {
   sessionId: string | null;
   /** User renamed this tab — the first-prompt auto-title won't override it. */
   titlePinned: boolean;
+  draftSeed?: string;
   /** The pane (split-tree leaf) this tab lives in. */
   pane: number;
   /** kind "surface": the opened artifact this tab renders instead of a chat. */
@@ -96,6 +90,8 @@ export interface Layout {
   focusTick: number;
 }
 
+type LiveLayout = Layout & { parked?: TabState[] };
+
 const TAB_TITLE_MAX = 40;
 const RATIO_MIN = 0.2;
 const RATIO_MAX = 0.8;
@@ -111,6 +107,7 @@ function freshTab(key: number, pane: number, resume?: SessionSummary): TabState 
   return {
     key,
     title: resume ? resume.title || resume.id : null,
+    draft: !resume,
     busy: false,
     resumeId: resume?.id ?? null,
     sessionId: resume?.id ?? null,
@@ -161,10 +158,10 @@ function termTab(key: number, pane: number, term: TermRef): TabState {
   };
 }
 
-function activityTab(key: number, pane: number): TabState {
+function projectTab(key: number, pane: number): TabState {
   return {
     key,
-    title: "Agent activity",
+    title: "Project",
     busy: false,
     kind: "activity",
     resumeId: null,
@@ -220,7 +217,7 @@ function settingsTab(key: number, pane: number, page?: SettingsPage): TabState {
  * tabs collapses out of the tree (its sibling inherits the space), and focus
  * snaps back to a real pane if its own vanished.
  */
-function normalize(s: Layout): Layout {
+function normalize<T extends Layout>(s: T): T {
   let root = s.root;
   for (const pane of panesOf(root)) {
     if (!s.tabs.some((t) => t.pane === pane)) {
@@ -258,7 +255,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
   const { restored } = workspace;
   const nextKey = useRef(restored?.nextKey ?? 2); // tab keys (tab 1 exists)
   const nextId = useRef(restored?.nextId ?? 2); // pane / split ids (pane 1 exists)
-  const [layout, setLayout] = useState<Layout>(() =>
+  const [layout, setLayout] = useState<LiveLayout>(() =>
     // normalize repairs any drift in the restored blob (an orphaned pane, a
     // focus on a pane that's gone) before it ever reaches the renderer.
     restored
@@ -283,7 +280,9 @@ export default function App({ workspace }: { workspace: Workspace }) {
     const flush = () => {
       if (queued) return;
       queued = true;
-      saving.current = saving.current.then(() => saveWorkspace(workspace.key, layout))
+      const { parked: _parked, ...snapshot } = layout;
+      const tabs = snapshot.tabs.map(({ draftSeed: _draftSeed, ...tab }) => tab);
+      saving.current = saving.current.then(() => saveWorkspace(workspace.key, { ...snapshot, tabs }))
         .catch((e: unknown) => toastError(errMsg(e)));
     };
     const t = setTimeout(flush, 250);
@@ -294,6 +293,9 @@ export default function App({ workspace }: { workspace: Workspace }) {
     };
   }, [layout, workspace.key]);
   const rootRef = useRef<HTMLDivElement>(null);
+  const chatDrafts = useRef(new Map<number, ChatDraftHandle>());
+  const [lastChatKey, setLastChatKey] = useState<number>();
+  const restoreTabFocus = useRef(false);
   // Key of the tab being dragged; the strip paints a drop line at the hovered
   // insertion point and the actual move (across panes too) commits on drop.
   const dragTab = useRef<number | null>(null);
@@ -302,13 +304,15 @@ export default function App({ workspace }: { workspace: Workspace }) {
     setLayout((s) => ({
       ...s,
       tabs: s.tabs.map((t) => (t.key === key ? { ...t, ...patch } : t)),
+      parked: patch.busy === false ? s.parked?.filter((t) => t.key !== key)
+        : s.parked?.map((t) => t.key === key ? { ...t, ...patch } : t),
     }));
   }, []);
 
-  const newTab = useCallback((resume?: SessionSummary, pane?: number) => {
+  const newTab = useCallback((resume?: SessionSummary, pane?: number, draftSeed?: string) => {
     setLayout((s) => {
       const into = pane ?? s.focusedPane;
-      const tab = freshTab(nextKey.current++, into, resume);
+      const tab = { ...freshTab(nextKey.current++, into, resume), draftSeed };
       return normalize({
         ...s,
         tabs: [...s.tabs, tab],
@@ -319,7 +323,8 @@ export default function App({ workspace }: { workspace: Workspace }) {
     });
   }, []);
 
-  const closeTab = useCallback((key: number) => {
+  const closeTab = useCallback((key: number, keyboard = false) => {
+    if (keyboard) restoreTabFocus.current = true;
     setLayout((s) => {
       // Closing a shell tab hangs up its PTY — the tab IS the shell's
       // lifetime. Job terminals are only windows; the job runs on.
@@ -327,7 +332,11 @@ export default function App({ workspace }: { workspace: Workspace }) {
       if (closing?.kind === "terminal" && closing.term?.kind === "shell") {
         void closeTerminal(closing.term.id);
       }
+      if (!closing) return s;
       const rest = s.tabs.filter((t) => t.key !== key);
+      // A closed chat still owns its stream until the in-flight turn settles.
+      const parked = closing.busy && (!closing.kind || closing.kind === "chat")
+        ? [...(s.parked ?? []), closing] : s.parked;
       if (rest.length === 0) {
         // The last chat anywhere: the window resets to one pane, one fresh tab.
         const pane = nextId.current++;
@@ -338,14 +347,22 @@ export default function App({ workspace }: { workspace: Workspace }) {
           paneActive: { [pane]: tab.key },
           focusedPane: pane,
           focusTick: s.focusTick + 1,
+          parked,
         };
       }
-      return normalize({ ...s, tabs: rest, focusTick: s.focusTick + 1 });
+      const paneActive = { ...s.paneActive };
+      if (activeKeyIn(s.tabs, closing.pane, paneActive[closing.pane]) === key) {
+        const neighbors = s.tabs.filter((tab) => tab.pane === closing.pane);
+        const index = neighbors.indexOf(closing);
+        paneActive[closing.pane] = (neighbors[index + 1] ?? neighbors[index - 1])?.key ?? -1;
+      }
+      return normalize({ ...s, tabs: rest, paneActive, parked, focusTick: s.focusTick + 1 });
     });
   }, []);
 
   const activateTab = useCallback(
-    (key: number) => {
+    (key: number, keyboard = false) => {
+      if (keyboard) restoreTabFocus.current = true;
       setLayout((s) => {
         const tab = s.tabs.find((t) => t.key === key);
         if (!tab) return s;
@@ -545,6 +562,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
         (key, pane) => ({
           ...freshTab(key, pane),
           title,
+          draft: false,
           resumeId: child,
           sessionId: child,
         }),
@@ -672,10 +690,25 @@ export default function App({ workspace }: { workspace: Workspace }) {
       );
   }, [openSingleton]);
 
-  /** The agent activity view as a singleton tab — one place to see every
-   *  standing obligation and recent run across all chats. */
-  const openActivityTab = useCallback(
-    () => openSingleton((t) => t.kind === "activity", activityTab),
+  const openDirectoryRun = useCallback((session: SessionSummary) => {
+    openSingleton(
+      (t) => t.kind === "run" && t.run?.session === session.id,
+      (key, pane) => runTab(key, pane, { session: session.id, label: session.title }),
+    );
+  }, [openSingleton]);
+
+  const openProjectTab = useCallback(
+    () => openSingleton((t) => t.kind === "activity", projectTab),
+    [openSingleton],
+  );
+
+  /** The landing screen behind the header logo: the first chat tab nobody has
+   *  prompted yet, or a new one if every chat is in use. */
+  const openHome = useCallback(
+    () => openSingleton(
+      (t) => (t.kind === undefined || t.kind === "chat") && t.draft === true,
+      (key, pane) => freshTab(key, pane),
+    ),
     [openSingleton],
   );
 
@@ -794,7 +827,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
             openFilesTab();
             return;
           case "activity":
-            openActivityTab();
+            openProjectTab();
             return;
           case "history":
             openHistoryTab();
@@ -834,7 +867,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
       openShellBeside,
       openBrowserTab,
       openFilesTab,
-      openActivityTab,
+      openProjectTab,
       openHistoryTab,
       openSettingsTab,
     ],
@@ -885,18 +918,23 @@ export default function App({ workspace }: { workspace: Workspace }) {
     ],
   );
 
-  const openSession = useCallback(
-    (summary: SessionSummary) => {
-      // Already open in a tab? Focus it instead of double-binding the session.
-      const existing = layout.tabs.find((t) => t.sessionId === summary.id);
-      if (existing) {
-        activateTab(existing.key);
-        return;
-      }
-      newTab(summary);
-    },
-    [layout.tabs, activateTab, newTab],
-  );
+  const openSession = useCallback((summary: SessionSummary) => {
+    setLayout((s) => {
+      const matches = (t: TabState) => t.sessionId === summary.id || t.resumeId === summary.id;
+      const existing = s.tabs.find(matches);
+      const parked = existing ? undefined : s.parked?.find(matches);
+      const into = existing?.pane ?? s.focusedPane;
+      const tab = existing ?? (parked ? { ...parked, pane: into } : freshTab(nextKey.current++, into, summary));
+      return {
+        ...s,
+        tabs: existing ? s.tabs : [...s.tabs, tab],
+        parked: parked ? s.parked?.filter((t) => t.key !== parked.key) : s.parked,
+        paneActive: { ...s.paneActive, [into]: tab.key },
+        focusedPane: into,
+        focusTick: s.focusTick + 1,
+      };
+    });
+  }, []);
 
   const dragHandlers = (pane: number) => ({
     onStart: (key: number) => {
@@ -941,54 +979,75 @@ export default function App({ workspace }: { workspace: Workspace }) {
   const activeKey = new Map(
     places.panes.map((p) => [p.pane, activeKeyIn(tabs, p.pane, paneActive[p.pane])]),
   );
-  // Global actions live on whichever strip touches the window's top-right;
-  // the settings gear on whichever touches the top-left.
-  const actionsPane = places.panes.reduce((best, p) =>
-    p.rect.y < 0.001 && p.rect.x + p.rect.w > best.rect.x + best.rect.w ? p : best,
-  ).pane;
-  const leadingPane = places.panes.reduce((best, p) =>
-    p.rect.y < 0.001 && p.rect.x < best.rect.x ? p : best,
-  ).pane;
+  const titlePane = narrow ? null : allPlaces.panes[0].pane;
+  const selectedKey = activeKey.get(focusedPane) ?? -1;
+  const selected = tabs.find((t) => t.key === selectedKey);
+  const selectedChatKey = selected && (!selected.kind || selected.kind === "chat") ? selected.key : undefined;
+  useEffect(() => {
+    if (selectedChatKey !== undefined) setLastChatKey(selectedChatKey);
+  }, [selectedChatKey]);
+  const chats = tabs.filter((tab) => !tab.kind || tab.kind === "chat");
+  const mentionTarget = chats.find((tab) => tab.key === lastChatKey)
+    ?? chats.find((tab) => activeKey.get(tab.pane) === tab.key)
+    ?? chats.at(-1);
+  const allTabs = [...tabs, ...(layout.parked ?? [])];
+  const chatSession = (tab: TabState) => !tab.kind || tab.kind === "chat" ? tab.sessionId : null;
+  const busySessions = new Set(allTabs.flatMap((tab) => tab.busy ? (chatSession(tab) ?? []) : []));
+  const directoryId = (tab: TabState) => tab.kind === "run" ? tab.run?.session : chatSession(tab);
+  const openSessions = new Set(tabs.flatMap((tab) => directoryId(tab) ?? []));
+  const panes = allPlaces.panes.map(({ pane }) => ({
+    id: pane,
+    title: tabs.find((tab) => tab.key === activeKeyIn(tabs, pane, paneActive[pane]))?.title || "New session",
+  }));
+  const activeTool = selected?.kind === "activity" ? "project"
+    : selected?.kind === "surface" ? selected.surface?.kind === "dir" ? "files" : selected.surface?.kind === "screencast" ? "browser" : undefined
+    : selected?.kind === "history" || selected?.kind === "run" || selected?.kind === "terminal" || selected?.kind === "settings" ? selected.kind : undefined;
+
+  useEffect(() => {
+    if (!restoreTabFocus.current) return;
+    restoreTabFocus.current = false;
+    document.getElementById(tabId(selectedKey))?.focus();
+  }, [focusTick, selectedKey]);
+
+  const strip = (pane: number) => (
+    <TabStrip
+      key={`strip-${pane}`}
+      tabs={tabs.filter((t) => t.pane === pane)}
+      label={`Pane ${panes.findIndex(({ id }) => id === pane) + 1} tabs`}
+      activeKey={activeKey.get(pane) ?? -1}
+      canClose={tabs.length > 1 || tabs[0]?.draft === false || Boolean(tabs[0]?.kind || tabs[0]?.title)}
+      onActivate={activateTab}
+      onClose={(key, keyboard) => {
+        focusPane(pane);
+        closeTab(key, keyboard);
+      }}
+      onRename={renameTab}
+      onNew={(kind) => newTabOfKind(kind, pane)}
+      onSplit={narrow ? undefined : (dir) => { focusPane(pane); splitFocused(dir); }}
+      onMove={moveTab}
+      drag={dragHandlers(pane)}
+    />
+  );
 
   return (
+    <WorkspaceShell
+      titleTabs={titlePane === null ? null : strip(titlePane)}
+      actions={{ newSession: newTab, home: openHome, session: openSession, run: openDirectoryRun, project: openProjectTab, files: openFilesTab,
+        terminal: newShellTab, browser: openBrowserTab, history: openHistoryTab,
+        settings: openSettingsTab, split: splitFocused, pane: focusPane }}
+      activeSession={selected ? directoryId(selected) ?? null : null}
+      activeTool={activeTool}
+      openSessions={openSessions}
+      busySessions={busySessions}
+      panes={panes}
+      focusedPane={focusedPane}
+      narrow={narrow}
+    >
     <div ref={rootRef} className="relative h-full overflow-hidden">
-      {places.panes.map(({ pane, rect }) => (
-        <div
-          key={`strip-${pane}`}
-          // Top-edge strips carry the status-bar / notch inset so their
-          // controls clear it; the strip's own background paints under it.
-          className={`absolute${rect.y < 0.001 ? " safe-pt" : ""}`}
-          style={{
-            left: pct(rect.x),
-            top: pct(rect.y),
-            width: pct(rect.w),
-            height: STRIP_PX,
-          }}
-        >
-          <TabStrip
-            tabs={tabs.filter((t) => t.pane === pane)}
-            activeKey={activeKey.get(pane) ?? -1}
-            canClose={tabs.length > 1}
-            onActivate={activateTab}
-            onClose={closeTab}
-            onRename={renameTab}
-            onNew={(kind) => newTabOfKind(kind, pane)}
-            drag={dragHandlers(pane)}
-            leading={
-              pane === leadingPane ? (
-                <>
-                  <HistoryButton onOpen={openHistoryTab} />
-                  <ActivityButton onOpen={openActivityTab} />
-                  <SettingsButton onOpen={openSettingsTab} />
-                </>
-              ) : undefined
-            }
-            actions={
-              pane === actionsPane ? (
-                <GlobalActions onSplit={splitFocused} />
-              ) : undefined
-            }
-          />
+      {places.panes.filter(({ pane }) => pane !== titlePane).map(({ pane, rect }) => (
+        <div key={`strip-${pane}`} className="absolute"
+          style={{ left: pct(rect.x), top: pct(rect.y), width: pct(rect.w), height: STRIP_PX }}>
+          {strip(pane)}
         </div>
       ))}
 
@@ -996,24 +1055,31 @@ export default function App({ workspace }: { workspace: Workspace }) {
         <Divider key={d.split} place={d} containerRef={rootRef} onRatio={setRatio} />
       ))}
 
-      {tabs.map((tab) => {
+      {allTabs.map((tab) => {
         const rect = paneRect.get(tab.pane);
         const visible = rect !== undefined && tab.key === activeKey.get(tab.pane);
+        const stripHeight = tab.pane === titlePane ? 0 : STRIP_PX;
         return (
           <div
             key={tab.key}
+            id={tabPanelId(tab.key)}
+            role="tabpanel"
+            aria-labelledby={tabId(tab.key)}
+            tabIndex={visible ? 0 : undefined}
+            hidden={!visible}
             className={visible ? "absolute flex flex-col" : "hidden"}
             style={
               visible
                 ? {
                     left: pct(rect.x),
-                    top: `calc(${pct(rect.y)} + ${STRIP_PX}px)`,
+                    top: `calc(${pct(rect.y)} + ${stripHeight}px)`,
                     width: pct(rect.w),
-                    height: `calc(${pct(rect.h)} - ${STRIP_PX}px)`,
+                    height: `max(0px, calc(${pct(rect.h)} - ${stripHeight}px))`,
                   }
                 : undefined
             }
             onPointerDownCapture={() => focusPane(tab.pane)}
+            onFocusCapture={() => focusPane(tab.pane)}
           >
             <Suspense
               fallback={<div className="px-4 py-4 text-faint">Loading…</div>}
@@ -1042,10 +1108,25 @@ export default function App({ workspace }: { workspace: Workspace }) {
               <RunView
                 run={tab.run}
                 active={visible}
+                onOpenWorkspaceTerminal={() => openShellBeside(tab.key)}
+                onOpenWorkspaceBrowser={openBrowserTab}
+                onOpenTerminal={(term) => openTerminal(tab.key, term)}
+                onOpenSurface={(surface) => openSurface(tab.key, surface)}
                 onBusy={(busy) => patchTab(tab.key, { busy })}
               />
             ) : tab.kind === "activity" ? (
-              <ActivityView
+              <ProjectView
+                active={visible}
+                onUseSkill={(name) => newTab(undefined, tab.pane, `${name} `)}
+                mentionSkill={mentionTarget && {
+                  title: mentionTarget.title || "New session",
+                  insert: (name) => {
+                    const draft = chatDrafts.current.get(mentionTarget.key);
+                    if (!draft) return;
+                    draft.insertSkill(name);
+                    activateTab(mentionTarget.key);
+                  },
+                }}
                 onOpenChat={(chat) =>
                   openSession({ id: chat, title: "", updated_at: 0 })
                 }
@@ -1060,6 +1141,11 @@ export default function App({ workspace }: { workspace: Workspace }) {
               <SettingsView initialPage={tab.settingsPage} />
             ) : (
               <ChatTab
+                draftSeed={tab.draftSeed}
+                draftRef={(draft) => {
+                  if (draft) chatDrafts.current.set(tab.key, draft);
+                  else chatDrafts.current.delete(tab.key);
+                }}
                 active={visible}
                 focused={visible && tab.pane === focusedPane}
                 focusTick={focusTick}
@@ -1070,8 +1156,8 @@ export default function App({ workspace }: { workspace: Workspace }) {
                     setLayout((s) => ({
                       ...s,
                       tabs: s.tabs.map((x) =>
-                        x.key === tab.key && !x.titlePinned
-                          ? { ...x, title: tabTitle(t) }
+                        x.key === tab.key
+                          ? { ...x, draft: false, ...(x.titlePinned ? {} : { title: tabTitle(t) }) }
                           : x,
                       ),
                     })),
@@ -1091,8 +1177,9 @@ export default function App({ workspace }: { workspace: Workspace }) {
           </div>
         );
       })}
-      <Toasts />
     </div>
+    <Toasts />
+    </WorkspaceShell>
   );
 }
 
@@ -1111,7 +1198,9 @@ function Divider({
   onRatio: (split: number, ratio: number) => void;
 }) {
   const dragging = useRef(false);
-  const vertical = place.dir === "right"; // a vertical seam between columns
+  const vertical = place.dir === "right";
+  const ratio = vertical ? (place.at - place.rect.x) / place.rect.w : (place.at - place.rect.y) / place.rect.h;
+  const resize = (next: number) => onRatio(place.split, Math.min(RATIO_MAX, Math.max(RATIO_MIN, next)));
   const line: React.CSSProperties = vertical
     ? {
         left: `calc(${pct(place.at)} - 1.5px)`,
@@ -1128,6 +1217,22 @@ function Divider({
   return (
     <div className="absolute z-10 bg-line" style={line}>
       <div
+        role="separator"
+        tabIndex={0}
+        aria-label={vertical ? "Resize side-by-side panes" : "Resize stacked panes"}
+        aria-orientation={vertical ? "vertical" : "horizontal"}
+        aria-valuemin={RATIO_MIN * 100}
+        aria-valuemax={RATIO_MAX * 100}
+        aria-valuenow={Math.round(ratio * 100)}
+        onKeyDown={(event) => {
+          const decrease = vertical ? "ArrowLeft" : "ArrowUp";
+          const increase = vertical ? "ArrowRight" : "ArrowDown";
+          const next = event.key === decrease ? ratio - .05 : event.key === increase ? ratio + .05
+            : event.key === "Home" ? RATIO_MIN : event.key === "End" ? RATIO_MAX : null;
+          if (next === null) return;
+          event.preventDefault();
+          resize(next);
+        }}
         className={`absolute touch-none transition-colors hover:bg-accent/50 active:bg-accent/70 ${
           vertical
             ? "-inset-x-1 inset-y-0 cursor-col-resize"
@@ -1144,8 +1249,9 @@ function Divider({
           const frac = vertical
             ? ((e.clientX - c.left) / c.width - place.rect.x) / place.rect.w
             : ((e.clientY - c.top) / c.height - place.rect.y) / place.rect.h;
-          onRatio(place.split, Math.min(RATIO_MAX, Math.max(RATIO_MIN, frac)));
+          resize(frac);
         }}
+        onLostPointerCapture={() => { dragging.current = false; }}
         onPointerUp={() => {
           dragging.current = false;
         }}

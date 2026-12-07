@@ -28,7 +28,18 @@ func TestManagedSkillPromptOverridesWithoutReplacingFiles(t *testing.T) {
 		{Name: "hidden", Instructions: "---\ndisable-model-invocation: true\n---\nhidden body"},
 		{Name: "empty-frontmatter", Instructions: "---\n---\nplain body"},
 	})}
-	cfg, _, err := opts.buildForRoot(root)
+	skills := opts.skillsForRoot(root)
+	wantScopes := map[string]SkillScope{"demo": SkillLocal, "loose": SkillLocal, "hidden": SkillGlobal, "empty-frontmatter": SkillGlobal}
+	if len(skills) != len(wantScopes) {
+		t.Fatalf("got %d skills, want %d", len(skills), len(wantScopes))
+	}
+	for _, skill := range skills {
+		if skill.Scope != wantScopes[skill.Name] {
+			t.Errorf("skill %q scope = %q, want %q", skill.Name, skill.Scope, wantScopes[skill.Name])
+		}
+		delete(wantScopes, skill.Name)
+	}
+	cfg, _, err := opts.buildForRoot(root, skills)
 	if err != nil {
 		t.Fatal(err)
 	}

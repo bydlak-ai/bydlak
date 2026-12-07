@@ -345,7 +345,9 @@ func (s *Scheduler) runCondition(n Node) {
 	if len(tail) > cmdTailLimit {
 		tail = "…" + tail[len(tail)-cmdTailLimit:]
 	}
-	outcome := "condition held"
+	// "met", not "held": the old wording read as "still waiting". The UI still
+	// recognises "condition held" on attempts recorded before the rename.
+	outcome := "condition met"
 	if tail != "" {
 		outcome += ": " + tail
 	}

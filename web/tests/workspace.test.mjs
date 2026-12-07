@@ -27,6 +27,22 @@ test('cold start waits for checkout identity and snapshot together, without writ
   assert.equal(fetch.mock.callCount(), 1);
 });
 
+test('restoring an activity tab uses the Project title without changing its host kind or a pinned title', async t => {
+  const activity = { key: 6, pane: 3, kind: 'activity', title: 'Agent activity', busy: true };
+  let tab = activity;
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    version: 1, layout: { ...layout, tabs: [layout.tabs[0], tab] },
+  }, { headers }));
+
+  const { restored } = await loadWorkspace();
+  assert.deepEqual(restored.layout.tabs[1], { ...activity, title: 'Project', busy: false, resumeId: undefined });
+  assert.equal(restored.layout.paneActive[3], 6);
+
+  tab = { ...activity, title: 'My project', titlePinned: true };
+  const pinned = await loadWorkspace();
+  assert.equal(pinned.restored.layout.tabs[1].title, 'My project');
+});
+
 test('only an identified empty checkout starts clean', async t => {
   let response = new Response(null, { status: 204, headers });
   t.mock.method(globalThis, 'fetch', async () => response);

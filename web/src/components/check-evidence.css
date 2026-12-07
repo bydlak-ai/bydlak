@@ -1,0 +1,99 @@
+.check-evidence {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-panel);
+  color: var(--color-muted);
+  font-size: 13px;
+  max-block-size: 40%;
+  overflow: auto;
+}
+
+.check-evidence details { flex: 1; min-width: 0; }
+.check-evidence summary { min-height: 28px; padding-block: 4px; cursor: pointer; }
+.check-evidence summary > span:first-child { color: var(--color-text); }
+
+.check-evidence-status {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding-inline: 7px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-bar);
+  font-size: 12px;
+}
+
+.check-evidence-status[data-status="passed"] { color: var(--color-green); }
+.check-evidence-status[data-status="failed"] { color: var(--color-red); }
+.check-evidence-status:is([data-status="blocked"], [data-status="unavailable"]) { color: var(--color-warn); }
+
+.check-evidence-details {
+  padding: 4px 0 5px 14px;
+  overflow-wrap: anywhere;
+}
+
+.check-evidence-details p + p { margin-block-start: 4px; }
+.check-evidence-details code { color: var(--color-text); }
+.check-evidence-reason { white-space: pre-wrap; }
+
+.check-evidence button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 30px;
+  min-height: 30px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.check-evidence button:hover { color: var(--color-bright); }
+
+/* The chat header's pill: the same check, small and dashed. */
+.check-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: var(--size-meta);
+}
+
+.check-pill button {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.check-pill-label { gap: 7px; border-radius: 999px 0 0 999px; padding: 0 4px 0 10px; }
+.check-pill .check-pill-refresh { border-radius: 0 999px 999px 0; padding: 0 10px 0 4px; color: var(--faint); }
+.check-pill button:hover, .check-pill .check-pill-refresh:hover { color: var(--text); }
+.check-pill-glyph { font-family: var(--font-mono); }
+.check-pill[data-status="passed"] .check-pill-glyph { color: var(--accent-2); }
+.check-pill[data-status="failed"] .check-pill-glyph { color: var(--danger); }
+
+.check-pill-popover {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto auto;
+  z-index: 30;
+  width: min(22rem, 80vw);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: var(--size-secondary);
+  overflow-wrap: anywhere;
+}
+
+.check-pill-popover p + p { margin-block-start: 4px; }
+.check-pill-popover code { color: var(--text); font-family: var(--font-mono); }

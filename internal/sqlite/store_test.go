@@ -142,3 +142,32 @@ func mustAppend(t *testing.T, s *sqlite.Store, ev *core.Event) {
 		t.Fatalf("append: %v", err)
 	}
 }
+
+// TestListSessionsCarriesModelAndCreation covers the fields the web sidebar
+// and session header show: the session's durable model and when it started,
+// which is not when it was last updated.
+func TestListSessionsCarriesModelAndCreation(t *testing.T) {
+	ctx := context.Background()
+	created := time.Unix(1_700_000_000, 0).UTC()
+	updated := created.Add(90 * time.Minute)
+	s := openTemp(t)
+	if err := s.CreateSession(ctx, core.Session{ID: "s1", Status: core.SessionActive, Model: "gpt-test", CreatedAt: created, UpdatedAt: updated}); err != nil {
+		t.Fatal(err)
+	}
+	mustAppend(t, s, core.NewMessageEvent("s1", core.Message{Role: core.RoleUser, Content: "plan the release\nmore detail"}, updated))
+
+	sums, err := s.ListSessions(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sums) != 1 {
+		t.Fatalf("want 1 session, got %d", len(sums))
+	}
+	got := sums[0]
+	if got.Title != "plan the release" || got.Model != "gpt-test" || !got.CreatedAt.Equal(created) {
+		t.Fatalf("summary = %+v", got)
+	}
+	if !got.UpdatedAt.Equal(updated) {
+		t.Fatalf("updated = %v, want %v (distinct from created)", got.UpdatedAt, updated)
+	}
+}

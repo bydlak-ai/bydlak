@@ -1,0 +1,73 @@
+.wild-motion-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 19;
+}
+
+/* The New session drift sits inside its pane, behind the hero and under the forest. */
+.wild-motion-canvas[data-in-pane] {
+  position: absolute;
+  z-index: -1;
+}
+
+/* New session forest: the near trees sway a little further than the far ones.
+   Scaled up a touch so the moving layers never show an edge. */
+@keyframes bydlak-forest-far {
+  from { transform: translateX(-4px) scale(1.02); }
+  to { transform: translateX(4px) scale(1.02); }
+}
+
+@keyframes bydlak-forest-near {
+  from { transform: translateX(-12px) scale(1.03); }
+  to { transform: translateX(12px) scale(1.03); }
+}
+
+html[data-juice="wild"] .chat-primary[data-fresh] :is(.chat-forest-far, .chat-forest-near) {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+html[data-juice="wild"] .chat-primary[data-fresh] .chat-forest-far {
+  animation: bydlak-forest-far 23s ease-in-out infinite alternate;
+}
+
+html[data-juice="wild"] .chat-primary[data-fresh] .chat-forest-near {
+  animation: bydlak-forest-near 23s ease-in-out infinite alternate;
+}
+
+/* The ember:the only thing that pulses, and only on a live dot. The ring grows
+   and fades on a pseudo-element so only transform and opacity animate. */
+@keyframes bydlak-ember {
+  from { opacity: .55; transform: scale(1); }
+  to { opacity: 0; transform: scale(2.7); }
+}
+
+.ember { position: relative; }
+
+.ember::after {
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  background: var(--accent);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  animation: bydlak-ember 1.8s ease-out infinite;
+}
+
+/* Focus mode and reduced motion keep a steady dot. */
+html[data-juice="off"] .ember::after { display: none; }
+
+/* Without motion the Working line is plain text, not a frozen highlight. */
+html[data-juice="off"] .shimmer { background: none; color: inherit; }
+
+html[data-juice="off"],
+html[data-juice="off"] :where(*, *::before, *::after) {
+  animation: none !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}

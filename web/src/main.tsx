@@ -3,10 +3,18 @@ import { createRoot } from "react-dom/client";
 
 import App from "./App";
 import { loadWorkspace } from "./lib/workspace";
+import { initHostSettings } from "./lib/hostSettings";
+import { initChatMotion } from "./lib/chatMotion";
+import "./motion.css";
 import { initTheme } from "./lib/theme";
+import { applyDisplayPreferences } from "./lib/settings";
+import "./components/display-preferences.css";
 import "./index.css";
 
 initTheme();
+applyDisplayPreferences();
+void initHostSettings();
+initChatMotion();
 
 /**
  * Last-resort guard: a render/effect error anywhere below would otherwise blow

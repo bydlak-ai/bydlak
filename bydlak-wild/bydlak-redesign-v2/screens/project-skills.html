@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bydlak — skills (v2)</title>
+<!-- bydlak redesign · exported from the design canvas.
+     Static snapshot of the default state. Interactive states and component specs: ../DESIGN.md
+     Tokens: ../tokens.css · Original templated source: ../source/Skills.dc.html -->
+<link rel="stylesheet" href="../assets/fonts/fonts.css">
+<style>
+body{margin:0;background:#0b0a08}
+a{color:#c9bfac;text-decoration:none}a:hover{color:#f3e9d6}
+button{font:inherit;color:inherit;cursor:pointer}
+textarea::placeholder,input::placeholder{color:#8a8273}
+</style>
+</head>
+<body>
+<div style="height: 100vh; min-height: 760px; display: flex; flex-direction: column; background: #0b0a08; color: #f3e9d6; font-family: 'Source Sans 3', system-ui, sans-serif; font-size: 15px; line-height: 1.5; overflow: hidden">
+
+  <!-- Title bar: one amber mark (the active tab underline) -->
+  <header style="display: flex; align-items: center; gap: 14px; min-height: 44px; padding: 0 10px 0 14px; border-bottom: 1px solid #2b261e; background: #0e0c0a; flex-wrap: wrap">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <img src="../assets/bison.svg" alt="" style="width: 20px; height: 20px">
+      <span style="font-family: 'Rubik Mono One', monospace; font-size: 11px; letter-spacing: .02em">BYDLAK</span>
+    </div>
+    <nav aria-label="Open tabs" style="display: flex; align-items: flex-end; gap: 0; align-self: stretch; flex: 1; min-width: 280px; padding-left: 8px">
+      <span style="display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px; height: 44px; box-sizing: border-box; font-size: 14px"><a href="session.html" style="color: #9b9282">what is in this repo?</a><button type="button" aria-label="Close tab; the session stays in the sidebar" style="width: 22px; height: 22px; display: grid; place-items: center; background: none; border: 0; border-radius: 5px; color: #8a8273"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+      <span aria-hidden="true" style="align-self: center; width: 1px; height: 16px; margin: 0 8px; background: #2b261e"></span>
+      <a href="project-night-watch.html" style="display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 44px; box-sizing: border-box; border-bottom: 2px solid #ffa600; color: #f3e9d6; font-size: 14px; font-weight: 600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>Project</a>
+      <a href="settings-general.html" style="display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 44px; color: #9b9282; font-size: 14px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Settings</a>
+      <a href="#" aria-label="Open something new" style="display: flex; align-items: center; justify-content: center; width: 34px; height: 44px; color: #8a8273"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    </nav>
+    <button type="button" style="display: flex; align-items: center; gap: 10px; width: 240px; height: 30px; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #8a8273; font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><span style="flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Search or jump to…</span><span style="font-family: 'Space Mono', monospace; font-size: 10px; padding: 1px 5px; border: 1px solid #2b261e; border-radius: 4px">⌘K</span></button>
+  </header>
+
+  <div style="display: flex; flex: 1; min-height: 0">
+    <!-- Rail -->
+    <nav aria-label="Workspace" style="width: 52px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; border-right: 1px solid #2b261e; background: #0e0c0a">
+      <button type="button" aria-pressed="true" aria-label="Sessions sidebar, ⌘B" title="Sessions  ⌘B" style="width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 9px; background: #1d1913; color: #f3e9d6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16"></path></svg></button>
+      <span aria-hidden="true" style="width: 22px; height: 1px; margin: 6px 0; background: #2b261e"></span>
+      <a href="project-night-watch.html" aria-label="Project: night watch and skills" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; background: #1d1913; color: #f3e9d6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg></a>
+      <a href="#" aria-label="Files" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></a>
+      <a href="#" aria-label="Terminal" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"></path></svg></a>
+      <a href="#" aria-label="Browser" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></a>
+      <div style="flex: 1"></div>
+      <a href="settings-general.html" aria-label="Settings" style="width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px; color: #8a8273"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg></a>
+    </nav>
+
+    <!-- Sessions sidebar: no boxes, no dots on idle rows, runs folded -->
+    <aside style="width: 260px; display: flex; flex-direction: column; gap: 18px; padding: 14px 10px 10px; border-right: 1px solid #2b261e; background: #0e0c0a">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 0 4px">
+        <label style="flex: 1; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #8a8273"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" placeholder="Filter sessions" aria-label="Filter sessions" style="flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #f3e9d6; font: inherit; font-size: 13px"></label>
+        <a href="new-session.html" aria-label="New session" title="New session  ⌘N" style="width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: #1d1913; color: #f3e9d6"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 1px">
+        <span style="padding: 0 10px 6px; font-size: 12px; font-weight: 600; color: #8a8273">Today</span>
+        <a href="session.html" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">what is in this repo? <span style="font-family: 'Space Mono', monospace; font-size: 10px; color: #8a8273">· open</span></span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-sol · 00:53</span>
+        </a>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow-y: auto">
+        <span style="padding: 0 10px 6px; font-size: 12px; font-weight: 600; color: #8a8273">This week</span>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">I added a bydlak-wild directory here, with a new design for bydlak</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-sol · 12 sub-agents ›</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">I started the mission #230, but it seems like it stuck</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-astra</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">what have left in our roadmap?</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-astra · 11 sub-agents ›</span>
+        </a>
+        <a href="project-night-watch.html" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #9b9282">
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 14px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"></path><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"></path><path d="M21 13v2a3 3 0 0 1-3 3H3"></path></svg>Scheduled runs · mission #205</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">7 runs, folded · last 23h ago ›</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">version</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-astra</span>
+        </a>
+        <a href="#" style="display: flex; flex-direction: column; gap: 1px; padding: 7px 10px; border-radius: 8px; color: #c9bfac">
+          <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">could you analyze the `analyze where we are with the roadmap</span>
+          <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273">gpt-6.2-sol</span>
+        </a>
+      </div>
+      <div style="flex: 1"></div>
+      <a href="#" style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid #2b261e; font-size: 13px; color: #9b9282"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>All sessions</a>
+    </aside>
+
+<main style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0">
+      <nav aria-label="Project" style="display: flex; align-items: flex-end; gap: 4px; min-height: 44px; padding: 0 32px; border-bottom: 1px solid #2b261e">
+        <a href="project-night-watch.html" style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; color: #9b9282; font-size: 14px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>Night watch</a>
+        <a href="#" aria-current="page" style="display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 12px; border-bottom: 2px solid #f3e9d6; color: #f3e9d6; font-size: 14px; font-weight: 600"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5a2.5 2.5 0 0 0 0 5H20"></path></svg>Skills</a>
+        <span style="flex: 1"></span>
+        
+      </nav>
+
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; padding: 22px 32px 18px; border-bottom: 1px solid #2b261e">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-size: 22px; line-height: 1.25; font-weight: 700">Skills</h1>
+          <p style="margin: 0; color: #9b9282">Each says when it applies. Call one by name, or from a schedule.</p>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+          <label style="display: flex; align-items: center; gap: 8px; width: 240px; height: 34px; box-sizing: border-box; padding: 0 10px; background: #16130f; border: 1px solid #2b261e; border-radius: 8px; color: #9b9282"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg><input type="search" aria-label="Filter skills" placeholder="Filter by name or use" value="" style="flex: 1; min-width: 0; background: none; border: 0; outline: none; color: #f3e9d6; font: inherit; font-size: 14px"></label>
+          <div role="group" aria-label="Scope" style="display: flex; padding: 2px; background: #0b0a08; border: 1px solid #2b261e; border-radius: 8px">
+            
+              <button type="button" aria-pressed="true" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; font-size: 13px; font-weight: 600; background: #2b261e; color: #f3e9d6">All</button>
+            
+              <button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; font-size: 13px; font-weight: 600; background: transparent; color: #9b9282">Global</button>
+            
+              <button type="button" aria-pressed="false" style="height: 28px; padding: 0 12px; border: 0; border-radius: 6px; font-size: 13px; font-weight: 600; background: transparent; color: #9b9282">This repo</button>
+            
+          </div>
+        </div>
+      </div>
+
+      <div style="flex: 1; min-height: 0; display: flex; flex-wrap: wrap">
+        <!-- List -->
+        <div style="flex: 0 1 380px; min-width: 300px; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 14px 14px 20px; border-right: 1px solid #2b261e; display: flex; flex-direction: column; gap: 4px">
+          
+            
+              <span style="display: flex; justify-content: space-between; padding: 10px 6px 4px; font-size: 12px; font-weight: 700; color: #9b9282"><span>Standalone</span><span style="font-family: 'Space Mono', monospace; font-weight: 400; color: #8a8273">1</span></span>
+            
+            
+          
+            
+            
+              <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; overflow: hidden; padding: 9px 12px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 9px">
+                <span style="display: flex; align-items: center; gap: 8px"><code style="font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: #f3e9d6">afg</code><span style="font-size: 11px; line-height: 16px; padding: 0 6px; border: 1px solid #3a3328; border-radius: 4px; color: #9b9282">Global</span></span>
+                <span style="display: block; width: 100%; font-size: 13px; color: #9b9282; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Autonomous mode for a repository: one scheduled run picks the next enabled job, delegates it, and lands, babysits, closes, or parks the result within saved tolerances.</span>
+              </button>
+            
+          
+            
+              <span style="display: flex; justify-content: space-between; padding: 10px 6px 4px; font-size: 12px; font-weight: 700; color: #9b9282"><span>Compound engineering · ce-</span><span style="font-family: 'Space Mono', monospace; font-weight: 400; color: #8a8273">7</span></span>
+            
+            
+          
+            
+            
+              <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; overflow: hidden; padding: 9px 12px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 9px">
+                <span style="display: flex; align-items: center; gap: 8px"><code style="font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: #f3e9d6">ce-babysit-pr</code><span style="font-size: 11px; line-height: 16px; padding: 0 6px; border: 1px solid #3a3328; border-radius: 4px; color: #9b9282">Global</span></span>
+                <span style="display: block; width: 100%; font-size: 13px; color: #9b9282; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Babysits an open GitHub PR until merge-ready, first judging whether an old PR still belongs.</span>
+              </button>
+            
+          
+            
+            
+              <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; overflow: hidden; padding: 9px 12px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 9px">
+                <span style="display: flex; align-items: center; gap: 8px"><code style="font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: #f3e9d6">ce-bakeoff</code><span style="font-size: 11px; line-height: 16px; padding: 0 6px; border: 1px solid #3a3328; border-radius: 4px; color: #9b9282">Global</span></span>
+                <span style="display: block; width: 100%; font-size: 13px; color: #9b9282; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Develop independent competing solutions to a defined brief, compare them, and synthesize a winning approach.</span>
+              </button>
+            
+          
+            
+            
+              <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; overflow: hidden; padding: 9px 12px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 9px">
+                <span style="display: flex; align-items: center; gap: 8px"><code style="font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: #f3e9d6">ce-brainstorm</code><span style="font-size: 11px; line-height: 16px; padding: 0 6px; border: 1px solid #3a3328; border-radius: 4px; color: #9b9282">Global</span></span>
+                <span style="display: block; width: 100%; font-size: 13px; color: #9b9282; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Explore vague or ambitious ideas into a right-sized requirements-only unified plan.</span>
+              </button>
+            
+          
+            
+            
+              <button type="button" aria-pressed="true" style="display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; overflow: hidden; padding: 9px 12px; text-align: left; background: #1d1913; border: 1px solid #3a3328; border-radius: 9px">
+                <span style="display: flex; align-items: center; gap: 8px"><code style="font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: #ffa600">ce-code-review</code><span style="font-size: 11px; line-height: 16px; padding: 0 6px; border: 1px solid #3a3328; border-radius: 4px; color: #9b9282">Global</span></span>
+                <span style="display: block; width: 100%; font-size: 13px; color: #9b9282; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Review a named diff or PR for bugs, regressions, tests, and standards.</span>
+              </button>
+            
+          
+            
+            
+              <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; overflow: hidden; padding: 9px 12px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 9px">
+                <span style="display: flex; align-items: center; gap: 8px"><code style="font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: #f3e9d6">ce-commit</code><span style="font-size: 11px; line-height: 16px; padding: 0 6px; border: 1px solid #3a3328; border-radius: 4px; color: #9b9282">Global</span></span>
+                <span style="display: block; width: 100%; font-size: 13px; color: #9b9282; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Create a git commit with a clear, value-communicating message.</span>
+              </button>
+            
+          
+            
+            
+              <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; overflow: hidden; padding: 9px 12px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 9px">
+                <span style="display: flex; align-items: center; gap: 8px"><code style="font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: #f3e9d6">ce-commit-push-pr</code><span style="font-size: 11px; line-height: 16px; padding: 0 6px; border: 1px solid #3a3328; border-radius: 4px; color: #9b9282">Global</span></span>
+                <span style="display: block; width: 100%; font-size: 13px; color: #9b9282; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Commit, push, and open a PR.</span>
+              </button>
+            
+          
+            
+            
+              <button type="button" aria-pressed="false" style="display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; overflow: hidden; padding: 9px 12px; text-align: left; background: transparent; border: 1px solid transparent; border-radius: 9px">
+                <span style="display: flex; align-items: center; gap: 8px"><code style="font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; color: #f3e9d6">ce-compound</code><span style="font-size: 11px; line-height: 16px; padding: 0 6px; border: 1px solid #3a3328; border-radius: 4px; color: #9b9282">Global</span></span>
+                <span style="display: block; width: 100%; font-size: 13px; color: #9b9282; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Capture a solved problem's lesson in its cheapest durable form, a test or lint rule, a coding standard, or a repo learning, or refresh existing learnings against the codebase.</span>
+              </button>
+            
+          
+          
+        </div>
+
+        <!-- Detail -->
+        <section aria-label="Skill detail" style="flex: 1 1 460px; min-width: 0; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 26px 36px 32px">
+          <div style="max-width: 700px; display: flex; flex-direction: column; gap: 20px">
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+                <h2 style="margin: 0; font-family: 'Space Mono', monospace; font-size: 26px; font-weight: 700; line-height: 1.15">ce-code-review</h2>
+                <span style="font-size: 12px; line-height: 18px; padding: 0 8px; border: 1px solid #3a3328; border-radius: 999px; color: #c9bfac">Global</span>
+              </div>
+              <p style="margin: 0; font-size: 19px; line-height: 1.45">Review a named diff or PR for bugs, regressions, tests, and standards.</p>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <a href="new-session.html" style="display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; background: #ffa600; border-radius: 8px; color: #0b0a08; font-size: 14px; font-weight: 700">Use in a new session</a>
+              <a href="session.html" style="display: inline-flex; align-items: center; gap: 8px; height: 40px; box-sizing: border-box; padding: 0 16px; border: 1px solid #3a3328; border-radius: 8px; color: #f3e9d6; font-size: 14px; font-weight: 600">Mention in “what is in this repo?”</a>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px">
+              
+                <div style="padding: 14px 16px; background: #16130f; border: 1px solid #2b261e; border-radius: 12px; display: flex; flex-direction: column; gap: 8px">
+                  <span style="font-size: 13px; font-weight: 600; color: #c9bfac">Use it when</span>
+                  
+                    <span style="display: flex; gap: 8px; font-size: 14px; color: #f3e9d6"><span aria-hidden="true" style="color: #8a8273">→</span><span>Asked to review code or when a shipping skill needs a review receipt.</span></span>
+                  
+                    <span style="display: flex; gap: 8px; font-size: 14px; color: #f3e9d6"><span aria-hidden="true" style="color: #8a8273">→</span><span>Asked to apply this review's findings locally.</span></span>
+                  
+                </div>
+              
+              
+            </div>
+
+            
+              <div style="display: flex; flex-direction: column; gap: 10px">
+                <span style="font-size: 13px; font-weight: 700; color: #9b9282">Reach for another skill</span>
+                
+                  <span style="font-size: 14px; color: #c9bfac">Use ce-resolve-pr-feedback for feedback already left on a PR.</span>
+                
+                <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                  
+                    <button type="button" title="ce-resolve-pr-feedback is named in the description" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; background: #0e0c0a; border: 1px solid #3a3328; border-radius: 7px; font-family: 'Space Mono', monospace; font-size: 12px; color: #c9bfac"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5a2.5 2.5 0 0 0 0 5H20"></path></svg>ce-resolve-pr-feedback</button>
+                  
+                </div>
+              </div>
+            
+
+            
+
+            <div style="padding: 14px 16px; border: 1px dashed #3a3328; border-radius: 12px; display: flex; flex-direction: column; gap: 8px">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap">
+                <span style="font-size: 13px; font-weight: 700; color: #9b9282">Version &amp; updates</span>
+                <span style="font-family: 'Space Mono', monospace; font-size: 11px; color: #c9bfac; padding: 1px 7px; border: 1px dashed #4a4134; border-radius: 6px">○ R7 · not built yet</span>
+              </div>
+              <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 14px; font-size: 14px">
+                <span style="color: #9b9282">Pinned revision</span><span style="color: #c9bfac">Pin, and roll back to the last good one</span>
+                <span style="color: #9b9282">Updates</span><span style="color: #c9bfac">At startup only, never mid-run</span>
+                <span style="color: #9b9282">Repo hooks</span><span style="color: #c9bfac">Never run automatically</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <footer style="display: flex; align-items: center; gap: 16px; min-height: 24px; padding: 0 14px; border-top: 1px solid #2b261e; background: #0e0c0a; font-family: 'Space Mono', monospace; font-size: 11px; color: #8a8273; flex-wrap: wrap">
+    <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #3fb3a6"></span>127.0.0.1:8420</span>
+    <span>wild-redesign</span>
+    <span style="flex: 1"></span>
+    <span>bydlak v0.0.0-20261207000410</span>
+  </footer>
+</div>
+</body>
+</html>
