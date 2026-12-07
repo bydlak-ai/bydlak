@@ -61,6 +61,9 @@ html[data-juice="wild"] .chat-primary[data-fresh] .chat-forest-near {
 /* Focus mode and reduced motion keep a steady dot. */
 html[data-juice="off"] .ember::after { display: none; }
 
+/* Without motion the Working line is plain text, not a frozen highlight. */
+html[data-juice="off"] .shimmer { background: none; color: inherit; }
+
 html[data-juice="off"],
 html[data-juice="off"] :where(*, *::before, *::after) {
   animation: none !important;

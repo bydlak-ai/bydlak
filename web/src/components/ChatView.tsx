@@ -603,7 +603,7 @@ function useStaleTail(last: TranscriptItem | undefined, working: boolean): boole
 
 /**
  * The between-steps heartbeat: the moment a prompt is sent (and again whenever
- * the model is deciding its next move with nothing streaming yet) a shimmering
+ * the model is deciding its next move with nothing streaming yet) a spinner
  * line keeps the page alive, the way Cursor never leaves a sent message
  * sitting in silence. The copy leans on what just happened — a fresh prompt is
  * "Planning next moves", a lull mid-turn is "Working".
@@ -613,7 +613,7 @@ function WorkingIndicator({ last }: { last?: TranscriptItem }) {
   return (
     <div className="flex items-center gap-2 py-0.5 text-muted">
       <Loader2 size={13} className="shrink-0 animate-spin text-faint" />
-      <span className="shimmer">{label}</span>
+      <span>{label}</span>
     </div>
   );
 }
@@ -1352,7 +1352,7 @@ function UserAttachments({ parts }: { parts?: ContentBlock[] }) {
 
 /**
  * The model's reasoning as Cursor renders it: a quiet `Thinking ⌄` header
- * (shimmering while it streams) over dim prose, collapsible once you've
+ * over dim prose, collapsible once you've
  * read enough. Always expanded while streaming so thought scrolls live.
  */
 function ThinkingBlock({
@@ -1370,7 +1370,7 @@ function ThinkingBlock({
         onClick={() => setCollapsed(!collapsed)}
         className="flex cursor-pointer items-center gap-1 text-muted transition-colors hover:text-text"
       >
-        <span className={item.streaming ? "shimmer" : ""}>Thinking</span>
+        <span>Thinking</span>
         <ChevronDown
           size={13}
           className={`text-faint transition-transform ${open ? "" : "-rotate-90"}`}
@@ -1497,7 +1497,7 @@ function ComposingRow({ item }: { item: ToolTranscriptItem }) {
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-muted">
       <Loader2 size={12} className="shrink-0 animate-spin text-faint" />
-      <span className="shrink-0 shimmer">{composingVerb(item.call.Name)}</span>
+      <span className="shrink-0">{composingVerb(item.call.Name)}</span>
       {bytes > 0 && (
         <span className="shrink-0 font-mono text-[11px] text-faint">{fmtBytes(bytes)}</span>
       )}
@@ -1836,7 +1836,7 @@ function SubagentChip({
         <span
           className={`mt-0.5 block truncate pl-[21px] text-[12px] ${
             failed ? "text-red/80" : "text-faint"
-          } ${running ? "shimmer" : ""}`}
+          }`}
         >
           {status}
         </span>
@@ -1949,7 +1949,7 @@ function FetchRow({ item }: { item: ToolTranscriptItem }) {
           <Loader2 size={12} className="shrink-0 animate-spin text-faint" />
         )}
         {failed && <X size={12} className="shrink-0 text-red" />}
-        <span className={`shrink-0 ${running ? "shimmer" : ""}`}>
+        <span className="shrink-0">
           {running ? "Fetching page" : "Fetched page"}
         </span>
         {url && (
@@ -2087,12 +2087,12 @@ function TerminalCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: Trans
         <SquareTerminal size={13} className="shrink-0 text-muted" />
         <span className="min-w-0 flex-1 truncate">
           {description && (
-            <span className={`text-muted${active ? " shimmer" : ""}`}>
+            <span className="text-muted">
               {description}{" "}
             </span>
           )}
           <span
-            className={`font-mono text-[11.5px] text-faint${active ? " shimmer" : ""}`}
+            className="font-mono text-[11.5px] text-faint"
           >
             {command}
           </span>
@@ -2490,9 +2490,9 @@ function DiffCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: Transcrip
         <span
           onClick={openFile}
           title={openFile ? `Open ${path}` : undefined}
-          className={`min-w-0 truncate text-[12px] text-text ${
-            streaming ? "shimmer" : ""
-          } ${openFile ? "hover:text-accent hover:underline" : ""}`}
+          className={`min-w-0 truncate text-[12px] text-text${
+            openFile ? " hover:text-accent hover:underline" : ""
+          }`}
         >
           {name || composingVerb(item.call.Name)}
         </span>
@@ -2530,7 +2530,7 @@ function DiffCard({ item, hooks }: { item: ToolTranscriptItem; hooks?: Transcrip
               >
                 {l.text ? <Highlight text={l.text} /> : " "}
                 {streaming && i === lastShown && (
-                  <span className="ml-px inline-block h-[1em] w-[0.5em] translate-y-[0.15em] bg-muted/70 animate-pulse" />
+                  <span className="ml-px inline-block h-[1em] w-[0.5em] translate-y-[0.15em] bg-muted/70" />
                 )}
               </div>
             ),

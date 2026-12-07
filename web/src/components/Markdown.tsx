@@ -138,7 +138,7 @@ const CitationsContext = createContext<Citations | null>(null);
  * code, bold, italic, headers, links, lists, and horizontal rules — not a
  * full CommonMark parser, optimized for typical assistant message patterns.
  *
- * `streaming` renders a blinking caret hugging the final character of the
+ * `streaming` renders a steady caret hugging the final character of the
  * last block instead of wrapping onto a new line after a block element.
  *
  * `cite` turns bare `[n]` markers into clickable superscript citations linked
@@ -278,7 +278,7 @@ function StreamingCaret() {
   return (
     <span
       aria-hidden
-      className="inline-block w-[0.5em] h-[1em] ml-0.5 align-[-0.15em] bg-muted/70 animate-pulse"
+      className="inline-block w-[0.5em] h-[1em] ml-0.5 align-[-0.15em] bg-muted/70"
     />
   );
 }

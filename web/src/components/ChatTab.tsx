@@ -869,7 +869,7 @@ export function ChatTab({
   const questions = chat.pendingQuestions;
   const questionRef = useRef<QuestionCardHandle>(null);
 
-  // The "working" heartbeat (ChatView's shimmer line): live the instant a
+  // The "working" heartbeat (the composer's shimmering Working line): live the instant a
   // turn starts, so a sent prompt never sits in silence. ChatView suppresses
   // it while something is already streaming; here we also hush it while the
   // turn is parked on the user for an approval or a question.
@@ -1742,6 +1742,7 @@ export function ChatTab({
           )}
 
           <div className="chat-composer">
+            <span className="chat-composer-glow" aria-hidden="true" />
             {attachments.length > 0 && (
               <div className="flex flex-wrap gap-1.5 px-2 pt-2">
                 {attachments.map((a) => (
@@ -1818,7 +1819,7 @@ export function ChatTab({
                 {working && (
                   <span className="chat-composer-working">
                     <span className="chat-composer-working-dot ember" aria-hidden="true" />
-                    {turnSteps > 0 ? `Working · step ${turnSteps}` : "Working"}
+                    <span className="shimmer">{turnSteps > 0 ? `Working · step ${turnSteps}` : "Working"}</span>
                   </span>
                 )}
                 <span className="chat-model-group" data-single={providerLabel ? undefined : ""}>
@@ -1860,7 +1861,7 @@ export function ChatTab({
                     aria-pressed={voice === "recording"}
                     className={`tap flex size-6 cursor-pointer items-center justify-center rounded-full transition-colors disabled:cursor-default ${
                       voice === "recording"
-                        ? "animate-pulse bg-red text-canvas"
+                        ? "bg-red text-canvas"
                         : "text-faint hover:bg-hover hover:text-text"
                     }`}
                   >
