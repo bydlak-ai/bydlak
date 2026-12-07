@@ -880,6 +880,13 @@ export function ChatTab({
     const pane = rootRef.current;
     return drifting && pane ? holdSparks(pane, "drift") : undefined;
   }, [drifting]);
+  // A few sparks rise from the message box while the agent works, from the
+  // moment the turn starts until it ends or waits on the user.
+  const sparking = active && docVisible && working;
+  useEffect(() => {
+    const pane = rootRef.current;
+    return sparking && pane ? holdSparks(pane, "work") : undefined;
+  }, [sparking]);
 
   // Voice memos still transcribing when the user hits Enter: submit awaits
   // these so a fast send never spools an empty transcript.
