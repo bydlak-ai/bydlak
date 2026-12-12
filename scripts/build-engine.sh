@@ -24,6 +24,9 @@ case "$goos/$goarch" in
   *) echo "build-engine: unsupported target $goos/$goarch" >&2; exit 2 ;;
 esac
 
+# The engine embeds pinned model weights (KTD3); fetch them if missing.
+"$root/scripts/fetch-models.sh"
+
 cd "$engine"
 # rustup resolves engine/rust-toolchain.toml here, so the target lands on the
 # pinned toolchain.

@@ -45,6 +45,17 @@ jobs:
           "$RUNNER_TEMP/zigbuild/bin/pip" install --quiet cargo-zigbuild
           echo "$RUNNER_TEMP/zigbuild/bin" >>"$GITHUB_PATH"
 
+      - name: cache model weights
+        # Pinned weights the engine embeds (KTD3), keyed by their lock file.
+        uses: actions/cache@v4
+        with:
+          path: engine/models
+          key: engine-models-${{ hashFiles('engine/models.lock') }}
+
+      - name: fetch model weights
+        # Checks every file against the sha256 in engine/models.lock.
+        run: ./scripts/fetch-models.sh
+
       - name: build engine blob
         run: ./scripts/build-engine.sh ${{ matrix.goos }} ${{ matrix.goarch }}
 
