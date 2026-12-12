@@ -63,9 +63,10 @@ type Options struct {
 	// applies to the next delegate call without rebuilding the agent. Nil or
 	// returning "" falls back to Model.
 	SubagentModel func() string
-	// Approval is nil by default, which the engine treats as allow-all — matching
-	// pi's full-privileges behavior. A user opts into gating writes/shell by
-	// supplying an ApprovalPolicy here.
+	// Approval is nil by default, which leaves pi's full-privileges behavior
+	// apart from the always-on ignore-file gate (IgnoreFileApprovalPolicy). A
+	// user opts into gating writes/shell by supplying an ApprovalPolicy here;
+	// it composes with the ignore-file gate and the strictest verdict wins.
 	Approval      ports.ApprovalPolicy
 	Observer      ports.Observer
 	MaxIterations int
@@ -193,7 +194,7 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 // when a plan store is attached, and the workspace's background-job table
 // always (jobs are part of the coding toolset, so every session that can
 // start one can see them).
-func (o Options) engineOptions(root string) []engine.Option {
+func (o Options) engineOptions(root string, rt ports.ToolRuntime) []engine.Option {
 	models := o.models()
 	policy := func(ctx context.Context, model string) ports.ContextPolicy {
 		if o.ContextWindow != nil {
@@ -216,9 +217,9 @@ func (o Options) engineOptions(root string) []engine.Option {
 		opts = append(opts, engine.WithContextInjector(plan.Injector(o.Plan)))
 	}
 	opts = append(opts, engine.WithContextInjector(jobsInjector(root)))
-	if o.Approval != nil {
-		opts = append(opts, engine.WithApproval(o.Approval))
-	}
+	// The ignore-file gate is always on (KTD10); -approve's coding policy, when
+	// set, composes with it and the strictest verdict wins.
+	opts = append(opts, engine.WithApproval(composeApproval(o.Approval, IgnoreFileApprovalPolicy{Tools: rt})))
 	if o.Observer != nil {
 		opts = append(opts, engine.WithObserver(o.Observer))
 	}
@@ -253,8 +254,9 @@ func jobsInjector(root string) func(context.Context, core.SessionID) ([]core.Seg
 
 // NewEngine builds a coding-configured engine for the top-level pi session: the
 // coding toolset, the assembled prompt, project context, skills, the pi
-// compaction policy and summarizer, reasoning and cache hints, and nil approval
-// (full-privileges; opt into gating via Options.Approval).
+// compaction policy and summarizer, reasoning and cache hints, and the
+// ignore-file approval gate (otherwise full privileges; opt into gating via
+// Options.Approval).
 func NewEngine(o Options) (*engine.Engine, []Skill, error) {
 	if o.ProviderForRoot != nil {
 		o.Provider = o.ProviderForRoot(o.Cwd, o.Provider)
@@ -284,7 +286,7 @@ func NewEngine(o Options) (*engine.Engine, []Skill, error) {
 		// Compose delegation tools onto the coding (+ MCP/extension) toolset.
 		rt = tool.Multi(rt, o.ExtraTools)
 	}
-	return engine.New(o.Provider, rt, o.Store, o.Clock, cfg, o.engineOptions(o.Cwd)...), skills, nil
+	return engine.New(o.Provider, rt, o.Store, o.Clock, cfg, o.engineOptions(o.Cwd, rt)...), skills, nil
 }
 
 // NewAgent builds the pi coding agent as an BydlakAgent. Each delegation gets its
@@ -343,7 +345,7 @@ func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error
 		// repo's background-job table injected, matching where its tools run.
 		// Per-model too: the compaction policy budgets against the child's
 		// actual model, which may differ from the parent's.
-		return engine.New(child.Provider, childReg, child.Store, child.Clock, childCfg, child.engineOptions(root)...), nil
+		return engine.New(child.Provider, childReg, child.Store, child.Clock, childCfg, child.engineOptions(root, childReg)...), nil
 	}
 	return agent.NewBydlakAgent(factory, newID), nil
 }
