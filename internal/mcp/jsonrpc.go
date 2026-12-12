@@ -57,8 +57,9 @@ type contentBlock struct {
 }
 
 type toolsCallResult struct {
-	Content []contentBlock `json:"content"`
-	IsError bool           `json:"isError,omitempty"`
+	Content []contentBlock  `json:"content"`
+	IsError bool            `json:"isError,omitempty"`
+	Meta    json.RawMessage `json:"_meta,omitempty"`
 }
 
 type initializeResult struct {
