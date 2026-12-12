@@ -56,3 +56,31 @@ func TestRequestOverPipes(t *testing.T) {
 		t.Fatalf("want a transport error after close, got %v", err)
 	}
 }
+
+// CallToolResult keeps the result's _meta for the host; CallTool drops it.
+func TestCallToolResultKeepsMeta(t *testing.T) {
+	srvIn, cliOut := io.Pipe()
+	cliIn, srvOut := io.Pipe()
+	go func() {
+		dec := json.NewDecoder(srvIn)
+		enc := json.NewEncoder(srvOut)
+		for {
+			var req rpcRequest
+			if err := dec.Decode(&req); err != nil {
+				_ = srvOut.Close()
+				return
+			}
+			_ = enc.Encode(rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: json.RawMessage(`{"content":[{"type":"text","text":"a"},{"type":"text","text":"b"}],"isError":true,"_meta":{"x/y":{"n":1}}}`)})
+		}
+	}()
+	c := NewClient(cliIn, cliOut)
+	defer cliOut.Close()
+	res, err := c.CallToolResult(t.Context(), "t", json.RawMessage(`{}`))
+	if err != nil || res.Text != "ab" || !res.IsError || string(res.Meta) != `{"x/y":{"n":1}}` {
+		t.Fatalf("CallToolResult = %+v, %v", res, err)
+	}
+	text, isErr, err := c.CallTool(t.Context(), "t", nil)
+	if err != nil || text != "ab" || !isErr {
+		t.Fatalf("CallTool = %q, %v, %v", text, isErr, err)
+	}
+}
