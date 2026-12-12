@@ -692,3 +692,60 @@ fn changed_ignore_file_applies_to_the_next_notice() {
     );
     assert!(e.has_file("discount.go"));
 }
+
+/// Starts an engine whose initial index panics on the first `panics` attempts.
+fn panicking_engine(ws: &Path, panics: usize) -> Arc<Engine> {
+    let mut o = Options::new(ws);
+    o.retry_pause = Duration::ZERO;
+    let seen = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let root = ws.display().to_string();
+    o.on_batch = Some(Arc::new(move |_| {
+        if seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < panics {
+            panic!("chunker broke on {root}/Shop.java");
+        }
+    }));
+    let e = Engine::open(o);
+    e.start();
+    e
+}
+
+fn settled_state(e: &Engine) -> Value {
+    for _ in 0..200 {
+        let st = e.status();
+        if st["state"] != "indexing" {
+            return st;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    panic!("indexing never settled: {}", e.status());
+}
+
+#[test]
+fn indexing_panic_is_retried() {
+    let ws = copy_tree(&other_corpus());
+    let e = panicking_engine(ws.path(), 1);
+    let st = settled_state(&e);
+    assert_eq!(st["state"], "ready", "{st}");
+    assert!(st.get("failure").is_none(), "{st}");
+    assert!(e.is_ready());
+}
+
+#[test]
+fn indexing_that_keeps_panicking_reports_failed() {
+    let ws = copy_tree(&other_corpus());
+    let e = panicking_engine(ws.path(), usize::MAX);
+    let st = settled_state(&e);
+    assert_eq!(st["state"], "failed", "{st}");
+    let f = &st["failure"];
+    assert_eq!(f["attempts"], 3);
+    assert!(
+        f["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("chunker broke on "),
+        "{f}"
+    );
+    assert!(f["location"].as_str().unwrap().contains("search.rs"), "{f}");
+    // A failed engine does no periodic work.
+    assert!(!e.is_ready());
+}

@@ -4,6 +4,7 @@
 
 pub mod cache;
 pub mod chunk;
+pub mod crash;
 pub mod embed;
 pub mod engine;
 pub mod filter;
