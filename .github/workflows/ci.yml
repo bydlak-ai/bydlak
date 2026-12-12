@@ -43,6 +43,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: engine
+      - name: cache model weights
+        # The engine embeds pinned weights (KTD3); they change only with
+        # engine/models.lock.
+        uses: actions/cache@v4
+        with:
+          path: engine/models
+          key: engine-models-${{ hashFiles('engine/models.lock') }}
+      - name: fetch model weights
+        run: ./scripts/fetch-models.sh
       - name: fmt
         working-directory: engine
         run: cargo fmt --all --check
@@ -54,6 +63,14 @@ jobs:
         run: cargo test --locked --workspace
       - name: dependency audit (no networking crates)
         run: ./scripts/check-engine-deps.sh
+      - name: no network syscalls (R2)
+        # The engine indexes and searches inside a network namespace under
+        # strace; any network syscall fails the test. Ubuntu's AppArmor
+        # blocks unprivileged user namespaces by default, so allow them.
+        run: |
+          sudo apt-get install -y --no-install-recommends strace
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          cd engine && BYDLAK_NETCHECK=1 cargo test --locked --test network -- --nocapture
       - name: install cargo-zigbuild
         # Same static musl linker as the release workflow.
         run: |

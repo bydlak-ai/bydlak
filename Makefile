@@ -13,7 +13,10 @@ build:
 
 # engine builds the code intelligence engine for this machine into the
 # gitignored internal/codeintel/blob/, which `-tags codeintel` embeds (KTD2).
+# It first fetches the pinned model weights the engine embeds (KTD3); that is
+# a no-op once engine/models/ matches engine/models.lock.
 engine:
+	./scripts/fetch-models.sh
 	GO=$(GO) ./scripts/build-engine.sh $$($(GO) env GOOS) $$($(GO) env GOARCH)
 
 # install ships the embedded UI, so rebuild it first — the installed binary is

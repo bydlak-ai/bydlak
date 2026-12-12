@@ -4,7 +4,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/../engine"
-banned='^(reqwest|hyper|hyper-util|tokio|ureq|curl|curl-sys|h2|h3|rustls|native-tls|openssl|openssl-sys|isahc|surf|attohttpc|socket2)$'
+banned='^(hf-hub|reqwest|hyper|hyper-util|tokio|ureq|curl|curl-sys|h2|h3|rustls|native-tls|openssl|openssl-sys|isahc|surf|attohttpc|socket2)$'
 crates="$(cargo tree --locked --workspace --edges normal,build --prefix none --format '{p}' | awk '{print $1}' | sort -u)"
 found="$(grep -E "$banned" <<<"$crates" || true)"
 if [[ -n "$found" ]]; then
