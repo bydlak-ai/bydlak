@@ -62,7 +62,7 @@ const SQL_DEFINITION_KEYWORDS: &[&str] = &[
 ];
 
 /// `_STOPWORDS`, left out of file-stem matching for natural-language queries.
-const STOPWORDS: &[&str] = &[
+pub(crate) const STOPWORDS: &[&str] = &[
     "a", "an", "and", "are", "as", "at", "be", "by", "do", "does", "for", "from", "has", "have",
     "how", "if", "in", "is", "it", "not", "of", "on", "or", "the", "to", "was", "what", "when",
     "where", "which", "who", "why", "with",

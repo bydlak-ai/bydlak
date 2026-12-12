@@ -676,7 +676,7 @@ impl Engine {
                 );
             }
         }
-        render::results(&header, query, &outcome, budget, self.floors, self.mode)
+        render::results(&header, query, &outcome, budget, self.mode)
     }
 
     /// The ranked hits for a query, unrendered: the parity test and the
