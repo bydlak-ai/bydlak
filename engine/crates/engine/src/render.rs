@@ -17,7 +17,6 @@ use serde_json::{Value, json};
 
 use crate::index::Outcome;
 use crate::lexical::Mode;
-use crate::rank::abstain::Floors;
 
 pub const DEFAULT_BUDGET: usize = 2000;
 pub const MAX_BUDGET: usize = 8000;
@@ -164,14 +163,7 @@ fn query_label(q: &str) -> String {
 }
 
 /// Renders a search outcome within `budget` tokens, with its `_meta`.
-pub fn results(
-    h: &Header,
-    query: &str,
-    o: &Outcome,
-    budget: usize,
-    floors: Floors,
-    mode: Mode,
-) -> (String, Value) {
+pub fn results(h: &Header, query: &str, o: &Outcome, budget: usize, mode: Mode) -> (String, Value) {
     let max_bytes = budget * 4;
     let head = h.line();
     let mut meta = json!({
@@ -183,7 +175,7 @@ pub fn results(
         "lexical": mode.name(),
         "top_dense": o.top_dense,
         "top_lexical": o.top_lexical,
-        "floors": {"dense": floors.dense, "lexical": floors.lexical},
+        "floors": {"dense": o.floors.dense, "lexical": o.floors.lexical},
         "abstained": o.abstained,
         "budget": budget,
     });

@@ -1,7 +1,7 @@
 //! The in-memory index: files, chunks with embeddings, the lexical index and
 //! symbols, and the retrieval pipeline over them (KTD17).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 use crate::cache::{CachedChunk, CachedFile, Snapshot};
@@ -68,9 +68,12 @@ pub struct Outcome {
     pub alpha: f32,
     pub symbol_query: bool,
     /// The best dense cosine and the best (normalized) lexical score among
-    /// the candidates, which abstention compares with the floors.
+    /// the hits, which abstention compares with the floors.
     pub top_dense: f32,
     pub top_lexical: f32,
+    /// The floors abstention used, the dense one scaled to the chunks
+    /// searched.
+    pub floors: Floors,
 }
 
 pub struct Index {
@@ -90,6 +93,17 @@ impl Corpus for Index {
     fn start_line(&self, id: u32) -> usize {
         self.chunk(id).map_or(0, |c| c.start_line)
     }
+}
+
+/// The query's words and identifier parts, lowercased, without stopwords:
+/// what a chunk must contain for its lexical score to count as evidence.
+/// Shimmer also matches subword pieces, which made-up words share with
+/// unrelated text.
+fn query_words(query: &str) -> HashSet<String> {
+    lexical::terms(query)
+        .into_iter()
+        .filter(|t| !rerank::STOPWORDS.contains(&t.as_str()))
+        .collect()
 }
 
 /// Reports whether `path` is `prefix` or inside it. An empty prefix or `.`
@@ -266,12 +280,24 @@ impl Index {
                 why: w,
             });
         }
-        // Abstention looks at each signal's own best candidate: the highest
-        // raw cosine and the highest lexical score (normalized for BM25).
-        out.top_dense = dense.first().map_or(0.0, |d| d.1);
-        out.top_lexical = lexical
-            .first()
-            .map_or(0.0, |l| l.1 / self.lexical.normalizer(query));
+        // Abstention looks at the hits returned: their highest raw cosine,
+        // and their highest lexical score (normalized for BM25) among those
+        // that contain a whole query word. A candidate the reranker pushed
+        // out of the hits (a test file, say) is not evidence for them.
+        out.top_dense = out
+            .hits
+            .iter()
+            .filter_map(|h| h.why.dense)
+            .fold(0.0, f32::max);
+        let words = query_words(query);
+        out.top_lexical = out
+            .hits
+            .iter()
+            .filter(|h| self.has_word(h.id, &words))
+            .filter_map(|h| h.why.lexical)
+            .fold(0.0, f32::max)
+            / self.lexical.normalizer(query);
+        out.floors = floors.for_chunks(all.len());
         let defines = out
             .hits
             .first()
@@ -279,8 +305,18 @@ impl Index {
         // A top hit that defines the queried symbol is an exact match,
         // whatever the scores.
         out.abstained = out.hits.is_empty()
-            || (!defines && abstain::abstain(out.top_dense, out.top_lexical, floors));
+            || (!defines && abstain::abstain(out.top_dense, out.top_lexical, out.floors));
         out
+    }
+
+    /// Reports whether a chunk's lexical text (content and path words)
+    /// contains one of `words`.
+    fn has_word(&self, id: u32, words: &HashSet<String>) -> bool {
+        self.chunk(id).is_some_and(|c| {
+            lexical::terms(&lexical::enrich(&c.path, &c.text))
+                .iter()
+                .any(|t| words.contains(t))
+        })
     }
 
     /// The index as a cache snapshot.

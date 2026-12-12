@@ -13,6 +13,7 @@ use bydlak_engine::cache::{self, Access, Store};
 use bydlak_engine::embed;
 use bydlak_engine::engine::{Engine, Options};
 use bydlak_engine::fresh::ManualClock;
+use bydlak_engine::lexical::Mode;
 use bydlak_engine::render::{self, FENCE_CLOSE, FENCE_OPEN};
 use serde_json::Value;
 
@@ -124,6 +125,101 @@ fn abstention_holds_on_another_corpus() {
     for q in ["Shop", "discounted price of an item", "save to the backend"] {
         let (text, _) = e.search(q, None, None);
         assert!(text.contains(FENCE_OPEN), "{q} abstained: {text}");
+    }
+}
+
+/// Made-up queries that no file in the large corpus answers.
+const NONSENSE: &[&str] = &[
+    "zzqqxx flibbertigibbet wobble",
+    "zzqqxx",
+    "wobble",
+    "qwpzk vbnmr",
+    "blorptastic quuxifier sprocket",
+    "purple monkey dishwasher",
+    "xkcd 927 asdfgh",
+];
+
+/// Copies this repository's engine crates and Go packages, a few thousand
+/// chunks of Rust, Go, the parity corpus's eight languages, Markdown and
+/// YAML, leaving out files that contain a word of a nonsense query (this
+/// test file among them), so those queries have no answer.
+fn large_corpus() -> tempfile::TempDir {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let words: Vec<String> = NONSENSE
+        .iter()
+        .flat_map(|q| q.split_whitespace())
+        .map(str::to_lowercase)
+        .collect();
+    let dir = tempfile::tempdir().unwrap();
+    for sub in ["engine/crates", "internal"] {
+        let from = repo.join(sub);
+        assert!(from.is_dir(), "{} is missing", from.display());
+        copy_filtered(&from, &dir.path().join(sub), &words);
+    }
+    dir
+}
+
+fn copy_filtered(from: &Path, to: &Path, words: &[String]) {
+    fs::create_dir_all(to).unwrap();
+    for e in fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        let dest = to.join(e.file_name());
+        if e.file_type().unwrap().is_dir() {
+            copy_filtered(&e.path(), &dest, words);
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(e.path()) else {
+            continue;
+        };
+        let lower = text.to_lowercase();
+        if !words.iter().any(|w| lower.contains(w.as_str())) {
+            fs::write(&dest, text).unwrap();
+        }
+    }
+}
+
+/// On a corpus 50 times the parity one's size, the best cosine of a
+/// made-up query is noise that clears the parity-calibrated dense floor
+/// (0.26 to 0.33 against 0.29), and Shimmer matches made-up words' subword
+/// pieces. Both must still abstain, in both lexical modes, while real
+/// questions about the code answer.
+#[test]
+fn nonsense_abstains_on_a_large_corpus() {
+    let ws = large_corpus();
+    for mode in [Mode::Bm25, Mode::Shimmer] {
+        let mut o = Options::new(ws.path());
+        o.lexical = mode;
+        let e = Engine::open(o);
+        e.index_all();
+        let report = |q: &str| {
+            let out = e.search_outcome(q, 10, None);
+            let line = format!(
+                "{}: {q:?}: dense {:.3} (floor {:.3}), lexical {:.3} (floor {:.3}), abstained {}",
+                mode.name(),
+                out.top_dense,
+                out.floors.dense,
+                out.top_lexical,
+                out.floors.lexical,
+                out.abstained
+            );
+            println!("{line}");
+            (out.abstained, line)
+        };
+        for q in NONSENSE {
+            let (abstained, line) = report(q);
+            assert!(abstained, "answered nonsense: {line}");
+        }
+        for q in [
+            "parse the config file",
+            "spawn a child agent",
+            "estimate tokens",
+            "split camelCase identifiers",
+            "kill the child process on exit",
+            "parseConfig",
+        ] {
+            let (abstained, line) = report(q);
+            assert!(!abstained, "abstained on a real query: {line}");
+        }
     }
 }
 
