@@ -131,7 +131,7 @@ func Search(ctx context.Context, b Backend, root string, check PathCheck, args S
 	hits := ParseSearchHits(res.Content)
 	var meta struct {
 		Search struct {
-			State     string           `json:"state"`
+			State     Phase            `json:"state"`
 			Coverage  *float64         `json:"coverage"`
 			Abstained bool             `json:"abstained"`
 			Excluded  int              `json:"excluded"`
@@ -140,7 +140,7 @@ func Search(ctx context.Context, b Backend, root string, check PathCheck, args S
 	}
 	if len(res.Details) > 0 && json.Unmarshal(res.Details, &meta) == nil {
 		if meta.Search.State != "" {
-			out.State = Phase(meta.Search.State)
+			out.State = meta.Search.State
 		}
 		out.Coverage = meta.Search.Coverage
 		out.Abstained = meta.Search.Abstained

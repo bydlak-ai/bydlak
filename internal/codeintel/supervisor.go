@@ -636,15 +636,15 @@ func (s *Supervisor) pollStatus(p *proc) bool {
 		return false
 	}
 	var st struct {
-		State  string `json:"state"`
-		Files  int    `json:"files"`
-		Chunks int    `json:"chunks"`
+		State  Phase `json:"state"`
+		Files  int   `json:"files"`
+		Chunks int   `json:"chunks"`
 	}
 	if json.Unmarshal(raw, &st) != nil {
 		return false
 	}
 	phase := PhaseIndexing
-	if st.State == string(PhaseReady) {
+	if st.State == PhaseReady {
 		phase = PhaseReady
 	}
 	s.mu.Lock()

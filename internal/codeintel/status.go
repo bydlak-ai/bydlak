@@ -10,9 +10,10 @@ import (
 // supervisor tracks (state, files, chunks) plus the detail the CLI and UI
 // show.
 type EngineStatus struct {
-	State    string `json:"state"`
-	Files    int    `json:"files"`
-	Chunks   int    `json:"chunks"`
+	// State is PhaseIndexing or PhaseReady.
+	State    Phase `json:"state"`
+	Files    int   `json:"files"`
+	Chunks   int   `json:"chunks"`
 	Progress struct {
 		Done  int `json:"done"`
 		Total int `json:"total"`
@@ -25,13 +26,24 @@ type EngineStatus struct {
 	// LastRefresh is the Unix time of the last completed walk; 0 for none.
 	LastRefresh int64 `json:"last_refresh"`
 	Stale       bool  `json:"stale"`
-	// Cache is the disk cache mode: "read_write", "read_only" (another
-	// process holds the writer lock) or "off".
-	Cache   string `json:"cache"`
-	Lexical string `json:"lexical"`
+	// Cache is the disk cache mode.
+	Cache   CacheMode `json:"cache"`
+	Lexical string    `json:"lexical"`
 	// Embedded counts the chunks with an embedding.
 	Embedded int `json:"embedded"`
 }
+
+// CacheMode is the engine's disk cache mode, as bydlak/status reports it.
+type CacheMode string
+
+const (
+	// CacheReadWrite: this engine holds the writer lock.
+	CacheReadWrite CacheMode = "read_write"
+	// CacheReadOnly: another process holds the writer lock.
+	CacheReadOnly CacheMode = "read_only"
+	// CacheOff: the engine runs without a disk cache.
+	CacheOff CacheMode = "off"
+)
 
 // Status asks the running engine for its full status. It fails like
 // CallResult when the engine is not up.
