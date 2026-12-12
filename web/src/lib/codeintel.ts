@@ -43,7 +43,12 @@ export interface IndexStatus {
   /** The folder is a git work tree, where indexing defaults to on. */
   folder_git?: boolean;
   engine?: EngineStatus;
+  /** Set when the index failed: a bug report with paths and names removed. */
+  report?: string;
 }
+
+/** Where users report a failed code index. */
+export const ISSUE_URL = "https://github.com/michalbe/bydlak/issues/new";
 
 /** One hit: what the agent saw plus the engine's "why this hit" numbers. */
 export interface IndexHit {
