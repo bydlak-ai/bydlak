@@ -22,8 +22,8 @@ func PromptInfos() []ToolPromptInfo {
 			"Use read to examine files instead of cat or sed.",
 			"read prefixes each line with its line number as `<n>|`. That prefix is display metadata: never include it in edit oldText or when quoting file contents — use the numbers only to choose offsets and to locate edits.",
 		}},
-		{Name: "find", Snippet: "Find files by glob pattern (respects .gitignore)"},
-		{Name: "grep", Snippet: "Search file contents for patterns (respects .gitignore)"},
+		{Name: "find", Snippet: "Find files by glob pattern (respects .gitignore; skips paths excluded by agent-ignore files like .cursorignore)"},
+		{Name: "grep", Snippet: "Search file contents for patterns (respects .gitignore; skips paths excluded by agent-ignore files like .cursorignore)"},
 		{Name: "write", Snippet: "Create or overwrite files", Guidelines: []string{
 			"Use write only for new files or complete rewrites.",
 		}},
