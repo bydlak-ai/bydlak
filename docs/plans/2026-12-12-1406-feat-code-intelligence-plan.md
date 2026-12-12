@@ -50,7 +50,7 @@ Implementation work starts by pinning down today's grep and find behaviour with 
 4. Add the human and external surfaces.
 5. Build the evaluation and reports last.
 
-**Product Contract preservation:** changed: R3, R5, R7, R13, R15, R17, R20, R22, R27, AE1, F1. These are scope corrections the developer confirmed at plan time:
+**Product Contract preservation:** changed: R3, R5, R7, R13, R15, R17, R20, R22, R27, R33, AE1, F1. These are scope corrections the developer confirmed at plan time:
 - partial results while indexing
 - `.gitignore` is index-only
 - the approval gate covers write, edit and undo at any depth and is denied when no one can approve
@@ -84,6 +84,8 @@ Independent evidence says the realistic gain is efficiency: fewer tokens, turns 
 - **Full support for TypeScript, JavaScript, Python, Java, C++, C#, Go and Rust, plus config and infra files.** Go and Rust let Bydlak be developed with the feature on. Governs R9, R10, R11. (session-settled: user-directed — chosen over starting with Go and TypeScript only, and over leaving Go and Rust at plain-text level)
 - **Search first, grep as fallback, with automatic help when the agent skips search.** Governs R19–R23. (session-settled: user-directed — chosen over dedicated tools alone, upgrading grep in place, and invisible help alone)
 - **Index on by default.** Governs R5. (session-settled: user-approved — chosen over opt-in per repo and lazy indexing on first search: matches "works out of the box")
+- **Auto-start only in git repositories, with a setting to index any folder.** Governs R5. (session-settled: user-directed — chosen over indexing every opened folder: opening a home directory would copy dotfiles and shell history into the cache)
+- **Head-to-head in two model groups.** Governs R33. (session-settled: user-directed — chosen over one group per harness: Claude Code runs only Anthropic models and Codex only OpenAI, so Bydlak is the paired baseline in each group)
 - **Partial results while indexing.** Governs R20. (session-settled: user-directed — chosen over refusing search until indexing finishes: large repos would get no value during the first minutes)
 - **Index status, human search and MCP export in the first release.** Governs R25–R27. (session-settled: user-directed — chosen over agent tools only)
 - **Honour other tools' ignore files as well as Bydlak's own; `.gitignore` is index-only.** Governs R13, R14, R15. (session-settled: user-directed — chosen over `.agentignore` plus `.bydlakignore` only, and over `.bydlakignore` only: repos already set up for other agents are protected from day one; `.gitignore` stays index-only so build output and dependencies remain readable)
@@ -106,7 +108,7 @@ Independent evidence says the realistic gain is efficiency: fewer tokens, turns 
 
 **Indexing and freshness**
 
-- R5. Bydlak indexes a workspace in the background when it opens it. A global setting and a per-repo setting turn indexing off. Both settings are stored in the user's Bydlak settings, not in the repo.
+- R5. Bydlak indexes a workspace in the background when it opens it, starting automatically only inside a git repository and indexing from its root. A global setting turns indexing off, or on for folders outside git repositories too. A per-folder setting turns it off or on for one folder. All of these settings are stored in the user's Bydlak settings, not in the repo.
 - R6. Index state (indexing with progress, ready, degraded, off, failed) is available to the agent tools, the UI and the CLI.
 - R7. Edits made through Bydlak's own tools, including its shell tool, are reflected in the next search. Edits made outside Bydlak (editor, git checkout in another terminal) are reflected after a bounded re-check delay.
 - R8. The index lives outside the repo in the user cache directory, is reused across restarts, and can be purged for one workspace or all.
@@ -153,7 +155,7 @@ Independent evidence says the realistic gain is efficiency: fewer tokens, turns 
 - R30. Retrieval datasets include Semble's benchmark, Agent Retrieval Bench, SWE-Explore, CORE-Bench, and a set mined from the git history of the pinned repos, with C#, config and Bydlak slices.
 - R31. Agent-in-loop arms are engine off, tools only, and tools plus automatic help; head-to-head adds each other harness with and without Bydlak's engine over MCP.
 - R32. Dev and held-out splits are fixed before any tuning, tuning uses dev only, and held-out results are reported separately with paired confidence intervals.
-- R33. All arms use the same pinned model version, provider (OpenAI or Anthropic directly), reasoning effort and limits; tokens and cost are metered outside the harness; each run has a safety spend cap.
+- R33. Head-to-head runs in two model groups, because harnesses are tied to providers. The Anthropic group is Bydlak, Claude Code, OpenCode and Pi, and the OpenAI group is Bydlak, Codex, OpenCode and Pi. Within a group, all arms use the same pinned model version, provider (directly), reasoning effort and limits, and Bydlak is the paired baseline. Tokens and cost are metered outside the harness, and each run has a safety spend cap.
 - R34. Every published report can be reproduced by outsiders from published configs, pinned versions, task lists, splits, raw trajectories, grader output and one documented command per report.
 - R35. Reports present numbers and intervals without pass/fail verdicts; the maintainer decides the feature's future from them.
 
