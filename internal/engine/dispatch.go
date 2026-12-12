@@ -63,12 +63,14 @@ func (dr dispatchResult) persistFailed() dispatchResult {
 // independent calls and serializes only the conflicting ones. A batch whose
 // calls all conflict (e.g. all writes to one file, or any unbounded call)
 // degrades to one-per-wave, i.e. sequential, with no special-casing.
-func (e *Engine) canSchedule(calls []core.ToolCall) bool {
+func (e *Engine) canSchedule(ctx context.Context, calls []core.ToolCall) bool {
 	if len(calls) < 2 {
 		return false
 	}
 	for _, call := range calls {
-		if _, required := e.requiresApproval(call); required {
+		// Ask and deny both take the sequential path: it is where the gate
+		// lives, and it decides again per call, just before the call runs.
+		if e.decideApproval(ctx, call).Decision != ports.ApprovalAllow {
 			return false
 		}
 	}
@@ -112,13 +114,29 @@ func partitionWaves(access []core.AccessSet) [][]int {
 	return waves
 }
 
-// requiresApproval consults the optional policy. A nil policy approves
-// everything (pi's default full-privileges behavior).
-func (e *Engine) requiresApproval(call core.ToolCall) (reason string, required bool) {
-	if e.approval == nil {
-		return "", false
+// decideApproval consults the optional policy. A nil policy approves
+// everything (pi's default full-privileges behavior); a plain policy can only
+// allow or ask, and a ports.ContextApprovalPolicy may also deny outright.
+func (e *Engine) decideApproval(ctx context.Context, call core.ToolCall) ports.ApprovalVerdict {
+	return ports.DecideApproval(ctx, e.approval, call)
+}
+
+// withApprover stamps the dispatch context with whether a human can answer
+// this session's approval requests (ports.HumanApproverPresent). It is set on
+// every dispatch, true or false, so a delegated child's engine overrides the
+// value its parent's tool context carried in. A turn driving a /mission runs
+// unattended, so it never counts as answerable even on an interactive door.
+func withApprover(ctx context.Context, c *Conversation, mission bool) context.Context {
+	return ports.WithHumanApprover(ctx, c.humanApprover.Load() && !mission)
+}
+
+// deniedByPolicy is the tool result recorded for a call the approval policy
+// denies outright: no ApprovalRequest is emitted and nothing waits.
+func deniedByPolicy(call core.ToolCall, reason string) core.ToolResult {
+	if reason == "" {
+		reason = "tool call denied by policy"
 	}
-	return e.approval.Requires(call)
+	return core.ToolResult{CallID: call.ID, IsError: true, Content: reason}
 }
 
 // recordResult is the single place a tool result enters the log: it persists the
@@ -206,9 +224,19 @@ func (e *Engine) dispatchSequential(ctx context.Context, c *Conversation, calls 
 		}
 
 		// Approval gate: a denial still produces a tool result so the assistant's
-		// tool_call keeps its matching result and the log stays valid.
-		if reason, required := e.requiresApproval(call); required {
-			approved, ok := e.gateApproval(ctx, c, call, reason)
+		// tool_call keeps its matching result and the log stays valid. A policy
+		// deny is recorded at once, without asking anyone (KTD10).
+		verdict := e.decideApproval(ctx, call)
+		if verdict.Decision == ports.ApprovalDeny {
+			if !e.recordResult(ctx, c, &dr, deniedByPolicy(call, verdict.Reason)) {
+				e.backfillInterruptedTools(ctx, c, calls[i:])
+				return dr.persistFailed()
+			}
+			allTerm = false
+			continue
+		}
+		if verdict.Decision == ports.ApprovalAsk {
+			approved, ok := e.gateApproval(ctx, c, call, verdict.Reason)
 			if !ok {
 				e.backfillInterruptedTools(ctx, c, calls[i:])
 				return dr.interrupted()

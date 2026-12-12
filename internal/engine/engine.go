@@ -260,10 +260,23 @@ type Conversation struct {
 	// done closes when the actor exits — the liveness signal a door watches
 	// so it knows the stream it follows has ended.
 	done chan struct{}
+	// humanApprover is set once a door that can answer approval requests (web,
+	// TUI, the -serve seam, a one-shot run on a TTY) declares itself. It is
+	// never set for machine-driven sessions (scheduler wakes, delegated
+	// children), so a ContextApprovalPolicy can deny there instead of waiting
+	// on an approval nobody will give (KTD10). Unset means "cannot answer".
+	humanApprover atomic.Bool
 }
 
 // Done returns a channel closed when this conversation's actor has exited.
 func (c *Conversation) Done() <-chan struct{} { return c.done }
+
+// DeclareHumanApprover marks this session as having a human at a door who can
+// answer approval requests. Doors call it right after starting or attaching,
+// before sending a prompt. The declaration reaches tool dispatch through the
+// call context (ports.HumanApproverPresent); a session nobody declares fails
+// closed.
+func (c *Conversation) DeclareHumanApprover() { c.humanApprover.Store(true) }
 
 // subBuffer sizes each subscriber's buffer. The live stream is presentation,
 // not the record (the log is), so a generous buffer absorbs normal bursts and
@@ -1263,10 +1276,11 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		// deterministic regardless of execution order.
 		canResendPrompt = false
 		var dr dispatchResult
-		if e.canSchedule(sr.toolCalls) {
-			dr = e.dispatchScheduled(ctx, c, sr.toolCalls)
+		dctx := withApprover(ctx, c, mission.root != 0)
+		if e.canSchedule(dctx, sr.toolCalls) {
+			dr = e.dispatchScheduled(dctx, c, sr.toolCalls)
 		} else {
-			dr = e.dispatchSequential(ctx, c, sr.toolCalls)
+			dr = e.dispatchSequential(dctx, c, sr.toolCalls)
 		}
 		msgs = append(msgs, dr.msgs...)
 		if dr.stop {
