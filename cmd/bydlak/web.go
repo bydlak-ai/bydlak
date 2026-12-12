@@ -20,6 +20,7 @@ import (
 	"syscall"
 
 	"github.com/michalbe/bydlak/internal/agent/pi"
+	"github.com/michalbe/bydlak/internal/codeintel"
 	"github.com/michalbe/bydlak/internal/core"
 	"github.com/michalbe/bydlak/internal/engine"
 	"github.com/michalbe/bydlak/internal/gateway"
@@ -231,6 +232,11 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		HostSettings: settingsAdmin(host.Settings),
 		// The Settings tab's provider panel (endpoint, key, credits).
 		LLM: llmAdmin(cfg, host, secrets),
+	}
+	// The index chip and panel (KTD20). A build without the engine injects
+	// nothing, so the routes 404 and the UI hides the chip.
+	if ok, _ := codeintel.Available(); ok && host.CodeIntel != nil {
+		gw.IndexHandlers(host.CodeIntel, cwd, codingspec.AgentIgnoreCheck(cwd))
 	}
 	if dist != "" {
 		// Override the embedded bundle with a directory (UI development).
