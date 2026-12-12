@@ -26,6 +26,7 @@ import { ErrorCard } from "./ErrorCard";
 import { CopyButton, Highlight, Markdown } from "./Markdown";
 import { PartImages } from "./PartImages";
 import { fetchJobTail, HttpError } from "@/lib/api";
+import { searchCallView, splitAssist, symbolLines, whyText, type IndexHit } from "@/lib/codeintel";
 import { argsPreview } from "@/lib/format";
 import { additionLines, settledDiffLines, type DiffLine } from "@/lib/patchEvidence";
 import { detailsSurface, dirSurface, fileSurface, type Surface } from "@/lib/surface";
@@ -1419,6 +1420,14 @@ function ToolItem({ item, hooks }: { item: ToolTranscriptItem; hooks?: Transcrip
       return <AskCard item={item} />;
     case "fetch":
       return <FetchRow item={item} />;
+    case "search_code":
+      return <SearchCodeRow item={item} hooks={hooks} />;
+    case "outline":
+    case "find_symbol":
+      return <SymbolRow item={item} />;
+    case "grep":
+    case "find":
+      return <GrepRow item={item} hooks={hooks} />;
     case "ls": {
       // The listed directory opens as a browser tab — same reference the
       // Files button and show-on-a-folder use.
@@ -1875,6 +1884,12 @@ function summary(call: ToolCall): { verb: string; arg: string } {
       return { verb: "Grepped", arg: str(a.pattern) };
     case "fetch":
       return { verb: "Fetched page", arg: str(a.url) };
+    case "search_code":
+      return { verb: "Searched code", arg: str(a.query) };
+    case "outline":
+      return { verb: "Outlined", arg: str(a.path) || "." };
+    case "find_symbol":
+      return { verb: "Found symbol", arg: str(a.name) };
     case "await":
       return { verb: "Waited on job", arg: str(a.id) };
     case "jobs":
@@ -1928,6 +1943,92 @@ function SummaryRow({
       {failed && item.result && (
         <div className="truncate pl-[18px] text-[11.5px] text-red/80">
           {item.result.Content.slice(0, ERROR_PREVIEW_MAX)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Code intelligence: search_code hits with why each was returned, the */
+/* symbol tools' listings, and automatic help riding on grep and find  */
+/* — marked apart from the tool's own output (R23, R25).               */
+/* ------------------------------------------------------------------ */
+
+/** Ranked hits, each with its reason; a hit's path opens the file. */
+function HitList({ hits, hooks }: { hits: IndexHit[]; hooks?: TranscriptHooks }) {
+  return (
+    <ol className="chat-search-hits">
+      {hits.map((hit, i) => (
+        <li key={`${hit.path}:${hit.start}-${hit.end}`} className="min-w-0">
+          <span className="text-faint">{i + 1}. </span>
+          {hooks?.onOpenSurface ? (
+            <button type="button" className="cursor-pointer font-mono text-accent hover:underline" title={`Open ${hit.path}`}
+              onClick={() => hooks.onOpenSurface?.(fileSurface(hit.path))}>
+              {hit.path}:{hit.start}-{hit.end}
+            </button>
+          ) : <span className="font-mono">{hit.path}:{hit.start}-{hit.end}</span>}
+          {hit.label && <span className="text-muted"> {hit.label}</span>}
+          <div className="pl-4 text-[11px] text-faint" data-why="">{whyText(hit)}</div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A search_code call: the summary line, then its hits with reasons. */
+function SearchCodeRow({ item, hooks }: { item: ToolTranscriptItem; hooks?: TranscriptHooks }) {
+  const [open, setOpen] = useState(false);
+  const view = item.result && !item.result.IsError ? searchCallView(item.result) : null;
+  return (
+    <div>
+      <SummaryRow item={item} />
+      {view && (
+        <div className="pl-[18px] text-[11.5px] text-faint">
+          {view.hits.length > 0 ? (
+            <button type="button" className="cursor-pointer hover:text-muted" aria-expanded={open} onClick={() => setOpen(!open)}>
+              {view.hits.length} hit{view.hits.length === 1 ? "" : "s"}{view.header ? ` · ${view.header.replace(/^\[|\]$/g, "")}` : ""} {open ? "▾" : "▸"}
+            </button>
+          ) : <span>{view.abstained ? "no confident match" : view.note || "no hits"}</span>}
+          {view.excluded > 0 && <span> · {view.excluded} hidden by agent-ignore files</span>}
+        </div>
+      )}
+      {view && open && <HitList hits={view.hits} hooks={hooks} />}
+    </div>
+  );
+}
+
+/** outline and find_symbol: the summary line and, on demand, the listing. */
+function SymbolRow({ item }: { item: ToolTranscriptItem }) {
+  const [open, setOpen] = useState(false);
+  const lines = item.result && !item.result.IsError ? symbolLines(item.result.Content) : [];
+  return (
+    <div>
+      <SummaryRow item={item} />
+      {lines.length > 0 && (
+        <button type="button" className="cursor-pointer pl-[18px] text-[11.5px] text-faint hover:text-muted" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {lines.length} line{lines.length === 1 ? "" : "s"} {open ? "▾" : "▸"}
+        </button>
+      )}
+      {open && <pre className="chat-search-hits max-h-56 overflow-auto font-mono text-[11px] whitespace-pre text-muted">{lines.join("\n")}</pre>}
+    </div>
+  );
+}
+
+/** grep and find: the usual summary line; an automatic-help attachment
+ *  shows beneath it in its own marked box, never as grep output. */
+function GrepRow({ item, hooks }: { item: ToolTranscriptItem; hooks?: TranscriptHooks }) {
+  const assist = item.result ? splitAssist(item.result).assist : undefined;
+  return (
+    <div>
+      <SummaryRow item={item} />
+      {assist && (
+        <div className="chat-assist" data-assist="" aria-label="Automatic help">
+          <div>
+            <span className="chat-assist-tag">automatic help</span>{" "}
+            <span className="text-muted">search_code for “{assist.query}” · not part of the {assist.tool || item.call.Name} output · ~{assist.tokens} tokens</span>
+          </div>
+          <HitList hits={assist.parsed} hooks={hooks} />
         </div>
       )}
     </div>
