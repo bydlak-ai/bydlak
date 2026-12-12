@@ -74,7 +74,7 @@ func TestCallToolResultKeepsMeta(t *testing.T) {
 		}
 	}()
 	c := NewClient(cliIn, cliOut)
-	defer cliOut.Close()
+	defer func() { _ = cliOut.Close() }()
 	res, err := c.CallToolResult(t.Context(), "t", json.RawMessage(`{}`))
 	if err != nil || res.Text != "ab" || !res.IsError || string(res.Meta) != `{"x/y":{"n":1}}` {
 		t.Fatalf("CallToolResult = %+v, %v", res, err)

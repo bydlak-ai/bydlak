@@ -420,6 +420,7 @@ func (s *Supervisor) loop() {
 			}
 			backoff = s.opts.backoffMin
 			continue
+		default: // outCrash: count it below
 		}
 		if time.Since(began) >= s.opts.backoffMax {
 			backoff = s.opts.backoffMin // it ran healthily for a while
@@ -439,6 +440,7 @@ func (s *Supervisor) loop() {
 		case outRestart:
 			backoff = s.opts.backoffMin
 			continue
+		default: // the backoff elapsed: start again
 		}
 		backoff = min(backoff*2, s.opts.backoffMax)
 	}
@@ -467,6 +469,7 @@ func (s *Supervisor) waitRestart() bool {
 			return false
 		case outRestart:
 			return true
+		default: // nothing pending: wait for the next request
 		}
 		<-s.wake
 	}
@@ -679,8 +682,8 @@ func (s *Supervisor) spawn(path string) (*proc, error) {
 	}
 	outR, outW, err := os.Pipe()
 	if err != nil {
-		inR.Close()
-		inW.Close()
+		_ = inR.Close()
+		_ = inW.Close()
 		return nil, err
 	}
 	ring := &ringBuffer{max: stderrTail}
@@ -693,11 +696,12 @@ func (s *Supervisor) spawn(path string) (*proc, error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.WaitDelay = time.Second
 	err = cmd.Start()
-	inR.Close()
-	outW.Close()
+	// The child holds its own copies of these ends now.
+	_ = inR.Close()
+	_ = outW.Close()
 	if err != nil {
-		inW.Close()
-		outR.Close()
+		_ = inW.Close()
+		_ = outR.Close()
 		return nil, fmt.Errorf("start engine %s: %w", path, err)
 	}
 	p := &proc{
