@@ -82,7 +82,11 @@ export function IndexPanel({ status, onStatus, onClose, onOpenFile }: {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<IndexSearch | null>(null);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState<"" | "search" | "restart" | "purge">("");
+  const [busy, setBusy] = useState<"" | "restart" | "purge">("");
+  const [searching, setSearching] = useState(false);
+  // Only the latest search may show its result: an earlier, slower one
+  // must not replace it.
+  const searchSeq = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const chip = chipView(status);
   const e = status.engine;
@@ -95,7 +99,7 @@ export function IndexPanel({ status, onStatus, onClose, onOpenFile }: {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  async function run<T>(kind: "search" | "restart" | "purge", work: () => Promise<T>, done: (v: T) => void) {
+  async function run<T>(kind: "restart" | "purge", work: () => Promise<T>, done: (v: T) => void) {
     setBusy(kind);
     setError("");
     try {
@@ -110,7 +114,14 @@ export function IndexPanel({ status, onStatus, onClose, onOpenFile }: {
   const search = (ev: React.FormEvent) => {
     ev.preventDefault();
     const q = query.trim();
-    if (q) void run("search", () => searchIndex(q), setResult);
+    if (!q) return;
+    const id = ++searchSeq.current;
+    setSearching(true);
+    setError("");
+    searchIndex(q).then(
+      (r) => { if (id === searchSeq.current) setResult(r); },
+      (err) => { if (id === searchSeq.current) setError(err instanceof Error ? err.message : String(err)); },
+    ).finally(() => { if (id === searchSeq.current) setSearching(false); });
   };
   const canRun = status.state !== "off";
 
@@ -159,7 +170,7 @@ export function IndexPanel({ status, onStatus, onClose, onOpenFile }: {
         <Search size={13} aria-hidden="true" />
         <input ref={input} type="search" aria-label="Search the code index" placeholder={canRun ? "Search code (same ranking as the agent)" : "Indexing is off"}
           value={query} disabled={!canRun} onChange={(ev) => setQuery(ev.target.value)} />
-        {busy === "search" && <Loader2 size={13} className="animate-spin" />}
+        {searching && <Loader2 size={13} className="animate-spin" />}
       </form>
       {error && <p role="alert" className="text-red">{error}</p>}
       {result && <SearchResults result={result} onOpenFile={onOpenFile} />}
