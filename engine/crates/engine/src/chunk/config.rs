@@ -9,7 +9,7 @@
 
 use tree_sitter::Node;
 
-use super::{Chunk, Kids, LineIndex, Seg, TARGET, segment, to_chunks};
+use super::{Chunk, Kids, LineIndex, Seg, segment, target, to_chunks};
 use crate::lang::Lang;
 use crate::outline;
 
@@ -512,7 +512,7 @@ fn cmake<'t>(node: Node<'t>, label: &str, src: &[u8]) -> Kids<'t> {
 
 /// Rule-based Dockerfile splitter: one segment per instruction (with its
 /// continuation lines and the comments before it), labelled by the build
-/// stage's `FROM` line. Instructions merge up to [`TARGET`] within a stage.
+/// stage's `FROM` line. Instructions merge up to [`target`] bytes within a stage.
 fn dockerfile(src: &str) -> Vec<Chunk> {
     let idx = LineIndex::new(src);
     let mut segs: Vec<(Seg, bool)> = Vec::new();
@@ -547,7 +547,7 @@ fn dockerfile(src: &str) -> Vec<Chunk> {
     let mut merged: Vec<Seg> = Vec::new();
     for (seg, is_from) in segs {
         match merged.last_mut() {
-            Some(m) if !is_from && seg.end - m.start <= TARGET => m.absorb(seg),
+            Some(m) if !is_from && seg.end - m.start <= target() => m.absorb(seg),
             _ => merged.push(seg),
         }
     }

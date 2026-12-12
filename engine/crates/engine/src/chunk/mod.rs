@@ -10,6 +10,8 @@ pub mod code;
 pub mod config;
 pub mod lines;
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use tree_sitter::Node;
 
 use crate::lang::Lang;
@@ -21,6 +23,27 @@ pub const TARGET: usize = 750;
 /// A chunk bigger than this, which no syntax boundary could split, is split
 /// by lines instead.
 pub const HARD_MAX: usize = 2 * TARGET;
+
+/// The chunk size in effect: [`TARGET`] unless [`set_target`] changed it.
+static TARGET_BYTES: AtomicUsize = AtomicUsize::new(TARGET);
+
+/// The size a chunk aims for now, in bytes.
+pub fn target() -> usize {
+    TARGET_BYTES.load(Ordering::Relaxed)
+}
+
+/// Changes the chunk size for the whole process. Only the evaluation
+/// tooling (`engine/crates/bench`) calls this, to compare chunk sizes; the
+/// engine binary always uses [`TARGET`]. Set it before indexing, and keep a
+/// disk cache per size: cached chunks do not record the size that cut them.
+pub fn set_target(bytes: usize) {
+    TARGET_BYTES.store(bytes.max(1), Ordering::Relaxed);
+}
+
+/// The size past which a chunk is split by lines: twice [`target`].
+fn hard_max() -> usize {
+    2 * target()
+}
 
 /// How many labels a chunk lists before eliding the rest.
 const MAX_LABELS: usize = 4;
@@ -115,7 +138,7 @@ pub(crate) fn segment<'t>(
     kids: &dyn Fn(Node<'t>, &str) -> Kids<'t>,
 ) -> Vec<Seg> {
     let whole = || vec![Seg::new(node.start_byte(), node.end_byte(), label)];
-    let small = node.byte_range().len() <= TARGET;
+    let small = node.byte_range().len() <= target();
     if small && !top {
         return whole();
     }
@@ -149,7 +172,7 @@ pub(crate) fn segment<'t>(
         if let Some(start) = pending_comment.take() {
             segs[0].start = segs[0].start.min(start);
         }
-        let is_whole = segs.len() == 1 && segs[0].end - segs[0].start <= TARGET;
+        let is_whole = segs.len() == 1 && segs[0].end - segs[0].start <= target();
         parts.push(if is_whole {
             Part::Whole(segs.pop().unwrap_or_else(|| unreachable!()))
         } else {
@@ -163,7 +186,7 @@ pub(crate) fn segment<'t>(
     for part in parts {
         match part {
             Part::Whole(seg) => match cur.as_mut() {
-                Some(c) if seg.end - c.start <= TARGET => c.absorb(seg),
+                Some(c) if seg.end - c.start <= target() => c.absorb(seg),
                 _ => {
                     out.extend(cur.take());
                     cur = Some(seg);
@@ -283,7 +306,7 @@ pub(crate) fn to_chunks(src: &str, segs: Vec<Seg>) -> Vec<Chunk> {
         }
         let label = join_labels(&groups[i].2);
         let text = idx.text(first, last);
-        if text.len() > HARD_MAX && last > first {
+        if text.len() > hard_max() && last > first {
             out.extend(lines::split(&idx, first, last, &label));
         } else if !text.trim().is_empty() {
             out.push(Chunk {
