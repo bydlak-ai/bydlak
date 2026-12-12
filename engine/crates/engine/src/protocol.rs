@@ -8,9 +8,11 @@
 
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
+use bydlak_engine::engine::Engine;
 use bydlak_engine::outline::{self, Symbol};
-use bydlak_engine::{filter, lang};
+use bydlak_engine::{filter, lang, render};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -96,8 +98,15 @@ pub enum After {
     Exit,
 }
 
+/// What requests are served against: the workspace's engine, or none when
+/// the engine was started without `--root`.
+#[derive(Default)]
+pub struct Server {
+    pub engine: Option<Arc<Engine>>,
+}
+
 /// Handles one request and returns its response frame.
-pub fn handle(id: Value, method: &str, params: &Value) -> (Value, After) {
+pub fn handle(srv: &Server, id: Value, method: &str, params: &Value) -> (Value, After) {
     let result = match method {
         "initialize" => Ok(json!({
             "protocolVersion": MCP_PROTOCOL_VERSION,
@@ -105,14 +114,17 @@ pub fn handle(id: Value, method: &str, params: &Value) -> (Value, After) {
             "serverInfo": {"name": "bydlak-engine", "version": ENGINE_VERSION},
         })),
         "tools/list" => Ok(json!({ "tools": tools() })),
-        "tools/call" => call_tool(params),
+        "tools/call" => call_tool(srv, params),
         "bydlak/hello" => Ok(json!({
             "protocol": ENGINE_PROTOCOL,
             "engine_version": ENGINE_VERSION,
             "capabilities": CAPABILITIES,
         })),
-        "bydlak/status" => Ok(json!({"state": "ready", "files": 0, "chunks": 0})),
-        "bydlak/changed" => changed(params),
+        "bydlak/status" => Ok(match &srv.engine {
+            Some(e) => e.status(),
+            None => json!({"state": "ready", "files": 0, "chunks": 0, "cache": "off"}),
+        }),
+        "bydlak/changed" => changed(srv, params),
         "bydlak/shutdown" => return (response(id, json!({})), After::Exit),
         _ => Err((METHOD_NOT_FOUND, format!("method not found: {method}"))),
     };
@@ -179,7 +191,7 @@ struct ToolCall {
     arguments: Value,
 }
 
-fn call_tool(params: &Value) -> Result<Value, (i64, String)> {
+fn call_tool(srv: &Server, params: &Value) -> Result<Value, (i64, String)> {
     let call: ToolCall = serde_json::from_value(params.clone())
         .map_err(|e| (INVALID_PARAMS, format!("invalid tools/call params: {e}")))?;
     let required = match call.name.as_str() {
@@ -198,24 +210,60 @@ fn call_tool(params: &Value) -> Result<Value, (i64, String)> {
         ));
     }
     let arg = |k: &str| call.arguments.get(k).and_then(Value::as_str);
+    let engine = srv.engine.as_deref();
     match call.name.as_str() {
-        "outline" => Ok(outline_tool(arg("path").unwrap_or_default())),
+        "outline" => Ok(outline_tool(engine, arg("path").unwrap_or_default())),
         "find_symbol" => Ok(find_symbol_tool(
+            engine,
             arg("name").unwrap_or_default(),
             arg("path"),
         )),
-        _ => Ok(tool_text("No matches.", false)),
+        _ => Ok(search_tool(
+            engine,
+            arg("query").unwrap_or_default(),
+            arg("path"),
+            call.arguments.get("budget").and_then(Value::as_i64),
+        )),
     }
 }
 
-/// Reads and parses one file for `outline` or `find_symbol`. Directories
-/// need the index, which U9 builds.
+/// `search_code`: the text goes to the model; the per-hit score breakdown
+/// goes in `_meta`, for the UI only (KTD13).
+fn search_tool(
+    engine: Option<&Engine>,
+    query: &str,
+    path: Option<&str>,
+    budget: Option<i64>,
+) -> Value {
+    let Some(e) = engine else {
+        return tool_text(render::NO_WORKSPACE, false);
+    };
+    let (text, meta) = e.search(query, path, budget);
+    let mut v = tool_text(&text, false);
+    v["_meta"] = json!({ "bydlak/search": meta });
+    v
+}
+
+/// Resolves a tool's path argument against the index: `Some(rel)` when the
+/// index holds that file or anything under that directory.
+fn indexed(e: &Engine, path: &str) -> Option<String> {
+    let rel = e.relative(path)?;
+    let p = e.root().join(&rel);
+    if e.has_file(&rel) || p.is_dir() {
+        Some(rel)
+    } else {
+        None
+    }
+}
+
+/// Reads and parses one file for `outline` or `find_symbol` when the index
+/// does not hold it. Directories need the index.
 fn file_symbols(path: &str) -> Result<Vec<Symbol>, Value> {
     let p = Path::new(path);
     if p.is_dir() {
         return Err(tool_text(
             &format!(
-                "{path}: is a directory; directory lookups need the index, which is not built yet."
+                "{path}: is a directory; directory lookups need the index, and no workspace is indexed."
             ),
             false,
         ));
@@ -242,7 +290,15 @@ fn symbol_line(path: Option<&str>, s: &Symbol) -> String {
     format!("{at} {} {}", s.kind, s.qualified())
 }
 
-fn outline_tool(path: &str) -> Value {
+fn outline_tool(engine: Option<&Engine>, path: &str) -> Value {
+    if let Some(e) = engine
+        && let Some(rel) = indexed(e, path)
+    {
+        return match e.outline(&rel) {
+            Some(text) => tool_text(&text, false),
+            None => tool_text(&format!("{path}: no indexed files."), false),
+        };
+    }
     let symbols = match file_symbols(path) {
         Ok(s) => s,
         Err(reply) => return reply,
@@ -258,9 +314,31 @@ fn outline_tool(path: &str) -> Value {
     tool_text(out.trim_end(), false)
 }
 
-fn find_symbol_tool(name: &str, path: Option<&str>) -> Value {
+fn find_symbol_tool(engine: Option<&Engine>, name: &str, path: Option<&str>) -> Value {
+    if let Some(e) = engine {
+        let scope = match path {
+            None => Some(None),
+            Some(p) => indexed(e, p).map(Some),
+        };
+        if let Some(scope) = scope {
+            let found = e.find_symbol(name, scope.as_deref());
+            if found.is_empty() {
+                let where_ = path.map_or("the index".to_string(), str::to_string);
+                return tool_text(&format!("No definition of {name} in {where_}."), false);
+            }
+            let total = found.len();
+            let mut lines: Vec<String> = found.into_iter().take(render::MAX_LIST_LINES).collect();
+            if total > lines.len() {
+                lines.push(format!(
+                    "… {} more; pass a path to narrow.",
+                    total - lines.len()
+                ));
+            }
+            return tool_text(&lines.join("\n"), false);
+        }
+    }
     let Some(path) = path else {
-        return tool_text("No matches: the index is not built yet.", false);
+        return tool_text(render::NO_WORKSPACE, false);
     };
     let symbols = match file_symbols(path) {
         Ok(s) => s,
@@ -290,7 +368,7 @@ struct Changed {
     rescan: bool,
 }
 
-fn changed(params: &Value) -> Result<Value, (i64, String)> {
+fn changed(srv: &Server, params: &Value) -> Result<Value, (i64, String)> {
     let c: Changed = serde_json::from_value(params.clone()).map_err(|e| {
         (
             INVALID_PARAMS,
@@ -302,6 +380,14 @@ fn changed(params: &Value) -> Result<Value, (i64, String)> {
             INVALID_PARAMS,
             "bydlak/changed needs \"paths\" or \"rescan\": true".to_string(),
         ));
+    }
+    if let Some(e) = &srv.engine {
+        if let Some(paths) = &c.paths {
+            e.changed(paths);
+        }
+        if c.rescan {
+            e.request_rescan();
+        }
     }
     Ok(json!({}))
 }
@@ -328,24 +414,30 @@ mod tests {
 
     #[test]
     fn changed_accepts_paths_or_rescan() {
-        assert!(changed(&json!({"paths": ["a.rs"]})).is_ok());
-        assert!(changed(&json!({"rescan": true})).is_ok());
-        assert_eq!(changed(&json!({})).unwrap_err().0, INVALID_PARAMS);
-        assert_eq!(changed(&Value::Null).unwrap_err().0, INVALID_PARAMS);
+        let srv = Server::default();
+        assert!(changed(&srv, &json!({"paths": ["a.rs"]})).is_ok());
+        assert!(changed(&srv, &json!({"rescan": true})).is_ok());
+        assert_eq!(changed(&srv, &json!({})).unwrap_err().0, INVALID_PARAMS);
+        assert_eq!(changed(&srv, &Value::Null).unwrap_err().0, INVALID_PARAMS);
     }
 
     #[test]
     fn tool_call_missing_argument_is_tool_error() {
-        let r = call_tool(&json!({"name": "outline", "arguments": {}})).unwrap();
+        let srv = Server::default();
+        let r = call_tool(&srv, &json!({"name": "outline", "arguments": {}})).unwrap();
         assert_eq!(r["isError"], true);
-        let r = call_tool(&json!({"name": "search_code", "arguments": {"query": "x"}})).unwrap();
+        let r = call_tool(
+            &srv,
+            &json!({"name": "search_code", "arguments": {"query": "x"}}),
+        )
+        .unwrap();
         assert!(r.get("isError").is_none());
         assert_eq!(r["content"][0]["type"], "text");
     }
 
     #[test]
     fn unknown_tool_is_invalid_params() {
-        let e = call_tool(&json!({"name": "nope"})).unwrap_err();
+        let e = call_tool(&Server::default(), &json!({"name": "nope"})).unwrap_err();
         assert_eq!(e.0, INVALID_PARAMS);
     }
 }

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
+const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
 
 struct Engine {
     child: Child,
@@ -18,7 +18,12 @@ struct Engine {
 
 impl Engine {
     fn start() -> Self {
+        Self::start_with(&[])
+    }
+
+    fn start_with(args: &[&str]) -> Self {
         let mut child = Command::new(env!("CARGO_BIN_EXE_bydlak-engine"))
+            .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -67,6 +72,25 @@ impl Engine {
         assert_eq!(reply["jsonrpc"], "2.0");
         assert_eq!(reply["id"], id);
         reply
+    }
+
+    /// Polls `bydlak/status` until the index is ready.
+    fn wait_ready(&mut self, first_id: i64) -> Value {
+        let start = Instant::now();
+        let mut id = first_id;
+        loop {
+            let r = self.request(id, "bydlak/status", json!({}));
+            if r["result"]["state"] == "ready" {
+                return r["result"].clone();
+            }
+            assert_eq!(r["result"]["state"], "indexing");
+            assert!(
+                start.elapsed() < Duration::from_secs(60),
+                "never ready: {r}"
+            );
+            id += 1;
+            thread::sleep(Duration::from_millis(20));
+        }
     }
 
     fn close_stdin(&mut self) {
@@ -147,10 +171,10 @@ fn initialize_matches_go_client_shape() {
     // The initialized notification gets no reply: the next line answers id 2.
     e.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
     let r = e.request(2, "bydlak/status", json!({}));
-    assert_eq!(
-        r["result"],
-        json!({"state": "ready", "files": 0, "chunks": 0})
-    );
+    let st = &r["result"];
+    assert_eq!(st["state"], "ready");
+    assert_eq!(st["files"], 0);
+    assert_eq!(st["chunks"], 0);
 }
 
 #[test]
@@ -282,4 +306,103 @@ fn shutdown_replies_then_exits_cleanly() {
     // stdin is still open: the engine exits on its own.
     let status = e.wait_within(Duration::from_secs(1));
     assert!(status.success(), "exit status {status}");
+}
+
+fn parity_corpus() -> String {
+    concat!(env!("CARGO_MANIFEST_DIR"), "/tests/parity/corpus").to_string()
+}
+
+#[test]
+fn indexes_root_and_answers_search_with_meta() {
+    let cache = tempfile::tempdir().unwrap();
+    let root = parity_corpus();
+    let cache_dir = cache.path().join("ws");
+    let mut e = Engine::start_with(&["--root", &root, "--cache", cache_dir.to_str().unwrap()]);
+    let st = e.wait_ready(1);
+    assert_eq!(st["files"], 35);
+    assert!(st["chunks"].as_u64().unwrap() >= 35);
+    assert_eq!(st["coverage"], 100.0);
+    assert_eq!(st["cache"], "read_write");
+    assert_eq!(st["lexical"], "bm25");
+
+    let r = e.request(
+        100,
+        "tools/call",
+        json!({"name": "search_code", "arguments": {"query": "RateLimiter", "budget": 800}}),
+    );
+    let res = &r["result"];
+    let text = res["content"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with("[index: ready, 35 files]"), "{text}");
+    assert!(text.contains("<repository-data"));
+    assert!(text.contains("1. go/server/ratelimit.go:"), "{text}");
+    assert!(text.len() / 4 <= 800);
+    // The score breakdown is for the UI, in _meta, not in the text.
+    let hits = &res["_meta"]["bydlak/search"]["hits"];
+    assert_eq!(hits[0]["path"], "go/server/ratelimit.go");
+    assert_eq!(hits[0]["reason"], "symbol");
+    assert!(hits[0]["dense"].is_number());
+    assert!(!text.contains("semantic_rrf"));
+
+    // find_symbol without a path searches the whole index.
+    let r = e.request(
+        101,
+        "tools/call",
+        json!({"name": "find_symbol", "arguments": {"name": "Allow"}}),
+    );
+    let text = r["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with("go/server/ratelimit.go:"), "{text}");
+    assert!(text.contains("method RateLimiter.Allow"));
+
+    // outline of a directory, relative to the root.
+    let r = e.request(
+        102,
+        "tools/call",
+        json!({"name": "outline", "arguments": {"path": "go/auth"}}),
+    );
+    let text = r["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("go/auth/jwt.go"), "{text}");
+    assert!(text.contains("function ValidateToken"), "{text}");
+
+    // Closing stdin saves nothing new and exits cleanly; the cache exists.
+    e.close_stdin();
+    assert!(e.wait_within(Duration::from_secs(5)).success());
+    assert!(cache_dir.join("index.bin").is_file());
+
+    // A second engine reaches ready from the warm cache with no embedding.
+    let mut e = Engine::start_with(&[
+        "--root",
+        &root,
+        "--cache",
+        cache_dir.to_str().unwrap(),
+        "--lexical",
+        "shimmer",
+    ]);
+    let st = e.wait_ready(1);
+    assert_eq!(st["embedded"], 0);
+    assert_eq!(st["lexical"], "shimmer");
+}
+
+#[test]
+fn second_engine_on_a_workspace_runs_read_only() {
+    let cache = tempfile::tempdir().unwrap();
+    let root = parity_corpus();
+    let dir = cache.path().join("ws");
+    let args = ["--root", &root, "--cache", dir.to_str().unwrap()];
+    let mut first = Engine::start_with(&args);
+    assert_eq!(first.wait_ready(1)["cache"], "read_write");
+    let mut second = Engine::start_with(&args);
+    let st = second.wait_ready(1);
+    assert_eq!(st["cache"], "read_only");
+    assert_eq!(st["state"], "ready");
+}
+
+#[test]
+fn bad_arguments_exit_with_usage() {
+    let out = Command::new(env!("CARGO_BIN_EXE_bydlak-engine"))
+        .args(["--lexical", "tfidf"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("usage"));
 }

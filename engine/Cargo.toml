@@ -11,3 +11,8 @@ rust-version = "1.95"
 lto = true
 codegen-units = 1
 strip = true
+
+# Dependencies (tree-sitter's C, model2vec inference) are built optimized in
+# debug and test builds too: unoptimized, they make the test suite crawl.
+[profile.dev.package."*"]
+opt-level = 2
