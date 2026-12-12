@@ -2,7 +2,8 @@
 
 Engine-performance and retrieval-quality evaluation for the code-intelligence
 engine (plan U15; R28–R30, R32, R34, R35; KTD22). It is dev-only: nothing
-here ships in the Bydlak binary. The agent-in-loop report (U16) is separate.
+here ships in the Bydlak binary. The agent-in-loop report (U16) is separate:
+see [AGENT.md](AGENT.md).
 
 Reports give numbers and bootstrap intervals. They contain no thresholds and
 no verdicts. The maintainer reads them and decides (R35).
