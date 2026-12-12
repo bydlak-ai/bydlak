@@ -120,6 +120,34 @@ func TestPolicyToolsRootedInRepoSubdirectory(t *testing.T) {
 	}
 }
 
+func TestPolicyCaseVariantIgnoreFile(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, root, map[string]string{
+		".git/HEAD":     "ref: refs/heads/main\n",
+		".CursorIgnore": "secret.txt\n",
+		"secret.txt":    "needle-secret\n",
+		"public.txt":    "needle-public\n",
+	})
+	if _, err := os.Stat(filepath.Join(root, ".cursorignore")); err != nil {
+		t.Skip("case-sensitive volume: .CursorIgnore is not .cursorignore here")
+	}
+	_, err := invokeSpec(t, readSpec(root, newReadLedger()), ReadArgs{Path: "secret.txt"})
+	wantExcluded(t, "read secret.txt", err, "excluded by .cursorignore")
+	out, err := invokeSpec(t, lsSpec(root), LsArgs{})
+	if err != nil || strings.Contains(out, "secret.txt") {
+		t.Fatalf("ls = %q, %v", out, err)
+	}
+	out, err = invokeSpec(t, findSpec(root), FindArgs{Pattern: "*.txt"})
+	if err != nil || strings.Contains(out, "secret.txt") || !strings.Contains(out, "public.txt") {
+		t.Fatalf("find = %q, %v", out, err)
+	}
+	for _, native := range []bool{true, false} {
+		if got := mustGrep(t, root, native, GrepArgs{Pattern: "needle"}); strings.Contains(got, "needle-secret") || !strings.Contains(got, "needle-public") {
+			t.Fatalf("grep (native=%v):\n%s", native, got)
+		}
+	}
+}
+
 func TestPolicyLs(t *testing.T) {
 	root := newPolicyFixture(t)
 	ls := lsSpec(root)
