@@ -260,3 +260,29 @@ func TestSearchCodeHonoursAgentIgnoreGuard(t *testing.T) {
 func newStepEngine(rt ports.ToolRuntime, cfg engine.Config, steps ...step) *engine.Engine {
 	return engine.New(stepProvider{steps: steps}, rt, fake.NewStore(), fake.NewClock(), cfg)
 }
+
+// A delegated child granted another repo gets no search tools: they would
+// search the host's index, not the code the child works on.
+func TestChildInAnotherRepoGetsNoSearchTools(t *testing.T) {
+	host, other := t.TempDir(), t.TempDir()
+	ci := newCIBackend(t, host, codeintel.PhaseReady)
+	o := Options{Cwd: host, CodeIntel: ci}
+	cfg, rt, err := o.buildForRoot(other, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, _ := json.Marshal(map[string]string{"query": "q"})
+	res := rt.Dispatch(t.Context(), core.ToolCall{ID: "c", Name: "search_code", Args: args})
+	if !res.IsError {
+		t.Fatalf("search_code ran in another repo: %s", res.Content)
+	}
+	if strings.Contains(cfg.SystemPrompt, "search_code") {
+		t.Fatal("prompt for another repo mentions search_code")
+	}
+	if _, rt, err = o.buildForRoot(filepath.Join(host, "sub"), nil); err != nil {
+		t.Fatal(err)
+	}
+	if res := rt.Dispatch(t.Context(), core.ToolCall{ID: "c", Name: "search_code", Args: args}); res.IsError {
+		t.Fatalf("subdirectory of the indexed repo lost search_code: %s", res.Content)
+	}
+}
