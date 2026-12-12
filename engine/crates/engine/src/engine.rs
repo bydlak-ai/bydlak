@@ -595,11 +595,25 @@ impl Engine {
     /// Writes the index to the cache when it changed. A no-op without a
     /// cache or in read-only mode.
     pub fn save(&self) {
+        let _saving = self.saving.lock().unwrap_or_else(|p| p.into_inner());
+        self.save_locked();
+    }
+
+    /// Saves if anything changed since the last save, for shutdown. It waits
+    /// for a save already running, so the process never exits mid-write.
+    pub fn save_if_dirty(&self) {
+        let _saving = self.saving.lock().unwrap_or_else(|p| p.into_inner());
+        if self.dirty.load(Ordering::SeqCst) && self.is_ready() {
+            self.save_locked();
+        }
+    }
+
+    /// The body of a save; the caller holds `saving`.
+    fn save_locked(&self) {
         let Some(store) = &self.store else { return };
         if store.access() != Access::ReadWrite {
             return;
         }
-        let _saving = self.saving.lock().unwrap_or_else(|p| p.into_inner());
         // Cleared before encoding, so a change made while this save runs
         // marks the index dirty again for the next one.
         self.dirty.store(false, Ordering::SeqCst);
@@ -610,13 +624,6 @@ impl Engine {
             eprintln!("bydlak-engine: writing index cache: {e}");
         }
         self.fresh.saved(self.clock.now());
-    }
-
-    /// Saves if anything changed since the last save, for shutdown.
-    pub fn save_if_dirty(&self) {
-        if self.dirty.load(Ordering::SeqCst) && self.is_ready() {
-            self.save();
-        }
     }
 
     /// Re-checks the files of `paths` last checked more than [`COOLDOWN`]
