@@ -156,6 +156,43 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Rust crates in the engine
+
+The licence texts of the engine's Rust crates are not in this source file.
+The release workflow generates them with `cargo about generate --locked
+--fail` (configured by `engine/about.toml` and `engine/about.hbs`) and appends
+them to the copy of this file in each release tarball. That section covers
+every crate in the engine's normal dependency tree for the four release
+targets, including `tree-sitter` and the grammar crates below, whose generated
+C parsers and `tags.scm` queries the engine compiles in. A crate whose licence
+is not accepted in `engine/about.toml` fails the release.
+
+| Grammar crate | Version | Licence |
+|---|---|---|
+| tree-sitter-c-sharp | 0.24.0 | MIT |
+| tree-sitter-cmake | 0.7.6 | MIT |
+| tree-sitter-cpp | 0.23.4 | MIT |
+| tree-sitter-css | 0.25.0 | MIT |
+| tree-sitter-go | 0.25.0 | MIT |
+| tree-sitter-graphql | 0.3.0 | MIT |
+| tree-sitter-hcl | 1.1.0 | Apache-2.0 |
+| tree-sitter-html | 0.23.2 | MIT |
+| tree-sitter-java | 0.23.5 | MIT |
+| tree-sitter-javascript | 0.25.0 | MIT |
+| tree-sitter-json | 0.24.8 | MIT |
+| tree-sitter-make | 1.1.1 | MIT |
+| tree-sitter-md | 0.5.4 | MIT |
+| tree-sitter-proto | 0.6.1 | MIT |
+| tree-sitter-python | 0.25.0 | MIT |
+| tree-sitter-rust | 0.24.2 | MIT |
+| tree-sitter-toml-ng | 0.7.0 | MIT |
+| tree-sitter-typescript | 0.23.2 | MIT |
+| tree-sitter-yaml | 0.7.2 | MIT |
+
+`model2vec-rs` (MIT, The Minish Lab), which loads the models, declares its
+licence only as a file; `engine/about.toml` records it as MIT so the generated
+section includes it.
+
 ## Ported code
 
 ### Semble v0.9.1
@@ -166,7 +203,8 @@ fusion and query classification (`semble/search.py`), query boosts
 (`semble/ranking/penalties.py`), identifier splitting (`semble/tokens.py`)
 and lexical path enrichment (`semble/index/sparse.py`). The ported files are
 `engine/crates/engine/src/rank/fuse.rs`, `rank/rerank.rs` and `lexical/mod.rs`,
-each with an attribution comment. <https://github.com/MinishLab/semble>
+each with an attribution comment. `lexical/shimmer.rs` follows Semble's use of
+the shimmer model, including its query norm coefficient. <https://github.com/MinishLab/semble>
 
 ```
 MIT License
