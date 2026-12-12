@@ -540,6 +540,14 @@ export interface HostSettings {
   /** Stored LLM endpoint; edited through the provider panel (/api/llm),
    * carried here so the wholesale settings PUT round-trips it intact. */
   llm_base_url?: string;
+  /** Code intelligence switches: global indexing, per-folder overrides
+   * (keyed by the folder's settings key), and automatic help. */
+  code_intel?: {
+    enabled?: boolean;
+    all_folders?: boolean;
+    auto_assist?: boolean;
+    folders?: Record<string, boolean>;
+  };
 }
 
 /** Load the host preference file for the Settings panel. */
