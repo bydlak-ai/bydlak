@@ -278,8 +278,7 @@ func TestGrepByteAndLineTruncationNotices(t *testing.T) {
 			t.Fatalf("expected the byte-limit notice, got %q", got[max(0, len(got)-200):])
 		}
 
-		var got string
-		got = mustGrep(t, root, nativeOnly, GrepArgs{Pattern: "needle", Path: "long.txt"})
+		got := mustGrep(t, root, nativeOnly, GrepArgs{Pattern: "needle", Path: "long.txt"})
 		want := "long.txt:1: needle " + strings.Repeat("z", GrepMaxLineLength-len("needle ")) +
 			"... [truncated]\n\n[Some lines truncated to 500 chars. Use read tool to see full lines]"
 		if got != want {

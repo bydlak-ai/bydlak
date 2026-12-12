@@ -169,7 +169,7 @@ func unavailable(name string, st State) error {
 	if st.Reason != "" {
 		why += ": " + st.Reason
 	}
-	return fmt.Errorf("%s is unavailable (code index %s). Use grep, find and read instead.", name, why)
+	return fmt.Errorf("%s is unavailable (code index %s); use grep, find and read instead", name, why)
 }
 
 // scope resolves a tool's path argument for the engine. It refuses a path
@@ -209,7 +209,7 @@ func (t *tools) call(ctx context.Context, name string, args map[string]any) (Cal
 		if ctx.Err() != nil {
 			return CallResult{}, st, err
 		}
-		return CallResult{}, st, fmt.Errorf("%s failed: %v. Use grep, find and read instead.", name, err)
+		return CallResult{}, st, fmt.Errorf("%s failed: %v; use grep, find and read instead", name, err)
 	}
 	if res.IsError {
 		return CallResult{}, st, errors.New(strings.TrimSpace(res.Text))

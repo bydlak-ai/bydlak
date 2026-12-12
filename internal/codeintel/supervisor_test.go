@@ -47,8 +47,8 @@ func serveFakeEngine(modeFile string) {
 	mode := strings.TrimSpace(string(b))
 	if log := os.Getenv(fakeLogEnv); log != "" {
 		if f, err := os.OpenFile(log, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644); err == nil {
-			fmt.Fprintf(f, "%d %s\n", os.Getpid(), strings.Join(os.Args[1:], " "))
-			f.Close()
+			_, _ = fmt.Fprintf(f, "%d %s\n", os.Getpid(), strings.Join(os.Args[1:], " "))
+			_ = f.Close()
 		}
 	}
 	switch mode {

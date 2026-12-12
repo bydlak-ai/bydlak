@@ -126,7 +126,7 @@ func TestExtractReplacesMismatchByRename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer old.Close()
+	defer func() { _ = old.Close() }()
 	oldIno, _ := inode(t, final)
 
 	path, err := extract(context.Background(), base, b)

@@ -109,7 +109,12 @@ func TestIndexStatusRealEngine(t *testing.T) {
 func TestMCPRealEngine(t *testing.T) {
 	repo, _ := realFixture(t)
 	c, closeClient, done := mcpClient(t, repo)
-	defer func() { closeClient(); <-done }()
+	defer func() {
+		closeClient()
+		if err := <-done; err != nil {
+			t.Logf("mcp server: %v", err)
+		}
+	}()
 	tools, err := c.ListTools(t.Context())
 	if err != nil {
 		t.Fatal(err)
