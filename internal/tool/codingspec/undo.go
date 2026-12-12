@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/michalbe/bydlak/internal/core"
 	"github.com/michalbe/bydlak/internal/tool"
 )
 
@@ -36,7 +37,33 @@ type undoEntry struct {
 }
 
 func undoSpec(cp *checkpointer) tool.Spec {
-	return tool.NewSpec("undo", "Preview reversal of this session's recorded write/edit operations in one repository. Review the paths before applying with the returned token. Conflicts block the entire plan. Never resets the index or sweeps untracked files. Shell changes and old checkpoints without ownership records are not reverted.", false, cp.restore)
+	spec := tool.NewSpec("undo", "Preview reversal of this session's recorded write/edit operations in one repository. Review the paths before applying with the returned token. Conflicts block the entire plan. Never resets the index or sweeps untracked files. Shell changes and old checkpoints without ownership records are not reverted.", false, cp.restore)
+	// Undo's arguments name no file, so its footprint stays unbounded for
+	// scheduling. An apply token additionally reports the files its plan
+	// restores, which is how the ignore-file approval gate (KTD10) sees that
+	// an undo would rewrite an ignore file.
+	return tool.WithAccess(spec, func(a UndoArgs) core.AccessSet {
+		return core.AccessSet{Unknown: true, Writes: cp.planPaths(a.Apply)}
+	})
+}
+
+// planPaths reports the files the undo plan behind an apply token would
+// restore or remove: every journal entry of the repository whose current
+// token it is. Tokens are random and replaced on every recorded mutation, so
+// a token names exactly one plan; an empty, stale or unknown token reports
+// nothing (the handler refuses it as stale anyway).
+func (c *checkpointer) planPaths(token string) []string {
+	if token == "" {
+		return nil
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, j := range c.journal {
+		if j != nil && j.token == token {
+			return slices.Sorted(maps.Keys(j.entries))
+		}
+	}
+	return nil
 }
 
 func (c *checkpointer) indexEntry(ctx context.Context, repo, path string) (string, error) {
