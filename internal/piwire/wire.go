@@ -165,6 +165,18 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		RetryAttempts:  cfg.Config.RetryAttempts,
 		ExtraRuntimes:  extraRT,
 	}
+	// Code intelligence starts in the background and never blocks assembly.
+	// Its state now decides, once for the process, whether every session and
+	// delegated child gets the search tools and their guidance (KTD12).
+	codeIntel := startCodeIntel(cwd, prefs, cfg.Logger)
+	defer func() {
+		if !assembled {
+			codeIntel.Close()
+		}
+	}()
+	if codeintel.ToolsEnabled(codeIntel) {
+		piOpts.CodeIntel = codeIntel
+	}
 	var repo string
 	if capture != nil {
 		repo = repoUsageID(cwd)
@@ -321,7 +333,6 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	}
 	topEngine = eng
 
-	codeIntel := startCodeIntel(cwd, prefs, cfg.Logger)
 	cleanup := func() {
 		codeIntel.Close()
 		if theMind != nil {
@@ -335,6 +346,17 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		Engine: eng, Cleanup: cleanup, Settings: prefs, ModelCatalog: catalog, Skills: skills, CodeIntel: codeIntel,
 		store: cfg.Store, logger: cfg.Logger, approve: cfg.Approve, usage: capture, repo: repo,
 	}, nil
+}
+
+// StartCodeIntel is startCodeIntel for hosts that assemble their own toolset
+// (bydlak inspect): the user's index settings, read from the agent config
+// dir, decide whether the engine for cwd runs. The caller Closes it.
+func StartCodeIntel(cwd string, logger *slog.Logger) *codeintel.Supervisor {
+	var prefs *settings.Store
+	if dir := AgentConfigDir(); dir != "" {
+		prefs, _ = settings.Open(filepath.Join(dir, "settings.json"))
+	}
+	return startCodeIntel(cwd, prefs, logger)
 }
 
 // startCodeIntel starts the workspace's code intelligence engine in the
