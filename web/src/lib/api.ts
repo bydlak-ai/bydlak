@@ -1,5 +1,6 @@
 /** REST surface of the gateway: session history for the picker and replay. */
 
+import type { CodeIntelSettings } from "./codeintel";
 import type { Citation, ContentBlock, ToolCall } from "./types";
 
 export interface SessionSummary {
@@ -451,7 +452,7 @@ export async function writeFileBase64(path: string, base64: string): Promise<Fil
   return (await res.json()) as FileInfo;
 }
 
-async function errorText(res: Response, fallback: string): Promise<string> {
+export async function errorText(res: Response, fallback: string): Promise<string> {
   return (await res.text().catch(() => "")).trim() || fallback;
 }
 
@@ -542,12 +543,7 @@ export interface HostSettings {
   llm_base_url?: string;
   /** Code intelligence switches: global indexing, per-folder overrides
    * (keyed by the folder's settings key), and automatic help. */
-  code_intel?: {
-    enabled?: boolean;
-    all_folders?: boolean;
-    auto_assist?: boolean;
-    folders?: Record<string, boolean>;
-  };
+  code_intel?: CodeIntelSettings;
 }
 
 /** Load the host preference file for the Settings panel. */

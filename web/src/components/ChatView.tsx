@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AppWindow,
   Bell,
@@ -1979,7 +1979,8 @@ function HitList({ hits, hooks }: { hits: IndexHit[]; hooks?: TranscriptHooks })
 /** A search_code call: the summary line, then its hits with reasons. */
 function SearchCodeRow({ item, hooks }: { item: ToolTranscriptItem; hooks?: TranscriptHooks }) {
   const [open, setOpen] = useState(false);
-  const view = item.result && !item.result.IsError ? searchCallView(item.result) : null;
+  const result = item.result;
+  const view = useMemo(() => (result && !result.IsError ? searchCallView(result) : null), [result]);
   return (
     <div>
       <SummaryRow item={item} />
@@ -2018,7 +2019,8 @@ function SymbolRow({ item }: { item: ToolTranscriptItem }) {
 /** grep and find: the usual summary line; an automatic-help attachment
  *  shows beneath it in its own marked box, never as grep output. */
 function GrepRow({ item, hooks }: { item: ToolTranscriptItem; hooks?: TranscriptHooks }) {
-  const assist = item.result ? splitAssist(item.result).assist : undefined;
+  const result = item.result;
+  const assist = useMemo(() => (result ? splitAssist(result).assist : undefined), [result]);
   return (
     <div>
       <SummaryRow item={item} />
