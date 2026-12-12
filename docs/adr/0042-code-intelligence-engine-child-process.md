@@ -1,6 +1,6 @@
 # ADR-0042 — Code-intelligence engine as an embedded child process
 
-- Status: Proposed
+- Status: Accepted (2026-12-12)
 - Date: 2026-12-12
 - Scope: [code intelligence plan](../plans/2026-12-12-1406-feat-code-intelligence-plan.md) (R1–R4, R27)
 
@@ -44,3 +44,21 @@ Build the engine in Rust and run it as a **child process of Bydlak, shipped insi
 - Windows is not supported by this design: extracted helper executables are a known antivirus problem there.
 - Revisit if a pure-Go parser reaches near-native speed with maintained grammars, which would allow returning to one process.
 - Moves to Accepted when an engine skeleton is embedded, extracted, started, restarted after a crash and shut down cleanly on macOS and Linux release builds.
+
+## As built
+
+Accepted on 2026-12-12. The condition above holds: the tagged tests in `internal/codeintel` extract the embedded engine, start it, kill it and see it restarted, check that it exits when its stdin closes, and stop its process group on close. They run on Linux in CI and on macOS locally, and the release workflow runs the extraction test against the linux/amd64 release blob and smoke-starts each platform's engine. With the engine down, the search tools return a short error and the agent continues with grep, find and read.
+
+Where the build differs from the text above:
+
+- **Model weights are inside the engine executable**, not embedded separately in Go. The engine compiles them in with `include_bytes!`, so each Go binary embeds one zstd-compressed blob holding both. The weights are not committed: `scripts/fetch-models.sh` downloads them at build time from the Hugging Face revisions pinned in `engine/models.lock` and checks each file's SHA-256. Both models are embedded; the default lexical mode is BM25, and the shimmer model is used only with the engine's `--lexical shimmer` switch.
+- **Size.** The compressed darwin/arm64 blob, engine and both models, is about 15 MB. The engine links 19 grammar crates (TypeScript and TSX share one) instead of twelve.
+- **Linux engines are static musl binaries** (`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`), linked with `cargo-zigbuild` in CI, so they run on any glibc and on Alpine.
+- **macOS signing happens at build time.** The Rust linker ad-hoc signs Mach-O output; `scripts/build-engine.sh` verifies the signature and ad-hoc signs only if it is missing. Extraction never runs `codesign`.
+- **Extraction** goes to `<user cache>/bydlak/engine/<version>-<sha8>/bydlak-engine`. The override is `BYDLAK_ENGINE_DIR`. The file's hash is checked before every start, and a bad copy is replaced by a fresh file renamed over it.
+- **Protocol.** The lifecycle methods are `bydlak/hello` (protocol version 1; a mismatch puts the engine in the failed state), `bydlak/status` (polled every second), `bydlak/changed` and `bydlak/shutdown`.
+- **Restarts.** Backoff starts at 1 second and doubles to 30 seconds. Five crashes within five minutes put the engine in the failed state until the developer restarts it from the web UI or restarts Bydlak. The engine runs in its own process group, which is killed after a shutdown request and a short grace period.
+- **One engine per workspace per Bydlak process**, shared by every session and delegated child. Several processes on one workspace (a web host plus `bydlak search` or `bydlak mcp`) share the cache through a writer lock: the first engine writes it, the others run read-only.
+- **Builds without the engine.** Untagged builds compile a stub, so `go build ./...` and `go install` need no Rust toolchain. Such a binary reports code intelligence as off, "built without engine".
+- **Notices.** The release workflow generates the engine's Rust crate notices with `cargo about` and ships them, with `THIRD_PARTY_NOTICES.md`, in each release tarball. A crate with a licence outside the accepted list fails the release.
+- **Network.** CI fails if a networking crate enters the engine's dependency tree, and on Linux runs the engine in a network namespace under `strace` and fails on any network system call.
