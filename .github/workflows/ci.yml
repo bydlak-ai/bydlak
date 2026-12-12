@@ -26,6 +26,49 @@ jobs:
         # tests over behavior (see docs/10-testing.md).
         run: go test -race -cover ./...
 
+  engine:
+    # The Rust code intelligence engine, then the Go package that embeds it
+    # under -tags codeintel. The jobs above stay untagged and test the stub.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.x"
+          cache: true
+      - name: install rust toolchain
+        # Inside engine/, rustup installs the version rust-toolchain.toml pins.
+        working-directory: engine
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - name: fmt
+        working-directory: engine
+        run: cargo fmt --all --check
+      - name: clippy
+        working-directory: engine
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: test
+        working-directory: engine
+        run: cargo test --locked --workspace
+      - name: dependency audit (no networking crates)
+        run: ./scripts/check-engine-deps.sh
+      - name: install cargo-zigbuild
+        # Same static musl linker as the release workflow.
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          "$RUNNER_TEMP/zigbuild/bin/pip" install --quiet cargo-zigbuild
+          echo "$RUNNER_TEMP/zigbuild/bin" >>"$GITHUB_PATH"
+      - name: build host engine blob
+        run: make engine
+      - name: go vet + test with engine
+        run: |
+          go vet -tags codeintel ./internal/codeintel/...
+          go test -race -tags codeintel ./internal/codeintel/...
+      - name: tagged bydlak builds
+        run: go build -tags codeintel ./cmd/bydlak
+
   web-dist:
     # web/dist is committed because go:embed bakes it into the binary (and
     # `go install @main` has no Node). This job rebuilds it from web/src with
