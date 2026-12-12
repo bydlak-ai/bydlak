@@ -220,7 +220,12 @@ func TestAssistCapsTokens(t *testing.T) {
 		}
 	}
 	b.WriteString("</repository-data>")
-	f.fb.reply["search_code"] = CallResult{Text: b.String()}
+	var hits []map[string]any
+	for i := 1; i <= 3; i++ {
+		hits = append(hits, map[string]any{"path": "a.go", "start_line": i * 100, "end_line": i*100 + 20, "lines": 8})
+	}
+	meta, _ := json.Marshal(map[string]any{"bydlak/search": map[string]any{"hits": hits}})
+	f.fb.reply["search_code"] = CallResult{Text: b.String(), Meta: meta}
 	res := f.run(turn("s", 1), "grep", map[string]any{"pattern": "rate limiter"})
 	_, block := attachment(res.Content)
 	if block == "" || estimateTokens(block) > AssistBudget {

@@ -339,7 +339,7 @@ func (a *assist) help(ctx context.Context, call core.ToolCall, res core.ToolResu
 	if !ok {
 		return res
 	}
-	text, _ := filterSearch(out.Text, a.t.hitFilter(st.Root))
+	text, _ := filterSearch(out.Text, out.Meta, a.t.hitFilter(st.Root))
 	fence, hits := parseHits(text)
 	if fence == "" || len(hits) == 0 {
 		return res
