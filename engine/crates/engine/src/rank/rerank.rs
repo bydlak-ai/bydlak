@@ -7,6 +7,7 @@
 //! and names, and has its own test below. Python's lookbehind
 //! `(?<=\s)` becomes a consumed `\s`, which matches the same chunks.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::OnceLock;
@@ -248,11 +249,20 @@ pub fn chunk_defines_symbol(content: &str, name: &str) -> bool {
 
 /// Rule: `_stem_matches`: exact, snake_case-normalized or plural.
 pub fn stem_matches(stem: &str, name: &str) -> bool {
-    let norm = stem.replace('_', "");
+    let norm = without_underscores(stem);
     stem == name
         || norm == name
         || stem.trim_end_matches('s') == name
         || norm.trim_end_matches('s') == name
+}
+
+/// `s` with every `_` removed, allocating only when there is one.
+fn without_underscores(s: &str) -> Cow<'_, str> {
+    if s.contains('_') {
+        Cow::Owned(s.replace('_', ""))
+    } else {
+        Cow::Borrowed(s)
+    }
 }
 
 fn file_stem(path: &str) -> String {
@@ -312,8 +322,19 @@ fn boost_definitions(
             why.entry(id).or_default().definition_boost += t;
         }
     }
+    // `all` is grouped by path, so the stem test runs once per file.
+    let mut last: Option<(&str, bool)> = None;
     for &id in all {
-        if !stem_ok(&file_stem(corpus.path(id))) || scores.contains(id) {
+        let path = corpus.path(id);
+        let ok = match last {
+            Some((p, ok)) if p == path => ok,
+            _ => {
+                let ok = stem_ok(&file_stem(path));
+                last = Some((path, ok));
+                ok
+            }
+        };
+        if !ok || scores.contains(id) {
             continue;
         }
         let t = defs.tier(corpus.path(id), corpus.content(id), unit);
@@ -368,12 +389,12 @@ fn boost_embedded_symbols(
     let unit = max_score * DEFINITION_BOOST_MULTIPLIER * EMBEDDED_SYMBOL_BOOST_SCALE;
     let lowers: Vec<String> = names.iter().map(|n| n.to_lowercase()).collect();
     let stem_ok = |stem: &str| {
-        let norm = stem.replace('_', "");
+        let norm = without_underscores(stem);
         lowers.iter().any(|s| {
             stem == s
                 || norm == *s
                 || (stem.len() >= EMBEDDED_STEM_MIN_LEN && s.starts_with(stem))
-                || (norm.len() >= EMBEDDED_STEM_MIN_LEN && s.starts_with(&norm))
+                || (norm.len() >= EMBEDDED_STEM_MIN_LEN && s.starts_with(&*norm))
         })
     };
     boost_definitions(scores, &Defs::new(names), unit, all, corpus, why, stem_ok);
