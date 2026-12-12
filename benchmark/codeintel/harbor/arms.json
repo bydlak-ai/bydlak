@@ -1,0 +1,42 @@
+{
+ "comment": "The three Bydlak arms (R31). Every arm shares the one model block (R33); arms differ only in the code_intel settings written to the run's own HOME. The model pin is a proposal until the maintainer approves the run matrix (benchmark/coding/PROTOCOL.md).",
+ "bydlak": {
+  "release": "v0.0.0-unpinned",
+  "repo": "michalbe/bydlak"
+ },
+ "model": {
+  "provider": "anthropic",
+  "model": "claude-opus-5-5",
+  "reasoning": "medium",
+  "llm_retries": 2,
+  "wall_seconds": 1800,
+  "spend_cap_usd": 5.0
+ },
+ "arms": {
+  "engine-off": {
+   "description": "Code intelligence off: no index, no search tools, no automatic help.",
+   "code_intel": {
+    "enabled": false,
+    "auto_assist": false
+   }
+  },
+  "tools-only": {
+   "description": "Index and search tools (search_code, outline, find_symbol); automatic help off.",
+   "code_intel": {
+    "enabled": true,
+    "auto_assist": false
+   }
+  },
+  "tools-assist": {
+   "description": "Search tools plus automatic help on exploratory grep and find.",
+   "code_intel": {
+    "enabled": true,
+    "auto_assist": true
+   }
+  }
+ },
+ "setup": {
+  "index_wait_seconds": 300,
+  "comment": "Arms with the engine on wait for the index before the agent starts (bydlak index status --wait), so every task starts from a ready index; the wait is recorded as index_seconds, outside wall_seconds."
+ }
+}
