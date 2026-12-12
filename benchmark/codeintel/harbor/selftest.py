@@ -47,9 +47,17 @@ FAKE_BYDLAK = textwrap.dedent("""\
     """)
 
 
+
+def anthropic_arms():
+    """The committed arms with the model block the stand-in agent speaks
+    (Anthropic), so the tests don't depend on the pinned provider."""
+    cfg = agent.load_arms()
+    cfg["model"] = dict(cfg["model"], provider="anthropic", model="claude-opus-5-5")
+    return cfg
+
 class ArmConfigTest(unittest.TestCase):
     def setUp(self):
-        self.cfg = agent.load_arms()
+        self.cfg = anthropic_arms()
 
     def test_arm_settings(self):
         self.assertEqual(agent.arm_settings(self.cfg, "engine-off"), {"code_intel": {"enabled": False, "auto_assist": False}})
@@ -148,7 +156,7 @@ class EndToEndTest(unittest.TestCase):
                 fake.chmod(0o755)
                 repo = d / "repo"
                 repo.mkdir()
-                cfg = agent.load_arms()
+                cfg = anthropic_arms()
                 prices = metering.load_prices(ROOT / "proxy" / "fixtures" / "prices-test.json")
                 info = agent.resolve_binary(str(fake), None)[1]
                 rec = agent.run_with_proxy(cfg, "tools-assist", info, repo, "Where is the retry delay?", d / "run",
