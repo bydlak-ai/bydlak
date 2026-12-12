@@ -1,9 +1,9 @@
 //! Line chunks: the fallback for text without a grammar (R11), and for any
 //! piece no syntax boundary could split.
 
-use super::{Chunk, LineIndex, TARGET};
+use super::{Chunk, LineIndex, target};
 
-/// Cuts a whole file into runs of lines of about [`TARGET`] bytes.
+/// Cuts a whole file into runs of lines of about [`target`] bytes.
 pub fn chunk(src: &str) -> Vec<Chunk> {
     let idx = LineIndex::new(src);
     if idx.len() == 0 {
@@ -13,7 +13,7 @@ pub fn chunk(src: &str) -> Vec<Chunk> {
 }
 
 /// Cuts 0-based lines `first..=last` into contiguous runs of about
-/// [`TARGET`] bytes, each at least one line. Runs of blank lines only are
+/// [`target`] bytes, each at least one line. Runs of blank lines only are
 /// dropped.
 pub(crate) fn split(idx: &LineIndex, first: usize, last: usize, label: &str) -> Vec<Chunk> {
     let mut out = Vec::new();
@@ -21,7 +21,7 @@ pub(crate) fn split(idx: &LineIndex, first: usize, last: usize, label: &str) -> 
     let mut size = 0;
     for i in first..=last {
         let len = idx.line(i).len() + 1;
-        if i > start && size + len > TARGET {
+        if i > start && size + len > target() {
             push(&mut out, idx, start, i - 1, label);
             start = i;
             size = 0;
