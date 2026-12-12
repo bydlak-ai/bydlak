@@ -544,6 +544,39 @@ fn listing(dir: &Path) -> Vec<(String, u64, SystemTime)> {
 }
 
 #[test]
+fn concurrent_saves_leave_a_whole_cache() {
+    let ws = copy_tree(&parity_corpus());
+    let cache_dir = tempfile::tempdir().unwrap();
+    let c = cache_dir.path().join("ws");
+    let first = with_cache(ws.path(), &c);
+    let chunks = first.status()["chunks"].clone();
+    // The periodic, end-of-index and shutdown saves can overlap.
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                for _ in 0..3 {
+                    first.save();
+                }
+            });
+        }
+    });
+    drop(first);
+    let names: Vec<String> = listing(&c).into_iter().map(|(n, _, _)| n).collect();
+    assert!(
+        !names.iter().any(|n| n.contains(".tmp.")),
+        "temporary files left behind: {names:?}"
+    );
+
+    let warm = with_cache(ws.path(), &c);
+    assert_eq!(
+        warm.embedded(),
+        0,
+        "the cache written by overlapping saves was not used"
+    );
+    assert_eq!(warm.status()["chunks"], chunks);
+}
+
+#[test]
 fn read_only_cache_mode_writes_nothing() {
     let ws = copy_tree(&other_corpus());
     let cache_dir = tempfile::tempdir().unwrap();

@@ -22,6 +22,7 @@
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
@@ -198,9 +199,11 @@ impl Store {
     }
 
     fn write(&self, bytes: &[u8]) -> io::Result<()> {
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let seq = SEQ.fetch_add(1, Ordering::Relaxed);
         let tmp = self
             .dir
-            .join(format!("{DATA_FILE}.tmp.{}", std::process::id()));
+            .join(format!("{DATA_FILE}.tmp.{}.{seq}", std::process::id()));
         let mut f = File::create(&tmp)?;
         f.write_all(bytes)?;
         f.sync_all()?;

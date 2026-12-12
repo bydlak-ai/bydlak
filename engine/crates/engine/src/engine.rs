@@ -85,6 +85,9 @@ pub struct Engine {
     floors: Floors,
     index: RwLock<Index>,
     update: Mutex<()>,
+    /// Held for a whole save, so the periodic, end-of-index and shutdown
+    /// saves never write the cache file at the same time.
+    saving: Mutex<()>,
     vecs: Mutex<HashMap<u128, Arc<[f32]>>>,
     progress: Mutex<Progress>,
     fresh: Fresh,
@@ -163,6 +166,7 @@ impl Engine {
             clock: opts.clock,
             store,
             embedded: AtomicU64::new(0),
+            saving: Mutex::new(()),
             dirty: AtomicBool::new(false),
             checked: Mutex::new(HashMap::new()),
             skipped: Mutex::new(HashMap::new()),
@@ -595,11 +599,15 @@ impl Engine {
         if store.access() != Access::ReadWrite {
             return;
         }
+        let _saving = self.saving.lock().unwrap_or_else(|p| p.into_inner());
+        // Cleared before encoding, so a change made while this save runs
+        // marks the index dirty again for the next one.
+        self.dirty.store(false, Ordering::SeqCst);
         // Encoded under the read lock, written after it.
         let encoded = self.read_index().encode(embed::dim());
-        match store.save_encoded(encoded) {
-            Ok(()) => self.dirty.store(false, Ordering::SeqCst),
-            Err(e) => eprintln!("bydlak-engine: writing index cache: {e}"),
+        if let Err(e) = store.save_encoded(encoded) {
+            self.dirty.store(true, Ordering::SeqCst);
+            eprintln!("bydlak-engine: writing index cache: {e}");
         }
         self.fresh.saved(self.clock.now());
     }
