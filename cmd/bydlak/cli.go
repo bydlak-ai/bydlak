@@ -125,6 +125,17 @@ func dispatch(args []string) error {
 			return runUpgrade(rest[0], rest[1:])
 		case "changelog":
 			return runChangelog(rest[1:])
+		case "search":
+			ctx, stop := interruptible()
+			defer stop()
+			return runSearch(ctx, os.Stdout, cfg.workspace, rest[1:])
+		case "index":
+			ctx, stop := interruptible()
+			defer stop()
+			return runIndex(ctx, os.Stdout, cfg.workspace, piwire.AgentConfigDir(), rest[1:])
+		case "mcp":
+			// stdout carries the protocol; logs go to stderr.
+			return runMCP(context.Background(), cfg.workspace, os.Stdin, os.Stdout, rest[1:])
 		default:
 			return fmt.Errorf("unknown command %q", rest[0])
 		}
@@ -195,7 +206,7 @@ func isDirArg(s string) bool {
 
 func isCommand(s string) bool {
 	switch s {
-	case "evidence", "usage", "inspect", "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog", "skills":
+	case "evidence", "usage", "inspect", "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog", "skills", "search", "index", "mcp":
 		return true
 	default:
 		return false
@@ -349,6 +360,15 @@ func printCommandHelp(w io.Writer, args []string) {
 	case "changelog":
 		printSection(w, "Usage:", "  bydlak changelog [version]")
 		printSection(w, "Print a release's notes (the latest by default, or a specific tag like v0.1.1). Fetched from GitHub releases — what changed, since the binary carries no local changelog.", "")
+	case "search":
+		printSection(w, "Usage:", "  "+searchSyntax)
+		printSection(w, "Search the workspace's code index with the ranking the agent's search_code gets, and print its result (or JSON hits with --json). Waits up to --wait (default 10s) for indexing to finish, then answers with what is indexed. Agent-ignore files apply as they do to the agent.", "")
+	case "index":
+		printSection(w, "Usage:", "  "+indexSyntax)
+		printSection(w, "Show the workspace's code index status, delete its cache (--all: every workspace's), or turn indexing on or off for this folder in your user settings. purge refuses a cache a running Bydlak is writing unless --force.", "")
+	case "mcp":
+		printSection(w, "Usage:", "  "+mcpSyntax)
+		printSection(w, "Serve search_code, outline and find_symbol for the current directory's code index over MCP on stdio, for other agent harnesses. Search only: no tool writes or runs commands, and agent-ignore files apply.", "")
 	case "ls":
 		printSection(w, "Usage:", "  bydlak ls")
 		printSection(w, "List resumable chat sessions from the local store.", "")
@@ -406,6 +426,9 @@ func printUsage(w io.Writer) {
 		{"update", "Install the latest release"},
 		{"upgrade", "Update the running bydlak in place (source, latest release, or --from a supplied binary); hot-swaps at idle"},
 		{"changelog", "Show a release's notes (latest or a given version)"},
+		{"search <query>", "Search the code index, ranked as the agent's search_code (--json, --budget, --path)"},
+		{"index <command>", "Code index: status, purge [--all], on, off"},
+		{"mcp", "Serve the code search tools over MCP on stdio for other harnesses"},
 		{"ls", "List resumable chat sessions"},
 		{"usage [options]", "Report global usage across workspaces (JSON)"},
 		{"skills [command]", "Manage explicitly installed local Git skills"},
