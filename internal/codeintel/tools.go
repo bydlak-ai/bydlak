@@ -34,6 +34,40 @@ func ToolsEnabled(b Backend) bool {
 	return b != nil && b.State().Phase != PhaseOff
 }
 
+// Covers reports whether dir lies inside the workspace b indexes. A toolset
+// rooted elsewhere, such as a delegated child granted another repo, must not
+// get tools that would search the wrong code.
+func Covers(b Backend, dir string) bool {
+	if b == nil {
+		return false
+	}
+	root := b.State().Root
+	if root == "" {
+		return false
+	}
+	rel, err := filepath.Rel(resolveDir(root), resolveDir(dir))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+func resolveDir(dir string) string {
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
+	dir = filepath.Clean(dir)
+	// Resolve the longest existing prefix, so a directory not created yet
+	// still compares equal under symlinked parents (macOS /var → /private/var).
+	rest := ""
+	for p := dir; ; p = filepath.Dir(p) {
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(real, rest)
+		}
+		if filepath.Dir(p) == p {
+			return dir
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+	}
+}
+
 // PathCheck refuses a path that agent-ignore files block, with the guard's
 // "excluded by" error; nil means allowed. display is the path as the caller
 // spelled it, abs its absolute form.

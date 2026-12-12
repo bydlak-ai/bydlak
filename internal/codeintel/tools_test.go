@@ -341,3 +341,40 @@ func TestPromptInfosNameTheTools(t *testing.T) {
 		}
 	}
 }
+
+func TestCovers(t *testing.T) {
+	base := t.TempDir()
+	root := filepath.Join(base, "repo")
+	for _, d := range []string{"repo/sub", "repo-other", "elsewhere"} {
+		if err := os.MkdirAll(filepath.Join(base, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(root, filepath.Join(base, "link")); err != nil {
+		t.Fatal(err)
+	}
+	b := coversBackend{root: root}
+	for dir, want := range map[string]bool{
+		root:                               true,
+		filepath.Join(root, "sub"):         true,
+		filepath.Join(base, "link", "sub"): true,
+		filepath.Join(base, "repo-other"):  false,
+		filepath.Join(base, "elsewhere"):   false,
+		base:                               false,
+	} {
+		if got := Covers(b, dir); got != want {
+			t.Errorf("Covers(%s) = %v, want %v", dir, got, want)
+		}
+	}
+	if Covers(nil, root) || Covers(coversBackend{}, root) {
+		t.Error("Covers without a backend or root must be false")
+	}
+}
+
+type coversBackend struct{ root string }
+
+func (c coversBackend) State() State { return State{Phase: PhaseReady, Root: c.root} }
+func (coversBackend) CallResult(context.Context, string, any) (CallResult, error) {
+	return CallResult{}, nil
+}
+func (coversBackend) Changed(context.Context, []string, bool) error { return nil }

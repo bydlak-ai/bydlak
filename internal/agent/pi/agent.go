@@ -139,24 +139,30 @@ func (o Options) DistillerModel() string {
 // granted a different repo (Grant.Env.Path) genuinely operates there.
 func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports.ToolRuntime, error) {
 	var rt ports.ToolRuntime
+	// The index covers one workspace: a toolset rooted outside it (a child
+	// granted another repo) gets no search tools and sends no change notices.
+	ci := o.CodeIntel
+	if ci != nil && !codeintel.Covers(ci, root) {
+		ci = nil
+	}
 	var changes codingspec.ChangeNotifier
-	if o.CodeIntel != nil {
-		changes = o.CodeIntel
+	if ci != nil {
+		changes = ci
 	}
 	reg, err := coding.NewRuntimeWith(root, changes)
 	if err != nil {
 		return engine.Config{}, nil, err
 	}
 	rt = reg
-	infos := codingspec.PromptInfosFor(o.CodeIntel != nil)
+	infos := codingspec.PromptInfosFor(ci != nil)
 	// Subsystem tools (search, plan, notify) join one extras registry so the
 	// toolset is composed once however many subsystems are wired.
 	extras := tool.New()
-	if o.CodeIntel != nil {
+	if ci != nil {
 		// Hits are re-filtered through this root's agent-ignore guard, so a
 		// file ignored after it was indexed never reaches the agent.
 		opts := codeintel.ToolOptions{Root: root, Check: codingspec.AgentIgnoreCheck(root)}
-		if err := codeintel.RegisterTools(extras, o.CodeIntel, opts); err != nil {
+		if err := codeintel.RegisterTools(extras, ci, opts); err != nil {
 			return engine.Config{}, nil, err
 		}
 		for _, p := range codeintel.PromptInfos() {
