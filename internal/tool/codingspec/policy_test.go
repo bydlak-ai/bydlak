@@ -99,6 +99,27 @@ func TestPolicyReadRefusesBlockedByEveryRoute(t *testing.T) {
 	}
 }
 
+func TestPolicyToolsRootedInRepoSubdirectory(t *testing.T) {
+	repo := newPolicyFixture(t)
+	writeFixture(t, repo, map[string]string{
+		".agentignore":     "app/private/\n",
+		"app/private/k.go": "package private // needle-private\n",
+		"app/main.go":      "package main // needle-main\n",
+	})
+	root := filepath.Join(repo, "app")
+	_, err := invokeSpec(t, readSpec(root, newReadLedger()), ReadArgs{Path: "private/k.go"})
+	wantExcluded(t, "read private/k.go", err, `excluded by .agentignore (rule "app/private/")`)
+	out, err := invokeSpec(t, lsSpec(root), LsArgs{})
+	if err != nil || out != "main.go" {
+		t.Fatalf("ls app = %q, %v", out, err)
+	}
+	for _, native := range []bool{true, false} {
+		if got := mustGrep(t, root, native, GrepArgs{Pattern: "needle"}); strings.Contains(got, "needle-private") || !strings.Contains(got, "needle-main") {
+			t.Fatalf("grep (native=%v) from app:\n%s", native, got)
+		}
+	}
+}
+
 func TestPolicyLs(t *testing.T) {
 	root := newPolicyFixture(t)
 	ls := lsSpec(root)

@@ -137,6 +137,9 @@ func (d Decision) Source() string {
 // safe for concurrent use.
 type Policy struct {
 	root string
+	// top is the outermost directory whose ignore files apply inside the
+	// workspace: the enclosing git work tree's root, or root outside git.
+	top string
 
 	mu    sync.Mutex
 	cache map[string]*dirRules
@@ -179,7 +182,12 @@ func excludedBy(scopes []scope, abs string, isDir bool) (ignorefile.Rule, bool) 
 
 // NewPolicy returns a policy for the workspace rooted at root.
 func NewPolicy(root string) *Policy {
-	return &Policy{root: canonical(root), cache: map[string]*dirRules{}}
+	root = canonical(root)
+	top := root
+	if t, ok := gitToplevel(root); ok {
+		top = t
+	}
+	return &Policy{root: root, top: top, cache: map[string]*dirRules{}}
 }
 
 // Root returns the canonical workspace root.
@@ -284,18 +292,19 @@ func (p *Policy) walk(abs string, isDir, blockOnly bool) Decision {
 // topFor returns the outermost directory whose ignore files apply to abs.
 func (p *Policy) topFor(abs string) string {
 	if abs == p.root {
-		return p.root
+		return p.top
 	}
 	return p.TopDir(filepath.Dir(abs))
 }
 
 // TopDir returns the outermost directory whose ignore files apply to entries
-// of the canonical directory dir: the workspace root when dir is it or lies
-// under it, otherwise the nearest enclosing directory (dir included) holding
-// a .git entry, otherwise dir itself.
+// of the canonical directory dir: the root of the git work tree enclosing the
+// workspace (or the workspace root outside git) when dir is the workspace
+// root or lies under it, otherwise the nearest enclosing directory (dir
+// included) holding a .git entry, otherwise dir itself.
 func (p *Policy) TopDir(dir string) string {
 	if dir == p.root || strings.HasPrefix(dir, strings.TrimSuffix(p.root, string(filepath.Separator))+string(filepath.Separator)) {
-		return p.root
+		return p.top
 	}
 	for d := dir; ; {
 		if _, err := os.Stat(filepath.Join(d, ".git")); err == nil {
