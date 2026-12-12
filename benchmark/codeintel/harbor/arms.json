@@ -1,16 +1,16 @@
 {
- "comment": "The three Bydlak arms (R31). Every arm shares the one model block (R33); arms differ only in the code_intel settings written to the run's own HOME. The model pin is a proposal until the maintainer approves the run matrix (benchmark/coding/PROTOCOL.md).",
+ "comment": "The three Bydlak arms (R31). Every arm shares the one model block (R33); arms differ only in the code_intel settings written to the run's own HOME. Pinned by the maintainer for the first agent pilot.",
  "bydlak": {
-  "release": "v0.0.0-unpinned",
+  "release": "v0.0.1",
   "repo": "michalbe/bydlak"
  },
  "model": {
-  "provider": "anthropic",
-  "model": "claude-opus-5-5",
+  "provider": "openai",
+  "model": "gpt-6.2-sol",
   "reasoning": "medium",
   "llm_retries": 2,
   "wall_seconds": 1800,
-  "spend_cap_usd": 5.0
+  "spend_cap_usd": 10.0
  },
  "arms": {
   "engine-off": {
