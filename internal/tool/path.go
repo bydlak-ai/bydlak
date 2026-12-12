@@ -9,11 +9,17 @@ import (
 // paths join to base (the session's working directory), absolute paths are
 // taken as given, and "../" traverses up like a shell. The working directory is
 // where an agent starts, not a wall. bydlak agents reach anything the user
-// running bydlak can, because a human is watching and git is the net. There is
-// deliberately no confinement here: if a host ever truly needs a jailed agent
-// (an untrusted backend, an unattended fleet), that is OS-level isolation, such as a
-// container or a dedicated user — not a path-string check. An empty base means
-// the current directory.
+// running bydlak can, because a human is watching and git is the net.
+//
+// Resolve itself confines nothing, and no confinement remains the rule with
+// one exception (ADR-0043): paths matched by an agent-ignore file
+// (.agentignore, .cursorignore, ...) are refused or skipped by bydlak's own
+// file tools, which check the canonical ResourceKey path so absolute, "../"
+// and symlinked spellings reach the same decision (codingspec/guard.go).
+// bash is not confined, ignore files included. If a host ever truly needs a
+// jailed agent (an untrusted backend, an unattended fleet), that is OS-level
+// isolation, such as a container or a dedicated user — not a path-string
+// check. An empty base means the current directory.
 func Resolve(base, rel string) (string, error) {
 	if base == "" {
 		base = "."
