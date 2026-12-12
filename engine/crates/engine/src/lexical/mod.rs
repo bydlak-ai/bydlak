@@ -13,6 +13,8 @@ pub mod shimmer;
 use std::collections::HashMap;
 use std::path::Path;
 
+use rayon::prelude::*;
+
 pub use bm25::Bm25;
 pub use shimmer::Shimmer;
 
@@ -70,6 +72,27 @@ impl Lexical {
         }
     }
 
+    /// Indexes documents prepared by [`prepare`], under `ids` in order.
+    /// Ids must be new; a later duplicate replaces an earlier one. Only the
+    /// merge into the vocabulary and postings happens here.
+    pub fn add_prepared(&mut self, ids: &[u32], docs: Docs) {
+        match (self, docs) {
+            (Lexical::Bm25(b), Docs::Bm25(docs)) => {
+                for (&id, d) in ids.iter().zip(docs) {
+                    b.add_doc(id, d);
+                }
+            }
+            (Lexical::Shimmer(s), Docs::Shimmer(Some(docs))) => {
+                for (&id, d) in ids.iter().zip(docs) {
+                    s.add_doc(id, d);
+                }
+            }
+            // The model failed: as with `add`, nothing is indexed.
+            (Lexical::Shimmer(_), Docs::Shimmer(None)) => {}
+            (l, d) => debug_assert!(false, "{:?} docs for a {:?} index", d.mode(), l.mode()),
+        }
+    }
+
     pub fn remove(&mut self, id: u32) {
         match self {
             Lexical::Bm25(b) => b.remove(id),
@@ -93,6 +116,37 @@ impl Lexical {
         match self {
             Lexical::Bm25(b) => b.scores(query),
             Lexical::Shimmer(s) => s.scores(query),
+        }
+    }
+}
+
+/// Documents tokenized or encoded for one scorer, in insertion order, ready
+/// for [`Lexical::add_prepared`].
+pub enum Docs {
+    Bm25(Vec<bm25::Doc>),
+    /// `None` when the sparse model failed on the batch.
+    Shimmer(Option<Vec<shimmer::Doc>>),
+}
+
+impl Docs {
+    pub fn mode(&self) -> Mode {
+        match self {
+            Docs::Bm25(_) => Mode::Bm25,
+            Docs::Shimmer(_) => Mode::Shimmer,
+        }
+    }
+}
+
+/// Prepares (enriched) texts for a `mode` index without touching it, so
+/// the work can run before the index lock is taken. BM25 tokenizes each
+/// text in parallel; Shimmer encodes them all in one model batch, as
+/// [`Lexical::add`] would.
+pub fn prepare(mode: Mode, texts: &[String]) -> Docs {
+    match mode {
+        Mode::Bm25 => Docs::Bm25(texts.par_iter().map(|t| bm25::Doc::new(t)).collect()),
+        Mode::Shimmer => {
+            let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+            Docs::Shimmer(shimmer::encode(&texts))
         }
     }
 }

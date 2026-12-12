@@ -185,12 +185,24 @@ impl Store {
         if self.access != Access::ReadWrite {
             return Ok(());
         }
-        let bytes = encode(snap, &self.model, &self.root);
+        self.write(&encode(snap, &self.model, &self.root))
+    }
+
+    /// Finishes an encoded payload and writes it, as [`Store::save`] does a
+    /// snapshot. A no-op in read-only mode.
+    pub fn save_encoded(&self, e: Encoder) -> io::Result<()> {
+        if self.access != Access::ReadWrite {
+            return Ok(());
+        }
+        self.write(&e.finish(&self.model, &self.root, unix_now()))
+    }
+
+    fn write(&self, bytes: &[u8]) -> io::Result<()> {
         let tmp = self
             .dir
             .join(format!("{DATA_FILE}.tmp.{}", std::process::id()));
         let mut f = File::create(&tmp)?;
-        f.write_all(&bytes)?;
+        f.write_all(bytes)?;
         f.sync_all()?;
         drop(f);
         fs::rename(&tmp, self.dir.join(DATA_FILE))
@@ -214,64 +226,151 @@ fn checksum(b: &[u8]) -> String {
 
 /// Serializes a snapshot into the `index.bin` layout.
 pub fn encode(snap: &Snapshot, model: &str, root: &str) -> Vec<u8> {
-    let mut p = Vec::new();
-    put_u64(&mut p, snap.files.len() as u64);
+    encode_at(snap, model, root, unix_now())
+}
+
+/// [`encode`] with a given save time, the only input besides the snapshot
+/// that the bytes depend on.
+pub fn encode_at(snap: &Snapshot, model: &str, root: &str, saved_at: u64) -> Vec<u8> {
+    let mut e = Encoder::new(snap.files.len());
     for f in &snap.files {
-        put_str(&mut p, &f.path);
-        put_str(&mut p, &f.lang);
-        put_u64(&mut p, f.mtime_ns);
-        put_u64(&mut p, f.size);
-        put_u64(&mut p, u64::from(f.skipped_secrets));
-        put_u64(&mut p, f.chunks.len() as u64);
+        e.file(
+            &f.path,
+            &f.lang,
+            f.mtime_ns,
+            f.size,
+            f.skipped_secrets,
+            f.chunks.len(),
+        );
         for c in &f.chunks {
-            put_u64(&mut p, c.start_line as u64);
-            put_u64(&mut p, c.end_line as u64);
-            put_str(&mut p, &c.label);
-            put_str(&mut p, &c.text);
-            p.extend_from_slice(&c.hash.to_le_bytes());
+            e.chunk(c.start_line, c.end_line, &c.label, &c.text, c.hash);
         }
-        put_u64(&mut p, f.symbols.len() as u64);
-        for s in &f.symbols {
-            put_str(&mut p, &s.name);
-            put_str(&mut p, &s.kind);
+        e.symbols(&f.symbols);
+    }
+    e.vectors(snap.dim, snap.vectors.len());
+    for (h, v) in &snap.vectors {
+        e.vector(*h, v);
+    }
+    e.finish(model, root, saved_at)
+}
+
+/// Writes the `index.bin` payload record by record, so it can be built
+/// from borrowed data without a [`Snapshot`]. Calls must follow the layout:
+/// [`Encoder::new`] with the file count, then per file [`Encoder::file`],
+/// its chunks and [`Encoder::symbols`], then [`Encoder::vectors`] and each
+/// vector, then [`Encoder::finish`].
+pub struct Encoder {
+    p: Vec<u8>,
+    files: usize,
+    dim: usize,
+    vectors: usize,
+}
+
+impl Encoder {
+    pub fn new(files: usize) -> Encoder {
+        let mut p = Vec::new();
+        put_u64(&mut p, files as u64);
+        Encoder {
+            p,
+            files,
+            dim: 0,
+            vectors: 0,
+        }
+    }
+
+    /// A file record's header; `chunks` chunk records follow.
+    pub fn file(
+        &mut self,
+        path: &str,
+        lang: &str,
+        mtime_ns: u64,
+        size: u64,
+        skipped_secrets: u32,
+        chunks: usize,
+    ) {
+        let p = &mut self.p;
+        put_str(p, path);
+        put_str(p, lang);
+        put_u64(p, mtime_ns);
+        put_u64(p, size);
+        put_u64(p, u64::from(skipped_secrets));
+        put_u64(p, chunks as u64);
+    }
+
+    pub fn chunk(
+        &mut self,
+        start_line: usize,
+        end_line: usize,
+        label: &str,
+        text: &str,
+        hash: u128,
+    ) {
+        let p = &mut self.p;
+        put_u64(p, start_line as u64);
+        put_u64(p, end_line as u64);
+        put_str(p, label);
+        put_str(p, text);
+        p.extend_from_slice(&hash.to_le_bytes());
+    }
+
+    /// The file's symbols, ending its record.
+    pub fn symbols(&mut self, symbols: &[Symbol]) {
+        let p = &mut self.p;
+        put_u64(p, symbols.len() as u64);
+        for s in symbols {
+            put_str(p, &s.name);
+            put_str(p, &s.kind);
             match &s.container {
                 Some(c) => {
                     p.push(1);
-                    put_str(&mut p, c);
+                    put_str(p, c);
                 }
                 None => p.push(0),
             }
             for n in [s.start_line, s.end_line, s.start_byte, s.end_byte] {
-                put_u64(&mut p, n as u64);
+                put_u64(p, n as u64);
             }
         }
     }
-    put_u64(&mut p, snap.dim as u64);
-    put_u64(&mut p, snap.vectors.len() as u64);
-    for (h, v) in &snap.vectors {
-        p.extend_from_slice(&h.to_le_bytes());
-        for x in v.iter().take(snap.dim) {
-            p.extend_from_slice(&x.to_le_bytes());
+
+    /// The embedding table's header; `count` vectors follow.
+    pub fn vectors(&mut self, dim: usize, count: usize) {
+        self.dim = dim;
+        self.vectors = count;
+        put_u64(&mut self.p, dim as u64);
+        put_u64(&mut self.p, count as u64);
+    }
+
+    /// One embedding, truncated to the table's dimension.
+    pub fn vector(&mut self, hash: u128, v: &[f32]) {
+        self.p.extend_from_slice(&hash.to_le_bytes());
+        for x in v.iter().take(self.dim) {
+            self.p.extend_from_slice(&x.to_le_bytes());
         }
     }
-    let manifest = Manifest {
-        format: FORMAT_VERSION,
-        model: model.to_string(),
-        root: root.to_string(),
-        saved_at: unix_now(),
-        payload_len: p.len() as u64,
-        checksum: checksum(&p),
-        files: snap.files.len(),
-        vectors: snap.vectors.len(),
-    };
-    let m = serde_json::to_vec(&manifest).unwrap_or_default();
-    let mut out = Vec::with_capacity(16 + m.len() + p.len());
-    out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
-    out.extend_from_slice(&(m.len() as u32).to_le_bytes());
-    out.extend_from_slice(&m);
-    out.extend_from_slice(&p);
-    out
+
+    /// The whole file: magic, version, manifest, payload.
+    pub fn finish(self, model: &str, root: &str, saved_at: u64) -> Vec<u8> {
+        let p = self.p;
+        let manifest = Manifest {
+            format: FORMAT_VERSION,
+            model: model.to_string(),
+            root: root.to_string(),
+            saved_at,
+            payload_len: p.len() as u64,
+            checksum: checksum(&p),
+            files: self.files,
+            vectors: self.vectors,
+        };
+        let m = serde_json::to_vec(&manifest).unwrap_or_default();
+        let mut out = Vec::with_capacity(16 + m.len() + p.len());
+        out.extend_from_slice(MAGIC);
+        out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+        out.extend_from_slice(&(m.len() as u32).to_le_bytes());
+        out.extend_from_slice(&m);
+        out.extend_from_slice(&p);
+        out
+    }
 }
 
 /// Parses and checks an `index.bin`.

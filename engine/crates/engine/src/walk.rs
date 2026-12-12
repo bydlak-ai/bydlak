@@ -39,6 +39,12 @@ pub const BLOCK_FILES: &[&str] = &[
 /// The index-only ignore files (R15).
 pub const INDEX_FILES: &[&str] = &[".gitignore", ".bydlakindexignore", ".cursorindexingignore"];
 
+/// Reports whether `name` (a file name) is one of the ignore files the
+/// policy reads, so a change to it changes the policy.
+pub fn is_ignore_file(name: &str) -> bool {
+    BLOCK_FILES.contains(&name) || INDEX_FILES.contains(&name)
+}
+
 /// Secret files kept out of the index by default (R16), in gitignore syntax.
 pub const DEFAULT_INDEX_ONLY: &[&str] = &[
     ".env",
@@ -82,11 +88,21 @@ impl Class {
 /// `BLOCK_FILES ++ INDEX_FILES` order.
 type DirRules = Vec<Option<Gitignore>>;
 
+/// The rules of a directory and its ancestors up to the root, outermost
+/// first, leaving out directories without ignore files: they decide nothing.
+type Chain = Arc<Vec<Arc<DirRules>>>;
+
 /// Classifies paths under one workspace root. Safe for concurrent use.
+///
+/// Ignore files are read once per directory and cached for the policy's
+/// lifetime; build a new policy to see edits to them.
 pub struct Policy {
     root: PathBuf,
     defaults: Gitignore,
     cache: Mutex<HashMap<PathBuf, Arc<DirRules>>>,
+    /// Per directory under the root, its [`Chain`]; `None` for a directory
+    /// outside the root.
+    chains: Mutex<HashMap<PathBuf, Option<Chain>>>,
 }
 
 impl Policy {
@@ -103,6 +119,7 @@ impl Policy {
             root,
             defaults,
             cache: Mutex::new(HashMap::new()),
+            chains: Mutex::new(HashMap::new()),
         }
     }
 
@@ -140,6 +157,44 @@ impl Policy {
             .unwrap_or_else(|p| p.into_inner())
             .insert(dir.to_path_buf(), Arc::clone(&rules));
         rules
+    }
+
+    /// The rules that apply in `dir`: its own and its ancestors' up to the
+    /// root, outermost first, cached per directory. `None` when `dir` is not
+    /// under the root.
+    fn chain(&self, dir: &Path) -> Option<Chain> {
+        if let Some(c) = self
+            .chains
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(dir)
+        {
+            return c.clone();
+        }
+        let outer = if dir == self.root {
+            Some(Arc::new(Vec::new()))
+        } else {
+            match dir.parent() {
+                Some(parent) => self.chain(parent),
+                None => None,
+            }
+        };
+        let chain = outer.map(|outer| {
+            let own = self.rules_for(dir);
+            if own.iter().all(Option::is_none) {
+                outer
+            } else {
+                let mut v = Vec::with_capacity(outer.len() + 1);
+                v.extend(outer.iter().cloned());
+                v.push(own);
+                Arc::new(v)
+            }
+        });
+        self.chains
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(dir.to_path_buf(), chain.clone());
+        chain
     }
 
     /// Classifies a path under the root, given relative to it (or absolute
@@ -190,21 +245,12 @@ impl Policy {
             return false;
         }
         // Every ancestor directory's rules, outermost first.
-        let mut dirs = Vec::new();
-        let mut d = Some(parent);
-        while let Some(x) = d {
-            dirs.push(x);
-            if x == self.root {
-                break;
-            }
-            d = x.parent();
-        }
-        if dirs.last() != Some(&self.root.as_path()) {
+        let Some(chains) = self.chain(parent) else {
             return true;
-        }
-        let chains: Vec<Arc<DirRules>> = dirs.iter().rev().map(|d| self.rules_for(d)).collect();
+        };
+        // Without an ignore file in any ancestor, only the defaults apply.
         let names = BLOCK_FILES.len() + INDEX_FILES.len();
-        if (0..names).any(|n| excluded(&chains, n, path, is_dir)) {
+        if !chains.is_empty() && (0..names).any(|n| excluded(&chains, n, path, is_dir)) {
             return false;
         }
         !self.defaults.matched(path, is_dir).is_ignore()
@@ -253,9 +299,13 @@ fn walker(policy: &Arc<Policy>) -> WalkBuilder {
 /// relative to the root and sorted. Lockfiles, oversized files and other
 /// content filters are applied later, by [`collect`].
 pub fn walk(root: &Path) -> Vec<PathBuf> {
-    let policy = Arc::new(Policy::new(root));
+    walk_with(&Arc::new(Policy::new(root)))
+}
+
+/// [`walk`] under an existing policy, whose rules cache it fills.
+pub fn walk_with(policy: &Arc<Policy>) -> Vec<PathBuf> {
     let found = Mutex::new(Vec::new());
-    walker(&policy).build_parallel().run(|| {
+    walker(policy).build_parallel().run(|| {
         let found = &found;
         let root = policy.root().to_path_buf();
         Box::new(move |entry| {

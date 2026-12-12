@@ -17,27 +17,60 @@ pub struct Bm25 {
     total_len: u64,
 }
 
+/// A document's terms, ready to merge into the index: each distinct term
+/// with its frequency, in order of first occurrence, and the document's
+/// length in terms. Built without the index, so outside its lock.
+pub struct Doc {
+    terms: Vec<(String, u32)>,
+    len: u32,
+}
+
+impl Doc {
+    pub fn new(text: &str) -> Doc {
+        let words = terms(text);
+        let len = words.len() as u32;
+        let mut at: HashMap<String, usize> = HashMap::new();
+        let mut terms: Vec<(String, u32)> = Vec::new();
+        for w in words {
+            match at.get(&w) {
+                Some(&k) => terms[k].1 += 1,
+                None => {
+                    at.insert(w.clone(), terms.len());
+                    terms.push((w, 1));
+                }
+            }
+        }
+        Doc { terms, len }
+    }
+}
+
 impl Bm25 {
     pub fn add(&mut self, docs: &[(u32, String)]) {
         for (id, text) in docs {
-            self.remove(*id);
-            let words = terms(text);
-            let mut tf: HashMap<u32, u32> = HashMap::new();
-            for w in &words {
-                let next = self.vocab.len() as u32;
-                let t = *self.vocab.entry(w.clone()).or_insert(next);
-                if t as usize == self.postings.len() {
-                    self.postings.push(HashMap::new());
-                }
-                *tf.entry(t).or_insert(0) += 1;
-            }
-            for (&t, &n) in &tf {
-                self.postings[t as usize].insert(*id, n);
-            }
-            let len = words.len() as u32;
-            self.total_len += u64::from(len);
-            self.docs.insert(*id, (tf.into_keys().collect(), len));
+            self.add_doc(*id, Doc::new(text));
         }
+    }
+
+    /// Indexes a prepared document under `id`, replacing any it had. Term
+    /// ids are assigned in the document's first-occurrence order.
+    pub fn add_doc(&mut self, id: u32, doc: Doc) {
+        self.remove(id);
+        let mut ids = Vec::with_capacity(doc.terms.len());
+        for (w, n) in doc.terms {
+            let t = match self.vocab.get(w.as_str()) {
+                Some(&t) => t,
+                None => {
+                    let t = self.vocab.len() as u32;
+                    self.vocab.insert(w, t);
+                    self.postings.push(HashMap::new());
+                    t
+                }
+            };
+            self.postings[t as usize].insert(id, n);
+            ids.push(t);
+        }
+        self.total_len += u64::from(doc.len);
+        self.docs.insert(id, (ids, doc.len));
     }
 
     pub fn remove(&mut self, id: u32) {

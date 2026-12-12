@@ -22,7 +22,7 @@ use crate::cache::{self, Access, CachedChunk, CachedFile, Store};
 use crate::embed;
 use crate::filter::{self, Skip};
 use crate::fresh::{COOLDOWN, Clock, Fresh, SystemClock};
-use crate::index::{Index, Outcome, Prepared, under};
+use crate::index::{self, Index, Outcome, Prepared, under};
 use crate::lang::Lang;
 use crate::lexical::Mode;
 use crate::outline::{self, Symbol};
@@ -72,7 +72,9 @@ struct Progress {
 
 /// What happened to one path when it was (re)read.
 enum Read {
-    Indexed(Prepared, Vec<(CachedChunk, Option<Arc<[f32]>>)>),
+    /// The file, its chunks, and whether the cache held it with the same
+    /// mtime and size.
+    Indexed(Prepared, Vec<(CachedChunk, Option<Arc<[f32]>>)>, bool),
     Skipped(String, u64, u64, Skip),
     Gone(String),
 }
@@ -92,6 +94,9 @@ pub struct Engine {
     dirty: AtomicBool,
     checked: Mutex<HashMap<String, Duration>>,
     skipped: Mutex<HashMap<String, (u64, u64, Skip)>>,
+    /// The ignore policy of the last full walk, which `bydlak/changed`
+    /// classifies paths with; rebuilt when an ignore file changes.
+    policy: Mutex<Arc<Policy>>,
     on_batch: Option<Arc<dyn Fn(usize) + Send + Sync>>,
 }
 
@@ -142,6 +147,7 @@ impl Engine {
             }
             s
         });
+        let policy = Arc::new(Policy::new(&root));
         Arc::new(Engine {
             root,
             mode: opts.lexical,
@@ -160,6 +166,7 @@ impl Engine {
             dirty: AtomicBool::new(false),
             checked: Mutex::new(HashMap::new()),
             skipped: Mutex::new(HashMap::new()),
+            policy: Mutex::new(policy),
             on_batch: opts.on_batch,
         })
     }
@@ -205,23 +212,24 @@ impl Engine {
     /// Walks the workspace and indexes every file, reusing cached chunks
     /// and embeddings for unchanged files, then saves the cache.
     pub fn index_all(&self) {
-        let cached: HashMap<String, CachedFile> = match self.store.as_ref().and_then(Store::load) {
-            Some(snap) => {
-                let mut v = self.vecs.lock().unwrap_or_else(|p| p.into_inner());
-                for (h, vec) in snap.vectors {
-                    if vec.len() == snap.dim {
-                        v.insert(h, Arc::from(vec));
+        let mut cached: HashMap<String, CachedFile> =
+            match self.store.as_ref().and_then(Store::load) {
+                Some(snap) => {
+                    let mut v = self.vecs.lock().unwrap_or_else(|p| p.into_inner());
+                    for (h, vec) in snap.vectors {
+                        if vec.len() == snap.dim {
+                            v.insert(h, Arc::from(vec));
+                        }
                     }
+                    snap.files
+                        .into_iter()
+                        .map(|f| (f.path.clone(), f))
+                        .collect()
                 }
-                snap.files
-                    .into_iter()
-                    .map(|f| (f.path.clone(), f))
-                    .collect()
-            }
-            None => HashMap::new(),
-        };
+                None => HashMap::new(),
+            };
         let had_cache = !cached.is_empty();
-        let files = walk::walk(&self.root);
+        let files = self.walk();
         {
             let mut p = self.lock_progress();
             p.indexing = true;
@@ -232,7 +240,7 @@ impl Engine {
         for batch in files.chunks(BATCH_FILES) {
             let _u = self.update.lock().unwrap_or_else(|p| p.into_inner());
             let rels: Vec<String> = batch.iter().map(|p| slash(p)).collect();
-            self.reindex_locked(&rels, &cached);
+            self.reindex_locked(&rels, &mut cached);
             let done = {
                 let mut p = self.lock_progress();
                 p.done += batch.len();
@@ -268,34 +276,39 @@ impl Engine {
         }
     }
 
-    /// Reads, chunks and embeds `rels` and applies the result. The caller
-    /// holds the update mutex.
-    fn reindex_locked(&self, rels: &[String], cached: &HashMap<String, CachedFile>) {
-        let reads: Vec<Read> = rels
-            .par_iter()
-            .map(|rel| self.read_file(rel, cached))
+    /// Reads, chunks and embeds `rels` and applies the result. The cache
+    /// entries of `rels` are taken out of `cached`, so their chunks and
+    /// symbols move into the index instead of being copied. The caller holds
+    /// the update mutex.
+    fn reindex_locked(&self, rels: &[String], cached: &mut HashMap<String, CachedFile>) {
+        let inputs: Vec<(&String, Option<CachedFile>)> =
+            rels.iter().map(|rel| (rel, cached.remove(rel))).collect();
+        let reads: Vec<Read> = inputs
+            .into_par_iter()
+            .map(|(rel, c)| self.read_file(rel, c))
             .collect();
-        let mut need: Vec<(u128, String)> = Vec::new();
+        let mut hashes: Vec<u128> = Vec::new();
+        let mut texts: Vec<String> = Vec::new();
         {
             let vecs = self.vecs.lock().unwrap_or_else(|p| p.into_inner());
             let mut seen = HashSet::new();
             for r in &reads {
-                if let Read::Indexed(_, chunks) = r {
+                if let Read::Indexed(_, chunks, _) = r {
                     for (c, v) in chunks {
                         if v.is_none() && !vecs.contains_key(&c.hash) && seen.insert(c.hash) {
-                            need.push((c.hash, c.text.clone()));
+                            hashes.push(c.hash);
+                            texts.push(c.text.clone());
                         }
                     }
                 }
             }
         }
-        if !need.is_empty() {
-            let texts: Vec<String> = need.iter().map(|(_, t)| t.clone()).collect();
+        if !texts.is_empty() {
             let embedded = embed::embed_documents(&texts);
             self.embedded
                 .fetch_add(texts.len() as u64, Ordering::SeqCst);
             let mut vecs = self.vecs.lock().unwrap_or_else(|p| p.into_inner());
-            for ((h, _), v) in need.into_iter().zip(embedded) {
+            for (h, v) in hashes.into_iter().zip(embedded) {
                 vecs.insert(h, Arc::from(v));
             }
         }
@@ -308,7 +321,7 @@ impl Engine {
             let mut checked = self.checked.lock().unwrap_or_else(|p| p.into_inner());
             for r in reads {
                 match r {
-                    Read::Indexed(mut p, chunks) => {
+                    Read::Indexed(mut p, chunks, unchanged) => {
                         p.chunks = chunks
                             .into_iter()
                             .map(|(c, v)| {
@@ -320,10 +333,7 @@ impl Engine {
                             .collect();
                         skipped.remove(&p.path);
                         checked.insert(p.path.clone(), now);
-                        if !cached
-                            .get(&p.path)
-                            .is_some_and(|c| c.mtime_ns == p.mtime_ns && c.size == p.size)
-                        {
+                        if !unchanged {
                             self.dirty.store(true, Ordering::SeqCst);
                         }
                         prepared.push(p);
@@ -341,26 +351,31 @@ impl Engine {
                 }
             }
         }
+        // Tokenizing (or sparse encoding) runs before the write lock, which
+        // then covers only the merge.
+        let lex = index::prepare_lexical(self.mode, &prepared);
         let mut idx = self.write_index();
         for g in gone {
             if idx.remove(&g) {
                 self.dirty.store(true, Ordering::SeqCst);
             }
         }
-        idx.insert(prepared);
+        idx.insert_prepared(prepared, lex);
     }
 
-    fn read_file(&self, rel: &str, cached: &HashMap<String, CachedFile>) -> Read {
+    fn read_file(&self, rel: &str, cached: Option<CachedFile>) -> Read {
         let abs = self.root.join(rel);
         let Some((mtime, size)) = stat(&abs) else {
             return Read::Gone(rel.to_string());
         };
-        if let Some(c) = cached.get(rel)
-            && c.mtime_ns == mtime
-            && c.size == size
+        let unchanged = cached
+            .as_ref()
+            .is_some_and(|c| c.mtime_ns == mtime && c.size == size);
+        if let Some(c) = cached
+            && unchanged
             && let Some(lang) = Lang::from_name(&c.lang)
         {
-            let chunks = c.chunks.iter().map(|ch| (ch.clone(), None)).collect();
+            let chunks = c.chunks.into_iter().map(|ch| (ch, None)).collect();
             return Read::Indexed(
                 Prepared {
                     path: rel.to_string(),
@@ -369,9 +384,10 @@ impl Engine {
                     size,
                     skipped_secrets: c.skipped_secrets,
                     chunks: Vec::new(),
-                    symbols: c.symbols.clone(),
+                    symbols: c.symbols,
                 },
                 chunks,
+                unchanged,
             );
         }
         match walk::index_file(&self.root, Path::new(rel)) {
@@ -403,6 +419,7 @@ impl Engine {
                         symbols: f.symbols,
                     },
                     chunks,
+                    unchanged,
                 )
             }
             Err(Skip::Unreadable) if !abs.exists() => Read::Gone(rel.to_string()),
@@ -417,14 +434,14 @@ impl Engine {
         }
         let _u = self.update.lock().unwrap_or_else(|p| p.into_inner());
         for batch in rels.chunks(BATCH_FILES) {
-            self.reindex_locked(batch, &HashMap::new());
+            self.reindex_locked(batch, &mut HashMap::new());
         }
     }
 
     /// The mtime and size scan: walks the workspace, re-indexes new and
     /// changed files and drops files that are gone or now excluded.
     pub fn scan(&self) {
-        let found: Vec<String> = walk::walk(&self.root).iter().map(|p| slash(p)).collect();
+        let found: Vec<String> = self.walk().iter().map(|p| slash(p)).collect();
         let set: HashSet<&str> = found.iter().map(String::as_str).collect();
         let stale: Vec<String> = {
             let idx = self.read_index();
@@ -466,6 +483,29 @@ impl Engine {
         self.lock_progress().last_refresh = cache::unix_now();
     }
 
+    /// Walks the workspace under a freshly read ignore policy, which then
+    /// replaces the one `bydlak/changed` uses.
+    fn walk(&self) -> Vec<PathBuf> {
+        let policy = Arc::new(Policy::new(&self.root));
+        let files = walk::walk_with(&policy);
+        *self.policy.lock().unwrap_or_else(|p| p.into_inner()) = policy;
+        files
+    }
+
+    /// The policy for classifying changed paths. When `rels` include an
+    /// ignore file, the policy is rebuilt first, so the edit applies to
+    /// every path of this notice and after it.
+    fn policy_for(&self, rels: &[String]) -> Arc<Policy> {
+        let mut policy = self.policy.lock().unwrap_or_else(|p| p.into_inner());
+        let ignore_changed = rels
+            .iter()
+            .any(|r| walk::is_ignore_file(r.rsplit('/').next().unwrap_or(r)));
+        if ignore_changed {
+            *policy = Arc::new(Policy::new(&self.root));
+        }
+        Arc::clone(&policy)
+    }
+
     /// Resolves a path from a tool call or change notice to one relative to
     /// the root. `None` when it is outside the workspace.
     pub fn relative(&self, path: &str) -> Option<String> {
@@ -492,13 +532,11 @@ impl Engine {
     /// Handles `bydlak/changed {paths}`: each path is re-read now, or
     /// dropped when it is gone or excluded. A directory triggers a scan.
     pub fn changed(&self, paths: &[String]) {
-        let policy = Policy::new(&self.root);
+        let resolved: Vec<String> = paths.iter().filter_map(|p| self.relative(p)).collect();
+        let policy = self.policy_for(&resolved);
         let mut rels = Vec::new();
         let mut drop = Vec::new();
-        for p in paths {
-            let Some(rel) = self.relative(p) else {
-                continue;
-            };
+        for rel in resolved {
             if rel.is_empty() || self.root.join(&rel).is_dir() {
                 // A directory changed: scan it all, or after the initial
                 // walk if that is still running.
@@ -557,8 +595,9 @@ impl Engine {
         if store.access() != Access::ReadWrite {
             return;
         }
-        let snap = self.read_index().snapshot();
-        match store.save(&snap) {
+        // Encoded under the read lock, written after it.
+        let encoded = self.read_index().encode(embed::dim());
+        match store.save_encoded(encoded) {
             Ok(()) => self.dirty.store(false, Ordering::SeqCst),
             Err(e) => eprintln!("bydlak-engine: writing index cache: {e}"),
         }
@@ -765,12 +804,8 @@ impl Engine {
     pub fn status(&self) -> Value {
         let p = self.lock_progress();
         let idx = self.read_index();
-        let mut languages: HashMap<&str, usize> = HashMap::new();
-        let mut secrets = 0u64;
-        for f in idx.files().values() {
-            *languages.entry(f.lang.name()).or_insert(0) += 1;
-            secrets += u64::from(f.skipped_secrets);
-        }
+        let languages = idx.languages();
+        let secrets = idx.skipped_secrets();
         let skipped = self.skipped.lock().unwrap_or_else(|p| p.into_inner()).len();
         let coverage = if p.indexing {
             if p.total == 0 {
