@@ -267,6 +267,12 @@ Never indexed:
 
 These filters apply to the index only. `read` and `grep` still see such files unless an agent-ignore file blocks them.
 
+## When indexing fails
+
+If indexing keeps failing, Bydlak stops trying and shows the index as `failed`. That happens when the engine crashes five times within five minutes, or when its initial indexing fails three times in a row. The agent keeps working with `grep`, `find` and `read`. **Restart** in the index panel, or a new Bydlak session, tries again.
+
+A failed index comes with a short report: what failed, the engine version and platform, and the engine's last output. Bydlak removes paths, file names and your user, host and folder names from it, but check it before sending. Please [open an issue](https://github.com/michalbe/bydlak/issues/new) and paste the report. The index panel has a **Copy report** button, and `bydlak index status` prints the report.
+
 ## Privacy
 
 Code search runs entirely on your machine. Indexing, embedding and search send nothing anywhere: the model weights ship inside the binary, the engine contains no networking code, and CI checks on Linux that it makes no network system calls. The index stays in your user cache.
