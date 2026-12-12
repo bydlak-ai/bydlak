@@ -5,6 +5,8 @@
  * React — so the node tests import it as is.
  */
 
+import { errorText } from "./api.ts";
+
 export type IndexPhase = "off" | "starting" | "indexing" | "ready" | "degraded" | "failed";
 
 /** The engine's own bydlak/status answer, present while it runs. */
@@ -66,8 +68,7 @@ export interface IndexSearch {
 }
 
 async function failure(res: Response, what: string): Promise<Error> {
-  const text = (await res.text().catch(() => "")).trim();
-  return new Error(text || `${what}: ${res.status}`);
+  return new Error(await errorText(res, `${what}: ${res.status}`));
 }
 
 /** Null when the host has no engine (the routes 404) or cannot be reached. */
@@ -137,6 +138,12 @@ export function chipView(s: IndexStatus): { label: string; tone: ChipTone; title
 export function pollDelay(s: IndexStatus | null): number | null {
   if (!s) return null;
   return s.state === "indexing" || s.state === "starting" || s.state === "degraded" ? 2000 : null;
+}
+
+/** Whether two status polls carry the same fields (the host serializes them
+ *  in a fixed order). */
+export function sameStatus(a: IndexStatus, b: IndexStatus): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** Languages, most files first: "go 120 · rust 40". */

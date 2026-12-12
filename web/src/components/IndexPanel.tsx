@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, RotateCcw, Search, Trash2, X } from "lucide-react";
 
 import {
-  chipView, fetchIndexStatus, indexPercent, languageList, pollDelay, purgeIndex, restartIndex, searchIndex, whyText,
+  chipView, fetchIndexStatus, indexPercent, languageList, pollDelay, purgeIndex, restartIndex, sameStatus, searchIndex,
+  whyText,
   type IndexSearch, type IndexStatus,
 } from "@/lib/codeintel";
 import { useDocumentVisible } from "@/lib/useDocumentVisible";
@@ -21,10 +22,17 @@ export function useIndexStatus(): [IndexStatus | null, (s: IndexStatus) => void]
     if (!visible) return;
     let alive = true;
     let timer: number | undefined;
+    // Only the latest request may re-arm the timer: a focus while a fetch is
+    // in flight starts another, and the stale one must not start a second
+    // poll chain.
+    let seq = 0;
     const load = () => {
+      const id = ++seq;
       void fetchIndexStatus().then((s) => {
-        if (!alive) return;
-        setStatus(s);
+        if (!alive || id !== seq) return;
+        // Keep the previous object when nothing changed, so an idle poll
+        // does not re-render the chip and the panel.
+        setStatus((prev) => (prev && s && sameStatus(prev, s) ? prev : s));
         const next = pollDelay(s);
         if (next !== null) timer = window.setTimeout(load, next);
       });
