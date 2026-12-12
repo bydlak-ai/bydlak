@@ -46,7 +46,7 @@ func (f *fakeIndex) CallResult(_ context.Context, name string, _ any) (codeintel
 		}
 		n := string(rune('1' + i))
 		b.WriteString(n + ". " + p + ":10-12 (lexical) Label" + n + "\nfunc body() {\n}\n")
-		hits = append(hits, map[string]any{"path": p, "start_line": 10, "end_line": 12, "reason": "lexical", "lexical": 3.5, "lexical_rank": i})
+		hits = append(hits, map[string]any{"path": p, "start_line": 10, "end_line": 12, "lines": 2, "reason": "lexical", "lexical": 3.5, "lexical_rank": i})
 	}
 	b.WriteString("</repository-data>")
 	meta, _ := json.Marshal(map[string]any{"bydlak/search": map[string]any{"state": "ready", "abstained": false, "hits": hits}})

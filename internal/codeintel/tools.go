@@ -235,7 +235,7 @@ func (t *tools) search(ctx context.Context, a SearchArgs) (tool.Result, error) {
 	if err != nil {
 		return tool.Result{}, err
 	}
-	text, dropped := filterSearch(res.Text, t.hitFilter(st.Root))
+	text, dropped := filterSearch(res.Text, res.Meta, t.hitFilter(st.Root))
 	return tool.Result{Content: text, Details: searchDetails(res.Meta, dropped)}, nil
 }
 
@@ -382,44 +382,103 @@ func trimTrailingBlank(lines []string) []string {
 	return lines
 }
 
+// metaHit is one hit of the engine's _meta["bydlak/search"].hits: where it
+// is and how many snippet lines follow its title in the text.
+type metaHit struct {
+	Path  string `json:"path"`
+	Start int    `json:"start_line"`
+	End   int    `json:"end_line"`
+	Lines *int   `json:"lines"`
+}
+
+// metaHits reads the hits out of a search_code result's _meta.
+func metaHits(meta json.RawMessage) ([]metaHit, bool) {
+	var m struct {
+		Search *struct {
+			Hits []metaHit `json:"hits"`
+		} `json:"bydlak/search"`
+	}
+	if len(meta) == 0 || json.Unmarshal(meta, &m) != nil || m.Search == nil {
+		return nil, false
+	}
+	for _, h := range m.Search.Hits {
+		if h.Lines == nil || *h.Lines < 0 {
+			return nil, false
+		}
+	}
+	return m.Search.Hits, true
+}
+
+// searchHit is one hit split out of search_code's text.
+type searchHit struct {
+	path, rest string
+	body       []string
+}
+
+// splitHits splits the lines inside the fence into hits by the line counts
+// in want, never by what a line looks like: a file line shaped like a hit
+// title stays in its snippet. It reports false when the text does not have
+// exactly the shape want describes.
+func splitHits(body []string, want []metaHit) ([]searchHit, bool) {
+	hits := make([]searchHit, 0, len(want))
+	i := 0
+	for k, w := range want {
+		if k > 0 {
+			if i >= len(body) || body[i] != "" {
+				return nil, false
+			}
+			i++
+		}
+		if i >= len(body) {
+			return nil, false
+		}
+		m := searchTitle.FindStringSubmatch(body[i])
+		if m == nil || m[1] != strconv.Itoa(k+1) || (m[2] != w.Path && m[2] != escapeFence(w.Path)) ||
+			!strings.HasPrefix(m[3], fmt.Sprintf(":%d-%d (", w.Start, w.End)) {
+			return nil, false
+		}
+		n := *w.Lines
+		if i+1+n > len(body) {
+			return nil, false
+		}
+		hits = append(hits, searchHit{path: w.Path, rest: m[3], body: body[i+1 : i+1+n]})
+		i += 1 + n
+	}
+	return hits, i == len(body)
+}
+
+// withheldSearch replaces a result whose hits could not be told apart.
+const withheldSearch = "Search results withheld: they could not be checked against agent-ignore files. Use grep, find and read instead."
+
 // filterSearch drops the hits whose file keep refuses, renumbers the rest
-// and rewrites their paths for display. Each hit is the block from its title
-// line to the blank line before the next title, so a dropped hit takes its
-// whole snippet with it. Lines outside the fence (the header) are kept. It
-// returns the dropped paths as the engine spelled them.
-func filterSearch(text string, keep func(string) (string, bool)) (string, map[string]bool) {
+// and rewrites their paths for display. The hits are split by the line
+// counts the engine reports in meta (see splitHits), so a dropped hit takes
+// its whole snippet with it, whatever the snippet contains; a result whose
+// text and meta disagree is withheld whole. Lines outside the fence (the
+// header) are kept. It returns the dropped paths as the engine spelled them.
+func filterSearch(text string, meta json.RawMessage, keep func(string) (string, bool)) (string, map[string]bool) {
 	lines := strings.Split(text, "\n")
 	open, closing, ok := fenceBounds(lines)
 	if !ok {
 		return text, nil
 	}
-	type hit struct {
-		path, rest string
-		body       []string
+	head := lines[:open]
+	if k := len(head); k > 0 && strings.HasPrefix(head[k-1], "Top matches for ") {
+		head = head[:k-1]
 	}
-	var hits []*hit
-	var stray []string
-	next := 1
-	for i := open + 1; i < closing; i++ {
-		l := lines[i]
-		if m := searchTitle.FindStringSubmatch(l); m != nil && m[1] == strconv.Itoa(next) && (i == open+1 || lines[i-1] == "") {
-			hits = append(hits, &hit{path: m[2], rest: m[3]})
-			next++
-			continue
-		}
-		if len(hits) == 0 {
-			stray = append(stray, l)
-			continue
-		}
-		h := hits[len(hits)-1]
-		h.body = append(h.body, l)
+	want, ok := metaHits(meta)
+	var hits []searchHit
+	if ok {
+		hits, ok = splitHits(lines[open+1:closing], want)
 	}
 	dropped := map[string]bool{}
-	var out []string
-	out = append(out, lines[:open+1]...)
-	for _, l := range stray {
-		out = append(out, escapeFence(l))
+	if !ok {
+		for _, w := range want {
+			dropped[w.Path] = true
+		}
+		return strings.Join(append(append([]string{}, head...), withheldSearch), "\n"), dropped
 	}
+	out := append([]string{}, lines[:open+1]...)
 	n := 0
 	for _, h := range hits {
 		display, ok := keep(h.path)
@@ -438,10 +497,6 @@ func filterSearch(text string, keep func(string) (string, bool)) (string, map[st
 		}
 	}
 	if len(hits) > 0 && n == 0 {
-		head := lines[:open]
-		if k := len(head); k > 0 && strings.HasPrefix(head[k-1], "Top matches for ") {
-			head = head[:k-1]
-		}
 		msg := "No match outside files excluded by agent-ignore files. Try exact identifiers, or grep."
 		return strings.Join(append(append([]string{}, head...), msg), "\n"), dropped
 	}

@@ -32,6 +32,7 @@ func assistWorkspace(t *testing.T) (string, *ciBackend) {
 	}
 	ci := newCIBackend(t, root, codeintel.PhaseReady)
 	ci.reply = assistReply
+	ci.meta = json.RawMessage(`{"bydlak/search":{"hits":[{"path":"gate.go","start_line":3,"end_line":5,"lines":1}]}}`)
 	return root, ci
 }
 
