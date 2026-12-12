@@ -169,19 +169,15 @@ def section(runs, reference):
     return data
 
 
-def fmt(ci, digits):
-    return report.fmt(ci, digits)
-
-
 def render_section(name, data, reference):
     lines = [f"## {name}", "",
              "| arm | tasks | runs | graded | solve rate | cost per accepted task USD | "
              + " | ".join(label for _, label, _ in METRICS) + " |",
              "|---|---:|---:|---:|---:|---:|" + "---:|" * len(METRICS)]
     for arm, c in data["arms"].items():
-        lines.append(f"| {arm} | {c['tasks']} | {c['runs']} | {c['graded']} | {fmt(c['solve_rate'], 3)} | "
-                     f"{fmt(c['cost_per_accepted'], 4)} | "
-                     + " | ".join(fmt(c[k], d) for k, _, d in METRICS) + " |")
+        lines.append(f"| {arm} | {c['tasks']} | {c['runs']} | {c['graded']} | {report.fmt(c['solve_rate'], 3)} | "
+                     f"{report.fmt(c['cost_per_accepted'], 4)} | "
+                     + " | ".join(report.fmt(c[k], d) for k, _, d in METRICS) + " |")
     lines.append("")
     if data["differences"]:
         lines += [f"### Paired differences against {reference} (arm minus {reference}, tasks both arms ran)", "",
@@ -191,7 +187,7 @@ def render_section(name, data, reference):
         digits = {k: d for k, _, d in METRICS}
         for arm, d in data["differences"].items():
             m = d["mcnemar"]
-            lines.append(f"| {arm} | {d['tasks']} | " + " | ".join(fmt(d[k], digits[k]) for k in PAIRED)
+            lines.append(f"| {arm} | {d['tasks']} | " + " | ".join(report.fmt(d[k], digits[k]) for k in PAIRED)
                          + f" | {m['a_only']} | {m['b_only']} | {m['p']:.3f} |")
         lines.append("")
     return lines
