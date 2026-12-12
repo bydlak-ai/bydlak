@@ -85,7 +85,7 @@ Independent evidence says the realistic gain is efficiency: fewer tokens, turns 
 - **Search first, grep as fallback, with automatic help when the agent skips search.** Governs R19–R23. (session-settled: user-directed — chosen over dedicated tools alone, upgrading grep in place, and invisible help alone)
 - **Index on by default.** Governs R5. (session-settled: user-approved — chosen over opt-in per repo and lazy indexing on first search: matches "works out of the box")
 - **Auto-start only in git repositories, with a setting to index any folder.** Governs R5. (session-settled: user-directed — chosen over indexing every opened folder: opening a home directory would copy dotfiles and shell history into the cache)
-- **Head-to-head in two model groups.** Governs R33. (session-settled: user-directed — chosen over one group per harness: Claude Code runs only Anthropic models and Codex only OpenAI, so Bydlak is the paired baseline in each group)
+- **Benchmark only Bydlak for now; head-to-head is deferred.** Governs R29, R31, R33. (session-settled: user-directed — chosen over running other harnesses now: the with/without comparison and public leaderboards need only Bydlak; a later head-to-head would use two provider groups, Anthropic: Bydlak, Claude Code, OpenCode, Pi; OpenAI: Bydlak, Codex, OpenCode, Pi)
 - **Partial results while indexing.** Governs R20. (session-settled: user-directed — chosen over refusing search until indexing finishes: large repos would get no value during the first minutes)
 - **Index status, human search and MCP export in the first release.** Governs R25–R27. (session-settled: user-directed — chosen over agent tools only)
 - **Honour other tools' ignore files as well as Bydlak's own; `.gitignore` is index-only.** Governs R13, R14, R15. (session-settled: user-directed — chosen over `.agentignore` plus `.bydlakignore` only, and over `.bydlakignore` only: repos already set up for other agents are protected from day one; `.gitignore` stays index-only so build output and dependencies remain readable)
@@ -147,15 +147,14 @@ Independent evidence says the realistic gain is efficiency: fewer tokens, turns 
 **Evaluation**
 
 - R28. Evaluation tooling lives in the repository outside the shipped binary, and agent-level runs use a published release binary.
-- R29. Evaluation produces four reports:
+- R29. Evaluation produces three reports (a head-to-head report against other harnesses is deferred to later work):
   - **Engine performance:** cold and incremental index time, query p50/p95, memory, binary growth.
   - **Retrieval quality:** nDCG@10, Recall@k, file recall, recall under 2k/4k/8k-token budgets and abstention, against Python Semble, ColGREP and ripgrep.
   - **Agent-in-loop:** tokens, turns, time and cost per accepted task, solve rate, search-tool usage share, automatic-help triggers.
-  - **Head-to-head:** against Claude Code, Codex, OpenCode and Pi.
 - R30. Retrieval datasets include Semble's benchmark, Agent Retrieval Bench, SWE-Explore, CORE-Bench, and a set mined from the git history of the pinned repos, with C#, config and Bydlak slices.
-- R31. Agent-in-loop arms are engine off, tools only, and tools plus automatic help; head-to-head adds each other harness with and without Bydlak's engine over MCP.
+- R31. Agent-in-loop arms are engine off, tools only, and tools plus automatic help, all in Bydlak.
 - R32. Dev and held-out splits are fixed before any tuning, tuning uses dev only, and held-out results are reported separately with paired confidence intervals.
-- R33. Head-to-head runs in two model groups, because harnesses are tied to providers. The Anthropic group is Bydlak, Claude Code, OpenCode and Pi, and the OpenAI group is Bydlak, Codex, OpenCode and Pi. Within a group, all arms use the same pinned model version, provider (directly), reasoning effort and limits, and Bydlak is the paired baseline. Tokens and cost are metered outside the harness, and each run has a safety spend cap.
+- R33. All arms of a comparison use the same pinned model version, provider (directly), reasoning effort and limits. Tokens and cost are metered outside the harness, and each run has a safety spend cap.
 - R34. Every published report can be reproduced by outsiders from published configs, pinned versions, task lists, splits, raw trajectories, grader output and one documented command per report.
 - R35. Reports present numbers and intervals without pass/fail verdicts; the maintainer decides the feature's future from them.
 
@@ -602,7 +601,7 @@ U15's engine and retrieval reports can start as soon as U9 lands. Agent-level ru
 | U13 | Web UI: status, search panel, transcript | `internal/gateway`, `web/src` | U10 |
 | U14 | User docs, ADR updates, notices | `docs/`, `README.md`, `THIRD_PARTY_NOTICES.md` | U12, U13 |
 | U15 | Engine and retrieval evaluation | `engine/crates/bench`, `benchmark/codeintel/` | U9 |
-| U16 | Agent-in-loop and head-to-head evaluation | `benchmark/codeintel/{harbor,proxy,reports}` | U11, U12, U15 |
+| U16 | Agent-in-loop evaluation | `benchmark/codeintel/{harbor,proxy,reports}` | U11, U12, U15 |
 
 ### U1. Characterization tests for grep, find, walker, ignore
 
@@ -1078,28 +1077,28 @@ U15's engine and retrieval reports can start as soon as U9 lands. Agent-level ru
 
 **Verification:** The selftests run in CI. One documented command per report produces the engine-performance and retrieval reports on the dev split locally.
 
-### U16. Agent-in-loop and head-to-head evaluation
+### U16. Agent-in-loop evaluation
 
-**Goal:** Reproducible agent-level reports for Bydlak's three arms and for the other harnesses with and without Bydlak's engine over MCP, metered outside the harness and capped (KTD23, KTD24).
+**Goal:** Reproducible agent-level reports for Bydlak's three arms, metered outside the harness and capped (KTD23, KTD24). Other harnesses are out of scope for now; the proxy stays provider-neutral so a later head-to-head can reuse it.
 
-**Requirements:** R28, R29 (agent-in-loop and head-to-head reports), R31, R32, R33, R34, R35
+**Requirements:** R28, R29 (agent-in-loop report), R31, R32, R33, R34, R35
 
 **Dependencies:** U11, U12, U15
 
 **Files:**
-- Create: `benchmark/codeintel/harbor/` (Bydlak installed-agent adapter, arm configs, harness configs with the `bydlak mcp` setup), `benchmark/codeintel/proxy/` (metering and cap proxy), `benchmark/codeintel/trajectory.py` (tool-usage counts from `bydlak export` and ATIF), `benchmark/codeintel/agent_report.py`, selftests
+- Create: `benchmark/codeintel/harbor/` (Bydlak installed-agent adapter and arm configs), `benchmark/codeintel/proxy/` (metering and cap proxy), `benchmark/codeintel/trajectory.py` (tool-usage counts from `bydlak export` and ATIF), `benchmark/codeintel/agent_report.py`, selftests
 - Modify: `benchmark/codeintel/README.md`, `.github/workflows/ci.yml` (selftests only; no paid runs in CI)
 
 **Approach:**
 - **Bydlak adapter:** installs a pinned published release, runs `bydlak -once` with the arm's settings, then exports the trajectory.
-- **Model settings:** every arm and harness gets the same pinned model, provider, reasoning effort and limits, through the proxy.
+- **Model settings:** every arm gets the same pinned model, provider, reasoning effort and limits, through the proxy.
 - **Task sets:** ContextBench and subsets of SWE-bench Pro, Multi-SWE-bench and SWE-rebench, split as in U15.
 - **Statistics:** paired bootstrap for continuous metrics and McNemar for solve rate.
 - **Spend:** each phase stops at the PROTOCOL.md spend gate for maintainer authorization.
 
 **Execution note:** No paid runs without the maintainer's explicit authorization (Goal Capsule stop conditions). Selftests use recorded fixtures only.
 
-**Patterns to follow:** `benchmark/coding/PROTOCOL.md` (spend gate), and Harbor's installed-agent adapters for the other harnesses
+**Patterns to follow:** `benchmark/coding/PROTOCOL.md` (spend gate), and Harbor's installed-agent adapters
 
 **Test scenarios:**
 - The proxy selftest: recorded OpenAI and Anthropic responses produce correct token and cost totals. A request beyond the cap is refused with a clear error, and a request without the run token is refused.
