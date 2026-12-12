@@ -65,7 +65,7 @@ wiring is `internal/fake/contract_test.go` — copy it.
 - a clean rebuild must match the committed `web/dist`
 - `golangci-lint run`
 - the engine job: Rust checks, the network check, `make engine`, and the
-  tagged `internal/codeintel` tests (see below)
+  tests that run against the real engine (see below)
 
 The dedicated 30-second `FuzzProject` run is nightly at 03:17 UTC and can also
 be started manually. Its seed corpus still runs with ordinary Go tests.
@@ -98,8 +98,8 @@ Go tests against the real engine need that blob and the `codeintel` tag:
 
 ```
 make engine
-go vet -tags codeintel ./internal/codeintel/...
-go test -race -tags codeintel ./internal/codeintel/...
+go vet -tags codeintel ./...
+go test -race -tags codeintel ./internal/codeintel/... ./internal/agent/pi/... ./cmd/bydlak/...
 go build -tags codeintel ./cmd/bydlak
 ```
 
