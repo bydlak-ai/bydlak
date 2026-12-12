@@ -136,6 +136,11 @@ jobs:
       - run: python3 benchmark/codeintel/mine/selftest.py -v
       - run: python3 benchmark/codeintel/splits/selftest.py -v
       - run: python3 benchmark/codeintel/baselines/selftest.py -v
+      # Agent-in-loop evaluation (U16): recorded fixtures and local stubs only, no model calls.
+      - run: python3 benchmark/codeintel/proxy/selftest.py -v
+      - run: python3 benchmark/codeintel/agent_selftest.py -v
+      - run: python3 benchmark/codeintel/harbor/selftest.py -v
+      - run: python3 benchmark/codeintel/agent_tasks/selftest.py -v
 
   lint:
     runs-on: ubuntu-latest
