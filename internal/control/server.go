@@ -178,6 +178,9 @@ func Serve(ctx context.Context, eng *engine.Engine, r io.Reader, w io.Writer, ne
 		if err != nil {
 			return err
 		}
+		// Every seam client (a web tab, the -serve stdio client) renders
+		// approval requests and can answer them (KTD10).
+		c.DeclareHumanApprover()
 		sub, cancelS := c.Subscribe()
 		conv = c
 		release = rel

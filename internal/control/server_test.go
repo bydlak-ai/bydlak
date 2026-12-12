@@ -13,6 +13,7 @@ import (
 	"github.com/michalbe/bydlak/internal/core"
 	"github.com/michalbe/bydlak/internal/engine"
 	"github.com/michalbe/bydlak/internal/fake"
+	"github.com/michalbe/bydlak/internal/ports"
 	"github.com/michalbe/bydlak/internal/sqlite"
 )
 
@@ -367,4 +368,75 @@ func TestControlBranchRefusesNoSession(t *testing.T) {
 		}
 	}
 	t.Fatal("expected an error frame for branch with no session")
+}
+
+// probeProvider calls the "probe" tool once, then answers.
+type probeProvider struct{}
+
+func (probeProvider) Name() string                     { return "probe" }
+func (probeProvider) Capabilities() ports.Capabilities { return ports.Capabilities{Tools: true} }
+
+func (probeProvider) Stream(_ context.Context, req core.LLMRequest) (<-chan core.LLMChunk, error) {
+	out := make(chan core.LLMChunk, 2)
+	defer close(out)
+	if req.Messages[len(req.Messages)-1].Role == core.RoleTool {
+		out <- core.LLMChunk{ContentDelta: "done"}
+	} else {
+		out <- core.LLMChunk{ToolCalls: []core.ToolCall{{ID: "p1", Name: "probe", Args: json.RawMessage(`{}`)}}}
+	}
+	out <- core.LLMChunk{Done: true}
+	return out, nil
+}
+
+type probeTool struct{}
+
+func (probeTool) Schemas() []core.ToolSchema {
+	return []core.ToolSchema{{Name: "probe", Parameters: json.RawMessage(`{"type":"object"}`)}}
+}
+
+func (probeTool) Dispatch(_ context.Context, call core.ToolCall) core.ToolResult {
+	return core.ToolResult{CallID: call.ID, Content: "probed"}
+}
+
+// approverPolicy asks when the call context declares a human approver and
+// denies otherwise, like the ignore-file gate.
+type approverPolicy struct{}
+
+func (approverPolicy) Requires(core.ToolCall) (string, bool) { return "probe", true }
+
+func (approverPolicy) Decide(ctx context.Context, _ core.ToolCall) ports.ApprovalVerdict {
+	if ports.HumanApproverPresent(ctx) {
+		return ports.ApprovalVerdict{Decision: ports.ApprovalAsk, Reason: "probe"}
+	}
+	return ports.ApprovalVerdict{Decision: ports.ApprovalDeny, Reason: "denied: nobody to ask"}
+}
+
+// TestControlDeclaresHumanApprover: a session bound through the seam (web
+// tabs and -serve) can answer approvals, so a human-aware policy asks rather
+// than denies.
+func TestControlDeclaresHumanApprover(t *testing.T) {
+	eng := engine.New(probeProvider{}, probeTool{}, fake.NewStore(), fake.NewClock(),
+		engine.Config{Model: "probe", MaxIterations: 5}, engine.WithApproval(approverPolicy{}))
+	h := serve(t, eng)
+	// A unique id: the session registry is process-global across this
+	// package's engines.
+	h.send(t, clientFrame{Type: "open", SessionID: "approver-seam"})
+	h.readUntil(t, "opened")
+	h.send(t, clientFrame{Type: "intent", Intent: encIntent(t, core.PromptIntent{Text: "go"})})
+	for {
+		env, err := core.DecodeEnvelope(h.readUntil(t, "event").Envelope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch e := env.Event.(type) {
+		case core.ApprovalRequest:
+			h.send(t, clientFrame{Type: "intent", Intent: encIntent(t, core.ApprovalResponseIntent{RequestID: e.RequestID, Approved: true})})
+		case core.ToolFinished:
+			if e.Result.Content != "probed" {
+				t.Fatalf("seam session should be asked, then run the tool: %+v", e.Result)
+			}
+		case core.TurnComplete:
+			return
+		}
+	}
 }
