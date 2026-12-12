@@ -184,6 +184,39 @@ fn by_shebang(head: &str) -> Option<Lang> {
     }
 }
 
+/// Every language, in declaration order.
+pub const ALL: [Lang; 22] = [
+    Lang::TypeScript,
+    Lang::Tsx,
+    Lang::JavaScript,
+    Lang::Python,
+    Lang::Java,
+    Lang::Cpp,
+    Lang::CSharp,
+    Lang::Go,
+    Lang::Rust,
+    Lang::Json,
+    Lang::Yaml,
+    Lang::Toml,
+    Lang::Html,
+    Lang::Css,
+    Lang::Hcl,
+    Lang::Markdown,
+    Lang::Dockerfile,
+    Lang::Proto,
+    Lang::GraphQl,
+    Lang::Make,
+    Lang::CMake,
+    Lang::Text,
+];
+
+impl Lang {
+    /// The language whose [`Lang::name`] is `name`.
+    pub fn from_name(name: &str) -> Option<Lang> {
+        ALL.into_iter().find(|l| l.name() == name)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,29 +246,4 @@ mod tests {
             }
         }
     }
-
-    const ALL: [Lang; 22] = [
-        Lang::TypeScript,
-        Lang::Tsx,
-        Lang::JavaScript,
-        Lang::Python,
-        Lang::Java,
-        Lang::Cpp,
-        Lang::CSharp,
-        Lang::Go,
-        Lang::Rust,
-        Lang::Json,
-        Lang::Yaml,
-        Lang::Toml,
-        Lang::Html,
-        Lang::Css,
-        Lang::Hcl,
-        Lang::Markdown,
-        Lang::Dockerfile,
-        Lang::Proto,
-        Lang::GraphQl,
-        Lang::Make,
-        Lang::CMake,
-        Lang::Text,
-    ];
 }

@@ -7,6 +7,8 @@ license.workspace = true
 rust-version.workspace = true
 publish = false
 
+build = "build.rs"
+
 [lib]
 name = "bydlak_engine"
 path = "src/lib.rs"
@@ -19,6 +21,13 @@ path = "src/main.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Static-embedding inference (KTD3, KTD17), pure Rust: no hf-hub/ureq
+# (local-only, default features off) and the tokenizers crate's fancy-regex
+# backend instead of onig's C build. Weights load from embedded bytes.
+model2vec-rs = { version = "=0.6.1", default-features = false, features = ["local-only"] }
+tokenizers = { version = "0.21", default-features = false, features = ["fancy-regex"] }
+rayon = "1"
+twox-hash = { version = "2", default-features = false, features = ["xxhash3_128", "xxhash3_64"] }
 ignore = "=0.4.35"
 regex = "=1.13.2"
 streaming-iterator = "=0.1.9"
