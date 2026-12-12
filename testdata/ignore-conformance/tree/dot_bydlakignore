@@ -1,0 +1,4 @@
+# directory-only: files named bydlak-secret stay allowed
+bydlak-secret/
+!bydlak-secret/keep.txt
+secrets.tfvars
