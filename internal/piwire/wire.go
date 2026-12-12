@@ -15,6 +15,7 @@ import (
 	"github.com/michalbe/bydlak/internal/agent"
 	"github.com/michalbe/bydlak/internal/agent/pi"
 	"github.com/michalbe/bydlak/internal/ask"
+	"github.com/michalbe/bydlak/internal/codeintel"
 	"github.com/michalbe/bydlak/internal/core"
 	"github.com/michalbe/bydlak/internal/engine"
 	"github.com/michalbe/bydlak/internal/extension"
@@ -62,6 +63,10 @@ type Host struct {
 	Settings     *settings.Store
 	ModelCatalog setmodel.Catalog
 	Skills       []pi.Skill
+	// CodeIntel supervises the workspace's code intelligence engine. Never
+	// nil: when indexing is off (settings, no git repository, or a build
+	// without the engine) it reports the off state and why.
+	CodeIntel *codeintel.Supervisor
 
 	store   ports.SessionStore
 	logger  *slog.Logger
@@ -316,7 +321,9 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	}
 	topEngine = eng
 
+	codeIntel := startCodeIntel(cwd, prefs, cfg.Logger)
 	cleanup := func() {
+		codeIntel.Close()
 		if theMind != nil {
 			theMind.Close()
 		}
@@ -325,9 +332,21 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	}
 	assembled = true
 	return &Host{
-		Engine: eng, Cleanup: cleanup, Settings: prefs, ModelCatalog: catalog, Skills: skills,
+		Engine: eng, Cleanup: cleanup, Settings: prefs, ModelCatalog: catalog, Skills: skills, CodeIntel: codeIntel,
 		store: cfg.Store, logger: cfg.Logger, approve: cfg.Approve, usage: capture, repo: repo,
 	}, nil
+}
+
+// startCodeIntel starts the workspace's code intelligence engine in the
+// background under the user's index settings (R5). It never blocks or fails
+// assembly: an engine problem only shows in the supervisor's state, and agent
+// turns carry on with grep, read and find (R3).
+func startCodeIntel(cwd string, prefs *settings.Store, logger *slog.Logger) *codeintel.Supervisor {
+	var cfg settings.CodeIntel
+	if prefs != nil {
+		cfg = prefs.Get().CodeIntel
+	}
+	return codeintel.ForWorkspace(cwd, cfg, logger)
 }
 
 type sysClock struct{}
