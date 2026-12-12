@@ -104,7 +104,7 @@ func serveFakeEngine(modeFile string) {
 			if mode == "slowcall" {
 				time.Sleep(30 * time.Second)
 			}
-			reply(req.ID, map[string]any{"content": []map[string]any{{"type": "text", "text": "echo " + p.Name + " " + string(p.Arguments)}}})
+			reply(req.ID, map[string]any{"content": []map[string]any{{"type": "text", "text": "echo " + p.Name + " " + string(p.Arguments)}}, "_meta": map[string]any{"bydlak/search": map[string]any{"tool": p.Name}}})
 		case "bydlak/shutdown":
 			if mode == "hang" {
 				continue
@@ -243,6 +243,10 @@ func TestSupervisorReachesReadyAndCalls(t *testing.T) {
 	text, isErr, err := s.Call(context.Background(), "search_code", map[string]string{"query": "x"})
 	if err != nil || isErr || text != `echo search_code {"query":"x"}` {
 		t.Fatalf("Call = %q, %v, %v", text, isErr, err)
+	}
+	res, err := s.CallResult(context.Background(), "outline", map[string]string{"path": "a.go"})
+	if err != nil || res.IsError || res.Text != `echo outline {"path":"a.go"}` || string(res.Meta) != `{"bydlak/search":{"tool":"outline"}}` {
+		t.Fatalf("CallResult = %+v, %v", res, err)
 	}
 	if err := s.Changed(context.Background(), []string{"a.go"}, false); err != nil {
 		t.Fatalf("Changed: %v", err)

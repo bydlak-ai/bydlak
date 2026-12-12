@@ -200,8 +200,11 @@ func (s *Supervisor) Start() {
 	go s.loop()
 }
 
-// State returns a snapshot of the engine's state.
+// State returns a snapshot of the engine's state; off for a nil Supervisor.
 func (s *Supervisor) State() State {
+	if s == nil {
+		return State{Phase: PhaseOff, Since: time.Now()}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.state
@@ -273,26 +276,44 @@ func (s *Supervisor) Close() {
 // engine is not up, and with one wrapping the cause when the engine goes away
 // mid-call; it never waits longer than the per-call timeout.
 func (s *Supervisor) Call(ctx context.Context, tool string, args any) (string, bool, error) {
+	res, err := s.CallResult(ctx, tool, args)
+	return res.Text, res.IsError, err
+}
+
+// CallResult is one engine tool result. Meta is the MCP result's _meta
+// object (search_code's per-hit "why this hit" breakdown under
+// "bydlak/search"): data for the UI that the model never sees (KTD13).
+type CallResult struct {
+	Text    string
+	IsError bool
+	Meta    json.RawMessage
+}
+
+// CallResult is Call keeping the result's _meta. It fails the same way.
+func (s *Supervisor) CallResult(ctx context.Context, tool string, args any) (CallResult, error) {
 	p, st := s.current()
 	if p == nil {
-		return "", false, &UnavailableError{State: st}
+		return CallResult{}, &UnavailableError{State: st}
 	}
 	raw, err := toRaw(args)
 	if err != nil {
-		return "", false, err
+		return CallResult{}, err
 	}
 	cctx, cancel := context.WithTimeout(ctx, s.opts.callTimeout)
 	defer cancel()
-	text, isErr, err := p.client.CallTool(cctx, tool, raw)
+	res, err := p.client.CallToolResult(cctx, tool, raw)
 	if err != nil {
-		return "", false, s.callErr(ctx, err)
+		return CallResult{}, s.callErr(ctx, err)
 	}
-	return text, isErr, nil
+	return CallResult{Text: res.Text, IsError: res.IsError, Meta: res.Meta}, nil
 }
 
 // Changed tells the engine that paths changed, or with rescan that it should
-// walk the workspace again.
+// walk the workspace again. A nil Supervisor reports ErrEngineUnavailable.
 func (s *Supervisor) Changed(ctx context.Context, paths []string, rescan bool) error {
+	if s == nil {
+		return ErrEngineUnavailable
+	}
 	p, st := s.current()
 	if p == nil {
 		return &UnavailableError{State: st}
