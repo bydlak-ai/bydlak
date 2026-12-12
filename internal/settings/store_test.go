@@ -1,7 +1,9 @@
 package settings
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -135,5 +137,69 @@ func must(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCodeIntelDefaultsAndRoundTrip(t *testing.T) {
+	s := openTmp(t)
+	ci := s.Get().CodeIntel
+	if !ci.IndexingEnabled() || ci.AllFolders || !ci.AutoAssistEnabled() {
+		t.Fatalf("defaults: enabled=%v all=%v assist=%v", ci.IndexingEnabled(), ci.AllFolders, ci.AutoAssistEnabled())
+	}
+	off, on := false, true
+	v := s.Get()
+	v.CodeIntel.Enabled = &off
+	v.CodeIntel.AllFolders = true
+	v.CodeIntel.AutoAssist = &off
+	must(t, s.Set(v))
+	must(t, s.SetCodeIntelFolder("/work/a/", &on))
+	must(t, s.SetCodeIntelFolder("/work/b", &off))
+
+	got := reopen(t, s).Get().CodeIntel
+	if got.IndexingEnabled() || !got.AllFolders || got.AutoAssistEnabled() {
+		t.Fatalf("switches lost: %+v", got)
+	}
+	if on, set := got.Folder("/work/a"); !set || !on {
+		t.Fatalf("folder a = %v,%v", on, set)
+	}
+	if on, set := got.Folder("/work/b"); !set || on {
+		t.Fatalf("folder b = %v,%v", on, set)
+	}
+	if _, set := got.Folder("/work/c"); set {
+		t.Fatal("folder c should be unset")
+	}
+	raw, err := os.ReadFile(s.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "/work/a") {
+		t.Fatalf("settings file lists a folder path: %s", raw)
+	}
+
+	must(t, s.SetCodeIntelFolder("/work/a", nil))
+	must(t, s.SetCodeIntelFolder("/work/b", nil))
+	if f := reopen(t, s).Get().CodeIntel.Folders; f != nil {
+		t.Fatalf("cleared folders = %v", f)
+	}
+}
+
+func TestCodeIntelOldFileLoadsDefaults(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"juice":"calm","default_model":"m"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ci := s.Get().CodeIntel
+	if !ci.IndexingEnabled() || ci.AllFolders || !ci.AutoAssistEnabled() || ci.Folders != nil {
+		t.Fatalf("old file defaults: %+v", ci)
+	}
+	// A save without code-intel changes does not write the section.
+	must(t, s.SetDefaultModel("n"))
+	raw, _ := os.ReadFile(path)
+	if strings.Contains(string(raw), "code_intel") {
+		t.Fatalf("empty code_intel written: %s", raw)
 	}
 }

@@ -8,6 +8,8 @@
 package settings
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -56,6 +58,44 @@ type Settings struct {
 	// id no longer present) falls back to the first entry. Ignored when
 	// Providers is empty.
 	ActiveProviderID string `json:"active_provider_id,omitempty"`
+	// CodeIntel holds the code intelligence switches (R5). They live here, in
+	// the user's settings, never in the repo.
+	CodeIntel CodeIntel `json:"code_intel,omitzero"`
+}
+
+// CodeIntel is the code intelligence preference set. Its zero value is the
+// default: indexing on, inside git repositories only, automatic help on.
+// Read it through the methods, which apply those defaults.
+type CodeIntel struct {
+	// Enabled, when false, turns indexing off everywhere. Nil means on.
+	Enabled *bool `json:"enabled,omitempty"`
+	// AllFolders also indexes folders outside git repositories.
+	AllFolders bool `json:"all_folders,omitempty"`
+	// AutoAssist attaches search hits to exploratory grep and find calls.
+	// Nil means on.
+	AutoAssist *bool `json:"auto_assist,omitempty"`
+	// Folders turns indexing on or off for one folder, keyed by FolderKey of
+	// its path (the git toplevel inside a repository).
+	Folders map[string]bool `json:"folders,omitempty"`
+}
+
+// IndexingEnabled reports the global switch (default on).
+func (c CodeIntel) IndexingEnabled() bool { return c.Enabled == nil || *c.Enabled }
+
+// AutoAssistEnabled reports the automatic-help switch (default on).
+func (c CodeIntel) AutoAssistEnabled() bool { return c.AutoAssist == nil || *c.AutoAssist }
+
+// Folder returns the per-folder switch for dir, and false when none is set.
+func (c CodeIntel) Folder(dir string) (on, set bool) {
+	on, set = c.Folders[FolderKey(dir)]
+	return on, set
+}
+
+// FolderKey is the key of dir in CodeIntel.Folders: the hex sha256 of its
+// cleaned path, so the settings file does not list the user's folders.
+func FolderKey(dir string) string {
+	sum := sha256.Sum256([]byte(filepath.Clean(dir)))
+	return hex.EncodeToString(sum[:])
 }
 
 type JuiceLevel string
@@ -295,6 +335,28 @@ func (s *Store) SetActiveProvider(id string) error {
 	}
 	v.ActiveProviderID = id
 	mirrorActive(&v)
+	return s.write(v)
+}
+
+// SetCodeIntelFolder sets (on non-nil) or clears (nil) the per-folder
+// indexing switch for dir, leaving every other field as it is.
+func (s *Store) SetCodeIntelFolder(dir string, on *bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := s.cur
+	folders := make(map[string]bool, len(v.CodeIntel.Folders)+1)
+	for k, b := range v.CodeIntel.Folders {
+		folders[k] = b
+	}
+	if on == nil {
+		delete(folders, FolderKey(dir))
+	} else {
+		folders[FolderKey(dir)] = *on
+	}
+	if len(folders) == 0 {
+		folders = nil
+	}
+	v.CodeIntel.Folders = folders
 	return s.write(v)
 }
 
