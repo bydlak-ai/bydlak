@@ -1,8 +1,6 @@
 package codeintel
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -81,16 +79,15 @@ func gitToplevel(dir string) (string, bool) {
 
 // RootKey is the short hash naming root's index cache directory.
 func RootKey(root string) string {
-	sum := sha256.Sum256([]byte(filepath.Clean(root)))
-	return hex.EncodeToString(sum[:])[:16]
+	return settings.FolderKey(root)[:16]
 }
 
 // CacheDir is the index cache directory for root:
 // <user cache>/bydlak/index/<sha16 of root>.
 func CacheDir(root string) (string, error) {
-	cache, err := os.UserCacheDir()
+	base, err := IndexCacheBase()
 	if err != nil {
-		return "", fmt.Errorf("no user cache directory for the index: %w", err)
+		return "", err
 	}
-	return filepath.Join(cache, "bydlak", "index", RootKey(root)), nil
+	return filepath.Join(base, RootKey(root)), nil
 }
