@@ -3,9 +3,13 @@ package codingspec
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
+
+	"github.com/michalbe/bydlak/internal/codeintel"
 )
 
 // errWalkStop aborts a walkTree early without error (e.g. a result limit hit).
@@ -18,12 +22,21 @@ var errWalkStop = errors.New("walk stopped")
 // visited but never followed, unreadable directories are skipped, and
 // .gitignore files above root (up to the enclosing repo root) are honored.
 // fn may return errWalkStop to end the walk cleanly.
-func walkTree(ctx context.Context, root string, fn func(abs, rel string, isDir bool) error) error {
+//
+// Entries blocked by agent-ignore files (see pathGuard) are skipped like
+// ignored ones, and a symlink whose target is blocked is skipped too. A
+// directory's agent-ignore files are read only when its listing contains
+// one, so a tree without them pays no extra syscalls. g may be nil.
+func walkTree(ctx context.Context, g *pathGuard, root string, fn func(abs, rel string, isDir bool) error) error {
 	m := &ignoreMatcher{}
 	loadAncestorIgnores(m, root)
+	// The block matcher works on canonical paths, as the Policy does; cdir
+	// tracks dir's canonical spelling alongside it.
+	canonRoot := canonPath(root)
+	bm := g.matcherAbove(canonRoot)
 
-	var walk func(dir, rel string) error
-	walk = func(dir, rel string) error {
+	var walk func(dir, cdir, rel string) error
+	walk = func(dir, cdir, rel string) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -35,6 +48,9 @@ func walkTree(ctx context.Context, root string, fn func(abs, rel string, isDir b
 			return nil // unreadable directories are skipped, not fatal
 		}
 		sort.Slice(ents, func(i, j int) bool { return ents[i].Name() < ents[j].Name() })
+		if g != nil && hasBlockFile(ents) && bm.pushDir(cdir, entryNames(ents)) {
+			defer bm.pop()
+		}
 		for _, e := range ents {
 			name := e.Name()
 			isDir := e.IsDir()
@@ -49,20 +65,46 @@ func walkTree(ctx context.Context, root string, fn func(abs, rel string, isDir b
 			if m.ignored(abs, isDir) {
 				continue
 			}
+			cabs := filepath.Join(cdir, name)
+			if bm.active() && bm.blocked(cabs, isDir) {
+				continue
+			}
+			if e.Type()&fs.ModeSymlink != 0 && g.blocked(abs) {
+				continue
+			}
 			if err := fn(abs, childRel, isDir); err != nil {
 				return err
 			}
 			if isDir {
-				if err := walk(abs, childRel); err != nil {
+				if err := walk(abs, cabs, childRel); err != nil {
 					return err
 				}
 			}
 		}
 		return nil
 	}
-	err := walk(root, "")
+	err := walk(root, canonRoot, "")
 	if errors.Is(err, errWalkStop) {
 		return nil
 	}
 	return err
+}
+
+// hasBlockFile reports whether a directory listing contains an agent-ignore
+// file.
+func hasBlockFile(ents []os.DirEntry) bool {
+	for _, e := range ents {
+		if !e.IsDir() && slices.Contains(codeintel.BlockFiles, e.Name()) {
+			return true
+		}
+	}
+	return false
+}
+
+func entryNames(ents []os.DirEntry) []string {
+	names := make([]string, len(ents))
+	for i, e := range ents {
+		names[i] = e.Name()
+	}
+	return names
 }

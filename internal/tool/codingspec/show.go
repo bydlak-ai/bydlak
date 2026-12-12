@@ -54,6 +54,7 @@ func surfaceKind(path string) string {
 }
 
 func showSpec(root string) tool.Spec {
+	g := guardFor(root)
 	return tool.NewRichSpec("show",
 		"Present a file or folder to the user in a panel beside the chat: an HTML canvas, an image, a markdown document, a code file, a CSV/TSV spreadsheet (an editable grid), or a browsable directory. Use it after producing a visual artifact instead of telling the user to open the file themselves. HTML canvases are themed by the panel: style them with the bydlak `--color-*` design tokens (var(--color-token, fallback)), never a hardcoded palette.",
 		true,
@@ -63,6 +64,9 @@ func showSpec(root string) tool.Spec {
 			}
 			abs, err := tool.Resolve(root, a.Path)
 			if err != nil {
+				return tool.Result{}, fmt.Errorf("show: %w", err)
+			}
+			if err := g.check(a.Path, abs); err != nil {
 				return tool.Result{}, fmt.Errorf("show: %w", err)
 			}
 			info, err := os.Stat(abs)

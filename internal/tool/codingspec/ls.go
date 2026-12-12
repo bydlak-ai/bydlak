@@ -22,7 +22,11 @@ const lsDefaultLimit = 500
 
 // lsSpec lists a directory, sorted case-insensitively, with a "/" suffix on
 // directories and a byte/entry cap, matching pi's ls tool.
+//
+// Entries blocked by agent-ignore files are omitted, and listing a blocked
+// directory is refused (see pathGuard).
 func lsSpec(root string) tool.Spec {
+	g := guardFor(root)
 	spec := tool.NewSpec("ls",
 		fmt.Sprintf("List directory contents. Returns entries sorted alphabetically, with '/' suffix for directories. Includes dotfiles. Output is truncated to %d entries or %dKB (whichever is hit first).", lsDefaultLimit, DefaultMaxBytes/1024),
 		true,
@@ -35,6 +39,9 @@ func lsSpec(root string) tool.Spec {
 			if err != nil {
 				return "", fmt.Errorf("Path not found: %s", a.Path)
 			}
+			if err := g.check(a.Path, dir); err != nil {
+				return "", err
+			}
 			if !info.IsDir() {
 				return "", fmt.Errorf("Not a directory: %s", a.Path)
 			}
@@ -42,6 +49,7 @@ func lsSpec(root string) tool.Spec {
 			if err != nil {
 				return "", fmt.Errorf("Cannot read directory: %s", err)
 			}
+			ents = g.visibleEntries(dir, ents)
 			limit := a.Limit
 			if limit <= 0 {
 				limit = lsDefaultLimit

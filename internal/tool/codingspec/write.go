@@ -36,12 +36,16 @@ type WriteArgs struct {
 // another's concurrent write. A brand-new file, or one the model never saw this
 // turn, has nothing to be stale against and writes freely.
 func writeSpec(root string, ledger *readLedger, cp *checkpointer) tool.Spec {
+	g := guardFor(root)
 	spec := tool.NewRichSpec("write",
 		"Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
 		false,
 		func(ctx context.Context, a WriteArgs) (tool.Result, error) {
 			abs, err := tool.Resolve(root, a.Path)
 			if err != nil {
+				return tool.Result{}, err
+			}
+			if err := g.check(a.Path, abs); err != nil {
 				return tool.Result{}, err
 			}
 			key := tool.ResourceKey(abs)

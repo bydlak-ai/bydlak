@@ -1,6 +1,7 @@
 // Package codingspec declares pi's coding toolset: argument structs, handlers,
 // and metadata, rooted at a working directory (a starting point, not a
-// boundary — paths resolve anywhere, see tool.Resolve). It compiles standalone
+// boundary — paths resolve anywhere, see tool.Resolve), except that paths the
+// workspace's agent-ignore files block are refused or skipped (guard.go). It compiles standalone
 // (no dependency on the generated schemas) so the schema generator can reflect
 // the arg types without a bootstrap cycle. The assembler in package coding
 // pairs each spec here with its generated schema.
@@ -19,7 +20,9 @@ import (
 )
 
 // InspectSpecs is an explicit capability list, independent of parallel-safety metadata.
+// Like Specs, its tools enforce root's agent-ignore files (see guardFor).
 func InspectSpecs(root string) []tool.Spec {
+	guardFor(root)
 	return []tool.Spec{lsSpec(root), readSpec(root, newReadLedger()), findSpec(root), grepSpec(root, true)}
 }
 
@@ -27,6 +30,10 @@ func InspectSpecs(root string) []tool.Spec {
 // working directory). The generator passes "" because it only reflects ArgSample
 // types; the assembler passes the real cwd.
 func Specs(root string) []tool.Spec {
+	// One agent-ignore policy per workspace root (ADR-0043): every tool bound
+	// to root, here, in InspectSpecs, in delegated children and in bydlak mcp,
+	// shares guardFor(root), so they all refuse and skip the same paths.
+	guardFor(root)
 	// One ledger per toolset: the top-level session and each delegated child
 	// assemble their own Specs, so none shares another's read history. The
 	// ledger's memory is scoped to the current turn (see readLedger.reconcile).
@@ -59,7 +66,7 @@ func Specs(root string) []tool.Spec {
 		awaitSpec(jobs),
 		jobsSpec(jobs),
 		fetchSpec(),
-		browserSpec(br),
+		browserSpec(root, br),
 		showSpec(root),
 		uiSpec(),
 		changesSpec(cp),

@@ -157,7 +157,7 @@ type walkEntry struct {
 func collectWalk(t *testing.T, root string) []walkEntry {
 	t.Helper()
 	var got []walkEntry
-	err := walkTree(context.Background(), root, func(abs, rel string, isDir bool) error {
+	err := walkTree(context.Background(), guardFor(root), root, func(abs, rel string, isDir bool) error {
 		if want := filepath.Join(root, filepath.FromSlash(rel)); abs != want {
 			t.Errorf("abs %q does not match rel %q", abs, rel)
 		}
@@ -222,7 +222,7 @@ func TestWalkTreeStopAndCancel(t *testing.T) {
 	writeFixture(t, root, map[string]string{"a": "", "b": "", "c": ""})
 
 	var seen []string
-	err := walkTree(context.Background(), root, func(_, rel string, _ bool) error {
+	err := walkTree(context.Background(), guardFor(root), root, func(_, rel string, _ bool) error {
 		seen = append(seen, rel)
 		if len(seen) == 2 {
 			return errWalkStop
@@ -234,18 +234,18 @@ func TestWalkTreeStopAndCancel(t *testing.T) {
 	}
 
 	sentinel := errors.New("boom")
-	if err := walkTree(context.Background(), root, func(string, string, bool) error { return sentinel }); !errors.Is(err, sentinel) {
+	if err := walkTree(context.Background(), guardFor(root), root, func(string, string, bool) error { return sentinel }); !errors.Is(err, sentinel) {
 		t.Fatalf("callback error = %v", err)
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := walkTree(ctx, root, func(string, string, bool) error { return nil }); !errors.Is(err, context.Canceled) {
+	if err := walkTree(ctx, guardFor(root), root, func(string, string, bool) error { return nil }); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled walk = %v", err)
 	}
 
 	// A missing root is not an error: unreadable directories are skipped.
-	if err := walkTree(context.Background(), filepath.Join(root, "missing"), func(string, string, bool) error {
+	if err := walkTree(context.Background(), guardFor(root), filepath.Join(root, "missing"), func(string, string, bool) error {
 		t.Fatal("callback called for missing root")
 		return nil
 	}); err != nil {
