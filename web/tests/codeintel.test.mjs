@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ASSIST_KEY, chipView, folderIndexing, indexPercent, languageList, parseHits, pollDelay,
+  ASSIST_KEY, RETRY_DELAY, chipView, folderIndexing, indexPercent, languageList, nextPollDelay, parseHits, pollDelay,
+  pollIndexStatus,
   sameStatus, searchCallView, splitAssist, whyText, withFolderSwitch,
 } from '../src/lib/codeintel.ts';
 import { getHostPreferences, initHostSettings, updateHostSettings } from '../src/lib/hostSettings.ts';
@@ -147,4 +148,16 @@ test('toggling automatic help persists the switch and keeps the others', async (
   await updateHostSettings({ code_intel: { auto_assist: true } });
   assert.equal(saved.code_intel.auto_assist, true);
   assert.equal(puts.length, 3);
+});
+
+test('a failed status request keeps polling; a missing engine stops it', async () => {
+  const reply = (code, body) => async () => new Response(body === undefined ? null : JSON.stringify(body), { status: code });
+  const indexing = status('indexing');
+  assert.deepEqual(await pollIndexStatus(reply(200, indexing)), indexing);
+  assert.equal(await pollIndexStatus(reply(404)), null);
+  assert.equal(await pollIndexStatus(reply(502)), undefined);
+  assert.equal(await pollIndexStatus(async () => { throw new TypeError('offline'); }), undefined);
+  assert.equal(nextPollDelay(undefined), RETRY_DELAY);
+  assert.equal(nextPollDelay(null), null);
+  assert.equal(nextPollDelay(indexing), 2000);
 });

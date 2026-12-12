@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, RotateCcw, Search, Trash2, X } from "lucide-react";
 
 import {
-  chipView, fetchIndexStatus, indexPercent, languageList, pollDelay, purgeIndex, restartIndex, sameStatus, searchIndex,
+  chipView, indexPercent, languageList, nextPollDelay, pollDelay, pollIndexStatus, purgeIndex, restartIndex, sameStatus, searchIndex,
   whyText,
   type IndexSearch, type IndexStatus,
 } from "@/lib/codeintel";
@@ -12,7 +12,8 @@ import { relativeAge } from "@/lib/shellSessions";
 /**
  * The index status, pulled (KTD20): every 2 s while it can change on its own
  * (starting, indexing, degraded), otherwise when the window regains focus.
- * Null while unknown or when the host has no engine (the routes 404).
+ * Null while unknown or when the host has no engine (the routes 404); a
+ * failed request keeps the last status and retries.
  */
 export function useIndexStatus(): [IndexStatus | null, (s: IndexStatus) => void] {
   const [status, setStatus] = useState<IndexStatus | null>(null);
@@ -28,12 +29,13 @@ export function useIndexStatus(): [IndexStatus | null, (s: IndexStatus) => void]
     let seq = 0;
     const load = () => {
       const id = ++seq;
-      void fetchIndexStatus().then((s) => {
+      void pollIndexStatus().then((s) => {
         if (!alive || id !== seq) return;
         // Keep the previous object when nothing changed, so an idle poll
-        // does not re-render the chip and the panel.
-        setStatus((prev) => (prev && s && sameStatus(prev, s) ? prev : s));
-        const next = pollDelay(s);
+        // does not re-render the chip and the panel. A failed request keeps
+        // the last status and is retried.
+        if (s !== undefined) setStatus((prev) => (prev && s && sameStatus(prev, s) ? prev : s));
+        const next = nextPollDelay(s);
         if (next !== null) timer = window.setTimeout(load, next);
       });
     };
