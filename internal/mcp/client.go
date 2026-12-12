@@ -130,10 +130,28 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 			return nil, fmt.Errorf("mcp %s: connection closed", method)
 		}
 		if resp.Error != nil {
-			return nil, fmt.Errorf("mcp %s: %s", method, resp.Error.Message)
+			return nil, &RPCError{Method: method, Code: resp.Error.Code, Message: resp.Error.Message}
 		}
 		return resp.Result, nil
 	}
+}
+
+// RPCError is a JSON-RPC error response from the server. Any other error from
+// a call is a transport failure: the connection closed, a write failed or the
+// context ended.
+type RPCError struct {
+	Method  string
+	Code    int
+	Message string
+}
+
+func (e *RPCError) Error() string { return fmt.Sprintf("mcp %s: %s", e.Method, e.Message) }
+
+// Request sends a JSON-RPC request for any method and returns its raw result,
+// for servers with methods beyond the MCP tool surface (the code intelligence
+// engine's bydlak/* lifecycle methods). A server error is an *RPCError.
+func (c *Client) Request(ctx context.Context, method string, params any) (json.RawMessage, error) {
+	return c.call(ctx, method, params)
 }
 
 func (c *Client) notify(method string) error {
