@@ -53,7 +53,8 @@ func serveFakeEngine(modeFile string) {
 	}
 	switch mode {
 	case "crash":
-		fmt.Fprintln(os.Stderr, "fake engine: boom")
+		home, _ := os.UserHomeDir()
+		fmt.Fprintf(os.Stderr, "fake engine: boom reading %s\n", filepath.Join(home, "private", "notes.txt"))
 		os.Exit(3)
 	case "grandchild":
 		c := exec.Command("sleep", "60")
@@ -91,6 +92,15 @@ func serveFakeEngine(modeFile string) {
 			state := "ready"
 			if mode == "indexing" && polls <= 2 {
 				state = "indexing"
+			}
+			if mode == "indexfail" {
+				home, _ := os.UserHomeDir()
+				reply(req.ID, map[string]any{"state": "failed", "files": 1, "chunks": 2, "failure": map[string]any{
+					"message":  "chunker broke on " + filepath.Join(home, "work", "secret.py"),
+					"location": "crates/engine/src/chunk/code.rs:10:5",
+					"attempts": 3,
+				}})
+				continue
 			}
 			reply(req.ID, map[string]any{"state": state, "files": polls, "chunks": 2 * polls})
 		case "bydlak/changed":
@@ -360,6 +370,11 @@ func TestSupervisorFailsAfterCrashLoop(t *testing.T) {
 	if st.Crashes != 5 || !strings.Contains(st.Reason, "crashed 5 times") {
 		t.Fatalf("failed state %+v", st)
 	}
+	home, _ := os.UserHomeDir()
+	if !strings.Contains(st.Report, "fake engine: boom reading <path>.txt") || !strings.Contains(st.Report, "Engine: unknown (") ||
+		strings.Contains(st.Report, home) {
+		t.Fatalf("report:\n%s", st.Report)
+	}
 	time.Sleep(300 * time.Millisecond) // several backoff periods
 	if n := s.testSpawns(); n != 5 {
 		t.Fatalf("%d starts; want exactly 5, no restarts after failing", n)
@@ -371,8 +386,29 @@ func TestSupervisorFailsAfterCrashLoop(t *testing.T) {
 	f.setMode(t, "ok")
 	s.Restart()
 	st = waitPhase(t, s, PhaseReady, 5*time.Second)
-	if st.Crashes != 0 || s.testSpawns() != 6 {
+	if st.Crashes != 0 || s.testSpawns() != 6 || st.Report != "" {
 		t.Fatalf("after Restart: %+v, %d starts", st, s.testSpawns())
+	}
+}
+
+func TestSupervisorReportsEngineIndexFailure(t *testing.T) {
+	f := newFake(t, "indexfail")
+	s := f.start(t, "")
+	st := waitPhase(t, s, PhaseFailed, 5*time.Second)
+	home, _ := os.UserHomeDir()
+	if st.Reason != "indexing failed 3 times" ||
+		!strings.Contains(st.Report, "Panic: chunker broke on <path>.py") ||
+		!strings.Contains(st.Report, "At: crates/engine/src/chunk/code.rs:10:5") ||
+		strings.Contains(st.Report, home) {
+		t.Fatalf("failed state %+v\nreport:\n%s", st, st.Report)
+	}
+	if _, _, err := s.Call(context.Background(), "search_code", map[string]any{"query": "x"}); !errors.Is(err, ErrEngineUnavailable) {
+		t.Fatalf("call on a failed index: %v", err)
+	}
+	f.setMode(t, "ok")
+	s.Restart()
+	if st := waitPhase(t, s, PhaseReady, 5*time.Second); st.Report != "" {
+		t.Fatalf("report kept after Restart: %+v", st)
 	}
 }
 

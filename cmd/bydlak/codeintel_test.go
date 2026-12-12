@@ -312,6 +312,18 @@ func holdLock(t *testing.T, dir string) func() {
 	return func() { _ = f.Close() }
 }
 
+func TestFailedIndexAsksForAnIssueReport(t *testing.T) {
+	st := codeintel.State{Phase: codeintel.PhaseFailed, Reason: "indexing failed 3 times", Report: "Bydlak code index failure\nPanic: boom"}
+	err := indexUnavailable("/repo", st, time.Second)
+	if err == nil || !strings.Contains(err.Error(), codeintel.IssueURL) || !strings.Contains(err.Error(), "Panic: boom") {
+		t.Fatalf("indexUnavailable = %v", err)
+	}
+	st.Report = ""
+	if err := indexUnavailable("/repo", st, time.Second); strings.Contains(err.Error(), codeintel.IssueURL) {
+		t.Fatalf("issue hint without a report: %v", err)
+	}
+}
+
 func TestIndexPurgeCLI(t *testing.T) {
 	isolate(t)
 	a, b, c := fixtureRepo(t), fixtureRepo(t), fixtureRepo(t)
