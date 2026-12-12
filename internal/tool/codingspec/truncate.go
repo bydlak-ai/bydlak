@@ -96,7 +96,7 @@ func TruncateHead(content string, maxLines, maxBytes int) TruncationResult {
 			TotalBytes: totalBytes, FirstLineExceedsLimit: true, MaxLines: maxLines, MaxBytes: maxBytes}
 	}
 
-	out := make([]string, 0, maxLines)
+	out := make([]string, 0, min(maxLines, len(lines)))
 	outBytes := 0
 	truncatedBy := "lines"
 	for i := 0; i < len(lines) && i < maxLines; i++ {
