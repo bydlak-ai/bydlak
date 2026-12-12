@@ -21,20 +21,8 @@ type SearchHit struct {
 // repository-data fence. Text without hits gives none.
 func ParseSearchHits(text string) []SearchHit {
 	lines := strings.Split(text, "\n")
-	open, closing := -1, -1
-	for i, l := range lines {
-		if strings.HasPrefix(l, fenceOpenPrefix) {
-			open = i
-			break
-		}
-	}
-	for i := len(lines) - 1; i > open; i-- {
-		if lines[i] == fenceClose {
-			closing = i
-			break
-		}
-	}
-	if open < 0 || closing < 0 {
+	open, closing, ok := fenceBounds(lines)
+	if !ok {
 		return nil
 	}
 	var hits []SearchHit
@@ -53,11 +41,7 @@ func ParseSearchHits(text string) []SearchHit {
 		}
 	}
 	for i := range hits {
-		b := body[i]
-		for len(b) > 0 && b[len(b)-1] == "" {
-			b = b[:len(b)-1]
-		}
-		hits[i].Snippet = strings.Join(b, "\n")
+		hits[i].Snippet = strings.Join(trimTrailingBlank(body[i]), "\n")
 	}
 	return hits
 }

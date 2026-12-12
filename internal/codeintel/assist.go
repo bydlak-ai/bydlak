@@ -502,23 +502,8 @@ var hitRange = regexp.MustCompile(`^:(\d+-\d+) `)
 // or every hit excluded).
 func parseHits(text string) (string, []assistHit) {
 	lines := strings.Split(text, "\n")
-	open, closing := -1, -1
-	for i, l := range lines {
-		if strings.HasPrefix(l, fenceOpenPrefix) {
-			open = i
-			break
-		}
-	}
-	if open < 0 {
-		return "", nil
-	}
-	for i := len(lines) - 1; i > open; i-- {
-		if lines[i] == fenceClose {
-			closing = i
-			break
-		}
-	}
-	if closing < 0 {
+	open, closing, ok := fenceBounds(lines)
+	if !ok {
 		return "", nil
 	}
 	var hits []assistHit
@@ -538,11 +523,7 @@ func parseHits(text string) (string, []assistHit) {
 		}
 	}
 	for i := range hits {
-		b := hits[i].body
-		for len(b) > 0 && b[len(b)-1] == "" {
-			b = b[:len(b)-1]
-		}
-		hits[i].body = b
+		hits[i].body = trimTrailingBlank(hits[i].body)
 	}
 	return lines[open], hits
 }
