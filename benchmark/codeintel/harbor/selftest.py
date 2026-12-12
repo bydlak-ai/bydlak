@@ -242,6 +242,23 @@ class PilotTest(unittest.TestCase):
             self.assertEqual(len(ran), len(items))
             self.assertEqual(sorted(ran), sorted((t["id"], a) for t, a, _ in items))
 
+    def test_pilot_starts_no_run_on_a_full_disk(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = pilot.queue(self.tasks(2), ["a"])
+            ran = []
+
+            def run_one(task, arm, rep, rdir):
+                ran.append(task["id"])
+                Path(rdir).mkdir(parents=True)
+                (Path(rdir) / "run.json").write_text("{}")
+                return {"status": "completed", "proxy": {"spent_usd": 0.0, "requests": 0}}
+
+            free = iter([10, 1, 1])
+            p = pilot.Pilot({}, items, d, run_one, pilot.Budget(10, 1), 1, lambda e: None, min_free_bytes=5,
+                            free_bytes=lambda: next(free))
+            self.assertEqual(p.run(), 4)
+            self.assertEqual(len(ran), 1)
+
     def test_a_failed_run_is_logged_and_counted(self):
         with tempfile.TemporaryDirectory() as d:
             items = pilot.queue(self.tasks(1), ["a"])
