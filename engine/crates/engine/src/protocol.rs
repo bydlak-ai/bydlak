@@ -6,6 +6,11 @@
 //! a few versioned Bydlak lifecycle methods (`bydlak/hello`, `bydlak/status`,
 //! `bydlak/changed`, `bydlak/shutdown`).
 
+use std::fs;
+use std::path::Path;
+
+use bydlak_engine::outline::{self, Symbol};
+use bydlak_engine::{filter, lang};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -192,11 +197,81 @@ fn call_tool(params: &Value) -> Result<Value, (i64, String)> {
             true,
         ));
     }
-    let text = match call.name.as_str() {
-        "outline" => "No outline: the index is not built yet.",
-        _ => "No matches.",
+    let arg = |k: &str| call.arguments.get(k).and_then(Value::as_str);
+    match call.name.as_str() {
+        "outline" => Ok(outline_tool(arg("path").unwrap_or_default())),
+        "find_symbol" => Ok(find_symbol_tool(
+            arg("name").unwrap_or_default(),
+            arg("path"),
+        )),
+        _ => Ok(tool_text("No matches.", false)),
+    }
+}
+
+/// Reads and parses one file for `outline` or `find_symbol`. Directories
+/// need the index, which U9 builds.
+fn file_symbols(path: &str) -> Result<Vec<Symbol>, Value> {
+    let p = Path::new(path);
+    if p.is_dir() {
+        return Err(tool_text(
+            &format!(
+                "{path}: is a directory; directory lookups need the index, which is not built yet."
+            ),
+            false,
+        ));
+    }
+    let bytes = fs::read(p).map_err(|e| tool_text(&format!("{path}: {e}"), true))?;
+    let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    let text = filter::check(name, bytes)
+        .map_err(|why| tool_text(&format!("{path}: not parsed ({})", why.as_str()), true))?;
+    let lang = lang::detect(p, &text);
+    if !lang.is_code() {
+        return Err(tool_text(
+            &format!("{path}: no symbols for {} files.", lang.name()),
+            false,
+        ));
+    }
+    Ok(outline::outline(lang, &text))
+}
+
+fn symbol_line(path: Option<&str>, s: &Symbol) -> String {
+    let at = match path {
+        Some(p) => format!("{p}:{}-{}", s.start_line, s.end_line),
+        None => format!("{}-{}", s.start_line, s.end_line),
     };
-    Ok(tool_text(text, false))
+    format!("{at} {} {}", s.kind, s.qualified())
+}
+
+fn outline_tool(path: &str) -> Value {
+    let symbols = match file_symbols(path) {
+        Ok(s) => s,
+        Err(reply) => return reply,
+    };
+    if symbols.is_empty() {
+        return tool_text(&format!("{path}: no symbols."), false);
+    }
+    let mut out = format!("{path}\n");
+    for s in &symbols {
+        out.push_str(&symbol_line(None, s));
+        out.push('\n');
+    }
+    tool_text(out.trim_end(), false)
+}
+
+fn find_symbol_tool(name: &str, path: Option<&str>) -> Value {
+    let Some(path) = path else {
+        return tool_text("No matches: the index is not built yet.", false);
+    };
+    let symbols = match file_symbols(path) {
+        Ok(s) => s,
+        Err(reply) => return reply,
+    };
+    let found = outline::find_symbol(&symbols, name);
+    if found.is_empty() {
+        return tool_text(&format!("No definition of {name} in {path}."), false);
+    }
+    let lines: Vec<String> = found.iter().map(|s| symbol_line(Some(path), s)).collect();
+    tool_text(&lines.join("\n"), false)
 }
 
 fn tool_text(text: &str, is_error: bool) -> Value {

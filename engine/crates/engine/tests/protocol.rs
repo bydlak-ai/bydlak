@@ -200,6 +200,41 @@ fn tools_call_returns_text_content() {
 }
 
 #[test]
+fn outline_and_find_symbol_parse_a_file_on_demand() {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/testdata/server.go");
+    let mut e = Engine::start();
+    let r = e.request(
+        1,
+        "tools/call",
+        json!({"name": "outline", "arguments": {"path": file}}),
+    );
+    assert!(r["result"].get("isError").is_none(), "{r}");
+    let text = r["result"]["content"][0]["text"].as_str().unwrap();
+    for want in [
+        "9-12 type Server",
+        "20-22 function NewServer",
+        "25-28 method Server.Handle",
+    ] {
+        assert!(text.contains(want), "outline lacks {want:?}:\n{text}");
+    }
+
+    let r = e.request(
+        2,
+        "tools/call",
+        json!({"name": "find_symbol", "arguments": {"name": "Handle", "path": file}}),
+    );
+    let text = r["result"]["content"][0]["text"].as_str().unwrap();
+    assert_eq!(text, format!("{file}:25-28 method Server.Handle"));
+
+    let r = e.request(
+        3,
+        "tools/call",
+        json!({"name": "outline", "arguments": {"path": "/nonexistent/x.go"}}),
+    );
+    assert_eq!(r["result"]["isError"], true);
+}
+
+#[test]
 fn changed_accepts_paths_or_rescan() {
     let mut e = Engine::start();
     let r = e.request(1, "bydlak/changed", json!({"paths": ["src/main.rs"]}));
