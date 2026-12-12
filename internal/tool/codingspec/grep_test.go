@@ -79,19 +79,6 @@ func runGrep(t *testing.T, root string, nativeOnly bool, a GrepArgs) (string, er
 	return res.Content, err
 }
 
-// grepPanics runs grep and returns the recovered panic message, or "" if it
-// did not panic.
-func grepPanics(t *testing.T, root string, nativeOnly bool, a GrepArgs) (msg string) {
-	t.Helper()
-	defer func() {
-		if r := recover(); r != nil {
-			msg = fmt.Sprint(r)
-		}
-	}()
-	_, _ = runGrep(t, root, nativeOnly, a)
-	return ""
-}
-
 func mustGrep(t *testing.T, root string, nativeOnly bool, a GrepArgs) string {
 	t.Helper()
 	out, err := runGrep(t, root, nativeOnly, a)
@@ -287,14 +274,8 @@ func TestGrepByteAndLineTruncationNotices(t *testing.T) {
 			"long.txt": "needle " + strings.Repeat("z", 600) + "\n",
 		})
 
-		// BUG (recorded, not fixed): output above DefaultMaxBytes never
-		// reaches the "[50.0KB limit reached]" notice. grep calls
-		// TruncateHead(out, maxInt, DefaultMaxBytes), and TruncateHead's
-		// make([]string, 0, maxLines) panics with "makeslice: cap out of
-		// range" for maxLines == maxInt. find and ls share the call shape.
-		// When this is fixed, assert the byte-limit notice here instead.
-		if msg := grepPanics(t, root, nativeOnly, GrepArgs{Pattern: "needle", Path: "wide.txt", Limit: 1000}); !strings.Contains(msg, "makeslice: cap out of range") {
-			t.Fatalf("expected the current byte-limit panic, got %q", msg)
+		if got := mustGrep(t, root, nativeOnly, GrepArgs{Pattern: "needle", Path: "wide.txt", Limit: 1000}); !strings.Contains(got, "[50.0KB limit reached]") {
+			t.Fatalf("expected the byte-limit notice, got %q", got[max(0, len(got)-200):])
 		}
 
 		var got string

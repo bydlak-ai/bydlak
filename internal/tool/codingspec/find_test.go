@@ -137,10 +137,7 @@ func TestFindLimitNotice(t *testing.T) {
 	}
 }
 
-func TestFindByteLimitPanics(t *testing.T) {
-	// BUG (recorded, not fixed): like grep, find output above DefaultMaxBytes
-	// panics in TruncateHead(..., maxInt, DefaultMaxBytes) instead of
-	// reporting "[50.0KB limit reached]".
+func TestFindByteLimitNotice(t *testing.T) {
 	root := t.TempDir()
 	files := map[string]string{}
 	name := strings.Repeat("n", 200)
@@ -148,17 +145,12 @@ func TestFindByteLimitPanics(t *testing.T) {
 		files[fmt.Sprintf("%s%03d.txt", name, i)] = ""
 	}
 	writeFixture(t, root, files)
-	var msg string
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				msg = fmt.Sprint(r)
-			}
-		}()
-		_, _ = runFind(t, root, FindArgs{Pattern: "*.txt"})
-	}()
-	if !strings.Contains(msg, "makeslice: cap out of range") {
-		t.Fatalf("expected the current byte-limit panic, got %q", msg)
+	got, err := runFind(t, root, FindArgs{Pattern: "*.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "[50.0KB limit reached]") {
+		t.Fatalf("expected the byte-limit notice, got %q", got[max(0, len(got)-200):])
 	}
 }
 
