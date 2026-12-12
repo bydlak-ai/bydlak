@@ -10,11 +10,15 @@ Run `bydlak --workspace . inspect 'Where is the session stored?'` or pipe a ques
 
 This protects against agent writes, not disclosure: reads can follow symlinks or absolute paths outside the workspace, and results can be sent to the configured model endpoint. Other processes remain unrestricted. Web, serve, and resumed sessions do not inherit inspect mode; asking for inspection in a normal chat does not enable it.
 
+## Code search
+
+Inside a git repository, Bydlak indexes the code in the background and gives the agent `search_code`, `outline` and `find_symbol`. The index is built on your machine by an engine shipped inside the binary and stored in your user cache. `bydlak search <query>` searches from the terminal, `bydlak index status` shows the index state, and `bydlak mcp` serves the same search to other coding agents over MCP. Agent-ignore files such as `.agentignore` and `.cursorignore` keep paths out of the index and out of Bydlak's own tools, but not out of shell commands. See [Code intelligence](docs/code-intelligence.md) for settings, ignore files, MCP setup and building with the engine.
+
 ## Install and update
 
 Download the archive for your platform from [GitHub Releases](https://github.com/michalbe/bydlak/releases), verify it against the release's `checksums.txt`, and extract `bydlak` into a directory on your `PATH`. Run `bydlak update` to install the latest stable release. A running instance switches binaries at an idle turn boundary.
 
-To build from source, use the Go version in `go.mod` and the Node version in `web/.nvmrc`, then run `make install`. `bydlak upgrade` in the Bydlak source checkout is the developer rebuild path; `bydlak update` always uses a published release.
+To build from source, use the Go version in `go.mod` and the Node version in `web/.nvmrc`, then run `make install`. With `cargo` on your `PATH`, `make install` also builds the code intelligence engine; without it, Bydlak installs with code search off. `bydlak upgrade` in the Bydlak source checkout is the developer rebuild path; `bydlak update` always uses a published release.
 
 ## Development and releases
 
