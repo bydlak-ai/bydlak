@@ -8,7 +8,111 @@ permissions:
   contents: write
 
 jobs:
+  # Each release binary embeds its own platform's code intelligence engine
+  # (ADR-0042, KTD2). Linux engines are static musl binaries linked with
+  # cargo-zigbuild; darwin engines build on macOS, where codesign is available.
+  engine:
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64, runner: ubuntu-latest }
+          - { goos: linux, goarch: arm64, runner: ubuntu-latest }
+          - { goos: darwin, goarch: amd64, runner: macos-latest }
+          - { goos: darwin, goarch: arm64, runner: macos-latest }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.x"
+          cache: true
+
+      - name: install rust toolchain
+        # Inside engine/, rustup installs the version rust-toolchain.toml pins.
+        working-directory: engine
+        run: rustup toolchain install
+
+      - name: install cargo-zigbuild
+        # The PyPI package brings zig with it; a venv keeps both off the
+        # system Python.
+        if: matrix.goos == 'linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          "$RUNNER_TEMP/zigbuild/bin/pip" install --quiet cargo-zigbuild
+          echo "$RUNNER_TEMP/zigbuild/bin" >>"$GITHUB_PATH"
+
+      - name: build engine blob
+        run: ./scripts/build-engine.sh ${{ matrix.goos }} ${{ matrix.goarch }}
+
+      - name: smoke-start engine
+        # Run the engine wherever this runner can execute it: natively, under
+        # Rosetta for darwin/amd64, and in Alpine for linux/amd64 to prove the
+        # static musl build needs no glibc.
+        if: matrix.goarch == 'amd64' || matrix.goos == 'darwin'
+        run: |
+          case "${{ matrix.goos }}/${{ matrix.goarch }}" in
+            darwin/arm64) triple=aarch64-apple-darwin ;;
+            darwin/amd64) triple=x86_64-apple-darwin ;;
+            linux/amd64)  triple=x86_64-unknown-linux-musl ;;
+          esac
+          bin="engine/target/$triple/release/bydlak-engine"
+          hello='{"jsonrpc":"2.0","id":1,"method":"bydlak/hello"}'
+          run=("$bin")
+          if [ "${{ matrix.goos }}/${{ matrix.goarch }}" = darwin/amd64 ]; then
+            if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+              echo "::warning::Rosetta unavailable; darwin/amd64 engine not smoke-started"
+              exit 0
+            fi
+            run=(arch -x86_64 "$bin")
+          fi
+          echo "$hello" | "${run[@]}" | tee reply.json
+          grep -q '"engine_version"' reply.json
+          if [ "${{ matrix.goos }}" = linux ]; then
+            file "$bin" | grep -Eq 'statically linked|static-pie linked'
+            echo "$hello" | docker run --rm -i -v "$PWD/$bin:/bydlak-engine:ro" alpine:3 /bydlak-engine | grep -q '"engine_version"'
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: internal/codeintel/blob/
+          if-no-files-found: error
+          retention-days: 7
+
+  notices:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: install rust toolchain
+        working-directory: engine
+        run: rustup toolchain install
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+
+      - name: generate engine notices
+        working-directory: engine
+        run: |
+          cargo about generate --locked --fail about.hbs >"$RUNNER_TEMP/engine-notices.md"
+          cat ../THIRD_PARTY_NOTICES.md "$RUNNER_TEMP/engine-notices.md" >"$RUNNER_TEMP/THIRD_PARTY_NOTICES.md"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notices
+          path: ${{ runner.temp }}/THIRD_PARTY_NOTICES.md
+          if-no-files-found: error
+          retention-days: 7
+
   release:
+    needs: [engine, notices]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -36,22 +140,49 @@ jobs:
           npm ci
           npm run build
 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: engine-*
+          path: ${{ runner.temp }}/engines
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: notices
+          path: ${{ runner.temp }}/notices
+
       - name: build binaries
         env:
           VERSION: ${{ github.ref_name }}
         run: |
           cd "$RUNNER_TEMP"
           mkdir dist-release build
+          blob="$GITHUB_WORKSPACE/internal/codeintel/blob"
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
             export GOOS="${target%/*}" GOARCH="${target#*/}"
             name="bydlak_${GOOS}_${GOARCH}"
-            (cd "$GITHUB_WORKSPACE" && CGO_ENABLED=0 go build -trimpath \
+            src="engines/engine-${GOOS}-${GOARCH}"
+            # A missing or mismatched engine fails the release (KTD2).
+            for f in bydlak-engine.zst bydlak-engine.sha256 version target; do
+              [ -s "$src/$f" ] || { echo "::error::engine blob for $target is missing $f"; exit 1; }
+            done
+            [ "$(cat "$src/target")" = "$target" ] || { echo "::error::engine blob for $target says $(cat "$src/target")"; exit 1; }
+            mkdir -p "$blob"
+            cp "$src"/* "$blob"/
+            (cd "$GITHUB_WORKSPACE" && CGO_ENABLED=0 go build -trimpath -tags codeintel \
               -ldflags "-s -w -X main.releaseVersion=${VERSION}" \
               -o "$RUNNER_TEMP/build/${name}/bydlak" ./cmd/bydlak)
-            tar -C "build/${name}" -czf "dist-release/${name}.tar.gz" bydlak
+            cp notices/THIRD_PARTY_NOTICES.md "build/${name}/"
+            tar -C "build/${name}" -czf "dist-release/${name}.tar.gz" bydlak THIRD_PARTY_NOTICES.md
           done
           (cd dist-release && sha256sum *.tar.gz >checksums.txt)
           ls -l dist-release
+
+      - name: smoke-test linux/amd64 engine extraction
+        # The runner is linux/amd64: put that blob back (the loop left the
+        # last target's) and run the tagged test that extracts and starts it.
+        run: |
+          cp "$RUNNER_TEMP"/engines/engine-linux-amd64/* internal/codeintel/blob/
+          go test -tags codeintel -run TestEmbeddedEngineStarts ./internal/codeintel/
 
       - name: create release
         env:
