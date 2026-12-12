@@ -1,0 +1,17 @@
+title = "inventory"
+
+[server]
+host = "localhost"
+port = 8080
+
+[database]
+url = "postgres://localhost/inventory"
+pool = 10
+
+[[workers]]
+name = "indexer"
+threads = 4
+
+[[workers]]
+name = "mailer"
+threads = 1

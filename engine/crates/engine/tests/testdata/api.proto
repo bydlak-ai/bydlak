@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package inventory.v1;
+
+message Item {
+  string id = 1;
+  string name = 2;
+  int32 count = 3;
+}
+
+message ListItemsRequest {
+  int32 page_size = 1;
+}
+
+service InventoryService {
+  rpc ListItems(ListItemsRequest) returns (stream Item);
+  rpc GetItem(Item) returns (Item);
+}
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_ACTIVE = 1;
+}

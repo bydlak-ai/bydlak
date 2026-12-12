@@ -7,6 +7,10 @@ license.workspace = true
 rust-version.workspace = true
 publish = false
 
+[lib]
+name = "bydlak_engine"
+path = "src/lib.rs"
+
 [[bin]]
 name = "bydlak-engine"
 path = "src/main.rs"
@@ -15,3 +19,31 @@ path = "src/main.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+ignore = "=0.4.35"
+regex = "=1.13.2"
+streaming-iterator = "=0.1.9"
+tree-sitter = "=0.27.2"
+# Grammars (KTD18): official or tree-sitter-grammars crates, MIT or
+# Apache-2.0, pinned exactly. U8 records each licence and last release.
+tree-sitter-c-sharp = "=0.24.0"
+tree-sitter-cmake = "=0.7.6"
+tree-sitter-cpp = "=0.23.4"
+tree-sitter-css = "=0.25.0"
+tree-sitter-go = "=0.25.0"
+tree-sitter-graphql = "=0.3.0"
+tree-sitter-hcl = "=1.1.0"
+tree-sitter-html = "=0.23.2"
+tree-sitter-java = "=0.23.5"
+tree-sitter-javascript = "=0.25.0"
+tree-sitter-json = "=0.24.8"
+tree-sitter-make = "=1.1.1"
+tree-sitter-md = "=0.5.4"
+tree-sitter-proto = "=0.6.1"
+tree-sitter-python = "=0.25.0"
+tree-sitter-rust = "=0.24.2"
+tree-sitter-toml-ng = "=0.7.0"
+tree-sitter-typescript = "=0.23.2"
+tree-sitter-yaml = "=0.7.2"
+
+[dev-dependencies]
+tempfile = "3"
