@@ -93,6 +93,9 @@ func indexUnavailable(dir string, st codeintel.State, wait time.Duration) error 
 		if st.Reason != "" {
 			why += ": " + st.Reason
 		}
+		if st.Report != "" {
+			return fmt.Errorf("the code index is unavailable (%s). %s\n\n%s", why, codeintel.IssueHint, st.Report)
+		}
 		return fmt.Errorf("the code index is unavailable (%s)", why)
 	}
 }
@@ -304,6 +307,9 @@ func indexStatus(ctx context.Context, w io.Writer, dir string, wait time.Duratio
 		}
 		row("State", state)
 		row("Cache", cacheSummary(cacheDir, ""))
+		if st.Report != "" {
+			_, _ = fmt.Fprintf(w, "\n%s\n\n%s\n", codeintel.IssueHint, st.Report)
+		}
 		return nil
 	}
 	es, err := e.Status(ctx)

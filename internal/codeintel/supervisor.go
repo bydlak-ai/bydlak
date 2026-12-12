@@ -107,6 +107,9 @@ type Supervisor struct {
 	started    bool
 	closed     bool
 	restartReq bool
+	// lastStderr is the output of the engine that exited last, for the
+	// failure report.
+	lastStderr string
 	spawns     int
 
 	sharedKey string // set for Shared supervisors; guarded by sharedMu
@@ -383,6 +386,15 @@ func (s *Supervisor) setPhase(p Phase, reason string) {
 	}
 	s.state.Phase = p
 	s.state.Reason = reason
+	s.state.Report = ""
+}
+
+// setFailed moves to the failed phase with a bug report for the user.
+func (s *Supervisor) setFailed(reason, report string) {
+	s.setPhase(PhaseFailed, reason)
+	s.mu.Lock()
+	s.state.Report = report
+	s.mu.Unlock()
 }
 
 // outcome is how one engine run ended.
@@ -426,7 +438,12 @@ func (s *Supervisor) loop() {
 			backoff = s.opts.backoffMin // it ran healthily for a while
 		}
 		if n := s.recordCrash(); n >= s.opts.maxCrashes {
-			s.setPhase(PhaseFailed, fmt.Sprintf("engine crashed %d times in %s; last: %v", n, s.opts.crashWindow, err))
+			reason := fmt.Sprintf("engine crashed %d times in %s; last: %v", n, s.opts.crashWindow, err)
+			s.mu.Lock()
+			version, output := s.state.EngineVersion, s.lastStderr
+			s.mu.Unlock()
+			s.setFailed(reason, failureReport(s.opts.Root, version, reason,
+				"Engine output (last lines):\n"+lastLines(output, reportLines)))
 			if !s.waitRestart() {
 				return
 			}
@@ -636,16 +653,32 @@ func (s *Supervisor) pollStatus(p *proc) bool {
 		return false
 	}
 	var st struct {
-		State  Phase `json:"state"`
-		Files  int   `json:"files"`
-		Chunks int   `json:"chunks"`
+		State   Phase `json:"state"`
+		Files   int   `json:"files"`
+		Chunks  int   `json:"chunks"`
+		Failure *struct {
+			Message  string `json:"message"`
+			Location string `json:"location"`
+			Attempts int    `json:"attempts"`
+		} `json:"failure"`
 	}
 	if json.Unmarshal(raw, &st) != nil {
 		return false
 	}
-	phase := PhaseIndexing
-	if st.State == PhaseReady {
+	phase, reason, report := PhaseIndexing, "", ""
+	switch {
+	case st.State == PhaseReady:
 		phase = PhaseReady
+	case st.State == PhaseFailed && st.Failure != nil:
+		// The engine retried its initial index and gave up; it stays up
+		// but serves nothing until Restart.
+		phase = PhaseFailed
+		reason = fmt.Sprintf("indexing failed %d times", st.Failure.Attempts)
+		s.mu.Lock()
+		version := s.state.EngineVersion
+		s.mu.Unlock()
+		report = failureReport(s.opts.Root, version, reason,
+			"Panic: "+st.Failure.Message, "At: "+st.Failure.Location)
 	}
 	s.mu.Lock()
 	if s.proc == p {
@@ -653,7 +686,8 @@ func (s *Supervisor) pollStatus(p *proc) bool {
 			s.state.Since = time.Now()
 		}
 		s.state.Phase = phase
-		s.state.Reason = ""
+		s.state.Reason = reason
+		s.state.Report = report
 		s.state.Progress = Progress{Files: st.Files, Chunks: st.Chunks}
 	}
 	s.mu.Unlock()
@@ -758,7 +792,11 @@ func exitErr(p *proc) error {
 }
 
 func (s *Supervisor) logExit(p *proc, err error) {
-	s.log.Warn("code intelligence engine exited", "pid", p.pid, "err", err, "stderr", p.stderr.String())
+	out := p.stderr.String()
+	s.log.Warn("code intelligence engine exited", "pid", p.pid, "err", err, "stderr", out)
+	s.mu.Lock()
+	s.lastStderr = out
+	s.mu.Unlock()
 }
 
 // ringBuffer keeps the last max bytes written to it.

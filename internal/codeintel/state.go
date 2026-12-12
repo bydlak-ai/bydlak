@@ -41,8 +41,11 @@ type State struct {
 	Progress      Progress `json:"progress"`
 	EngineVersion string   `json:"engine_version,omitempty"`
 	// Crashes counts crashes inside the current crash window.
-	Crashes int       `json:"crashes,omitempty"`
-	Since   time.Time `json:"since"`
+	Crashes int `json:"crashes,omitempty"`
+	// Report, set when the phase is failed, is a bug report with paths and
+	// names removed, for the user to attach to an issue (see IssueHint).
+	Report string    `json:"report,omitempty"`
+	Since  time.Time `json:"since"`
 }
 
 // Usable reports whether calls are sent to the engine in this state.
