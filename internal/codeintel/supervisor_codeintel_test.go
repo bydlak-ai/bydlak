@@ -67,8 +67,10 @@ func TestRealEngineRestartsAfterKill(t *testing.T) {
 	for s.State().Phase == PhaseReady && s.testPID() == pid && time.Since(began) < 2*time.Second {
 		time.Sleep(time.Millisecond)
 	}
-	if st := s.State(); st.Phase != PhaseDegraded && st.Phase != PhaseStarting {
-		t.Fatalf("after SIGKILL state %+v; want degraded", st)
+	// With a warm cache the new engine can be ready again before this loop
+	// looks, so a new pid with the crash counted is as good as degraded.
+	if st := s.State(); st.Crashes != 1 || (s.testPID() == pid && st.Phase != PhaseDegraded && st.Phase != PhaseStarting) {
+		t.Fatalf("after SIGKILL state %+v; want degraded or restarted with one crash", st)
 	}
 	waitPhase(t, s, PhaseReady, 30*time.Second)
 	if s.testPID() == pid {
