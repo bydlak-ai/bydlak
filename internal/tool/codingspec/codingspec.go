@@ -1,17 +1,16 @@
 // Package codingspec declares pi's coding toolset: argument structs, handlers,
 // and metadata, rooted at a working directory (a starting point, not a
 // boundary — paths resolve anywhere, see tool.Resolve), except that paths the
-// workspace's agent-ignore files block are refused or skipped (guard.go). It compiles standalone
-// (no dependency on the generated schemas) so the schema generator can reflect
-// the arg types without a bootstrap cycle. The assembler in package coding
-// pairs each spec here with its generated schema.
+// workspace's agent-ignore files block are refused or skipped (guard.go). It
+// compiles standalone (no dependency on the generated schemas) so the schema
+// generator can reflect the arg types without a bootstrap cycle. The assembler
+// in package coding pairs each spec here with its generated schema.
 //
-// This is the Go port of pi's coding-agent tools.
-// Each handler reproduces pi's model-facing output faithfully — the
-// result text is itself part of pi's intelligence. Deliberate divergences are
-// documented where they live: edit's matcher, errors, and result snippet
-// (editdiff.go, edit.go) and bash's background jobs (job.go) extend pi rather
-// than port it.
+// This is the Go port of pi's coding-agent tools. Each handler reproduces pi's
+// model-facing output faithfully — the result text is itself part of pi's
+// intelligence. Deliberate divergences are documented where they live: edit's
+// matcher, errors, and result snippet (editdiff.go, edit.go) and bash's
+// background jobs (job.go) extend pi rather than port it.
 package codingspec
 
 import (
@@ -22,7 +21,6 @@ import (
 // InspectSpecs is an explicit capability list, independent of parallel-safety metadata.
 // Like Specs, its tools enforce root's agent-ignore files (see guardFor).
 func InspectSpecs(root string) []tool.Spec {
-	guardFor(root)
 	return []tool.Spec{lsSpec(root), readSpec(root, newReadLedger()), findSpec(root), grepSpec(root, true)}
 }
 
@@ -37,8 +35,9 @@ func Specs(root string) []tool.Spec { return SpecsWith(root, nil) }
 func SpecsWith(root string, changes ChangeNotifier) []tool.Spec {
 	// One agent-ignore policy per workspace root (ADR-0043): every tool bound
 	// to root, here, in InspectSpecs, in delegated children and in bydlak mcp,
-	// shares guardFor(root), so they all refuse and skip the same paths.
-	guardFor(root)
+	// gets its guard from guardFor(root), which hands out one shared pathGuard
+	// per root, so they all refuse and skip the same paths.
+	//
 	// One ledger per toolset: the top-level session and each delegated child
 	// assemble their own Specs, so none shares another's read history. The
 	// ledger's memory is scoped to the current turn (see readLedger.reconcile).
