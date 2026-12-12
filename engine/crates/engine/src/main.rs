@@ -163,6 +163,14 @@ fn main() {
                 write_frame(&out, &reply);
                 process::exit(0);
             }
+            Frame::Request { id, method, params } if method == "bydlak/status" => {
+                // Answered here, not queued: it only reads counters, and
+                // Bydlak takes three unanswered status requests for a hung
+                // engine. Queued behind a long rescan on a machine with one
+                // or two workers, it would get a busy engine killed.
+                let (reply, _) = protocol::handle(&srv, id, &method, &params);
+                write_frame(&out, &reply);
+            }
             Frame::Request { id, method, params } => {
                 if job_tx.send(Job { id, method, params }).is_err() {
                     break;
