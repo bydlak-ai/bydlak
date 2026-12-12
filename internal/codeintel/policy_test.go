@@ -277,6 +277,37 @@ func TestOutsideWorkspaceUsesOwnGitRoot(t *testing.T) {
 	}
 }
 
+func TestSubdirectoryWorkspaceHonoursRepoRootRules(t *testing.T) {
+	base := t.TempDir()
+	writeFiles(t, base, map[string]string{
+		".git/HEAD":        "",
+		".agentignore":     "sub/secret/\n",
+		".cursorignore":    "*.key\n",
+		"sub/secret/k.txt": "",
+		"sub/a.key":        "",
+		"sub/ok.txt":       "",
+	})
+	pol := NewPolicy(filepath.Join(base, "sub"))
+	cases := map[string]struct {
+		class  Class
+		source string
+	}{
+		"sub/secret/k.txt": {Blocked, ".agentignore"},
+		"sub/a.key":        {Blocked, ".cursorignore"},
+		"sub/ok.txt":       {Allowed, ""},
+	}
+	for rel, want := range cases {
+		d := pol.Classify(filepath.Join(base, rel))
+		if d.Class != want.class || d.Source() != want.source {
+			t.Errorf("%s = %+v, want %s from %q", rel, d, want.class, want.source)
+		}
+		abs := canonical(filepath.Join(base, rel))
+		if b := pol.ClassifyBlocked(abs, false); (b.Class == Blocked) != (want.class == Blocked) {
+			t.Errorf("ClassifyBlocked(%s) = %+v, want %s", rel, b, want.class)
+		}
+	}
+}
+
 func TestEditingIgnoreFileReclassifies(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{"notes.md": "", "sub/plan.md": ""})
