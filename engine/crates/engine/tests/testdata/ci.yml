@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Set up Go for the build and the unit tests
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build every package in the module
+        run: |
+          go build ./...
+          go vet ./...
+      - name: Run the unit tests with the race detector enabled
+        run: |
+          go test -race -count=1 ./...
+          go test -run Example ./...
+      - name: Check that generated files are up to date
+        run: |
+          go generate ./...
+          git diff --exit-code
+      - name: Upload the coverage report for later inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.out
+          retention-days: 7
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Run golangci-lint over the whole module
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: latest
+          args: --timeout=5m

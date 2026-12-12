@@ -1,0 +1,15 @@
+{
+  "name": "inventory",
+  "version": "1.2.0",
+  "server": {
+    "host": "localhost",
+    "port": 8080,
+    "routes": [
+      {"path": "/items", "method": "GET", "handler": "listItems", "description": "List every item in the inventory, newest first, with paging."},
+      {"path": "/items", "method": "POST", "handler": "createItem", "description": "Create one item from the JSON body and return its new identifier."},
+      {"path": "/items/:id", "method": "DELETE", "handler": "deleteItem", "description": "Delete one item by identifier; missing items are not an error."},
+      {"path": "/health", "method": "GET", "handler": "health", "description": "Report whether the service and its database connection are healthy."}
+    ]
+  },
+  "logging": {"level": "info", "format": "json"}
+}
