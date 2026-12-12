@@ -22,3 +22,12 @@ ignore-dev-dependencies = true
 ignore-build-dependencies = true
 # bydlak-engine is ours (publish = false) and covered by Bydlak's own LICENSE.
 private = { ignore = true }
+
+# model2vec-rs declares its licence only as a file (MIT, The Minish Lab).
+[model2vec-rs.clarify]
+license = "MIT"
+
+[[model2vec-rs.clarify.files]]
+path = "LICENSE"
+license = "MIT"
+checksum = "6869ad291a9df9866448579b7157bf337373a21ced5b4b315e68b2924aff2ab9"
