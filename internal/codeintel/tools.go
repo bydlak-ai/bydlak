@@ -45,27 +45,8 @@ func Covers(b Backend, dir string) bool {
 	if root == "" {
 		return false
 	}
-	rel, err := filepath.Rel(resolveDir(root), resolveDir(dir))
+	rel, err := filepath.Rel(canonical(root), canonical(dir))
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
-}
-
-func resolveDir(dir string) string {
-	if abs, err := filepath.Abs(dir); err == nil {
-		dir = abs
-	}
-	dir = filepath.Clean(dir)
-	// Resolve the longest existing prefix, so a directory not created yet
-	// still compares equal under symlinked parents (macOS /var → /private/var).
-	rest := ""
-	for p := dir; ; p = filepath.Dir(p) {
-		if real, err := filepath.EvalSymlinks(p); err == nil {
-			return filepath.Join(real, rest)
-		}
-		if filepath.Dir(p) == p {
-			return dir
-		}
-		rest = filepath.Join(filepath.Base(p), rest)
-	}
 }
 
 // PathCheck refuses a path that agent-ignore files block, with the guard's
@@ -140,6 +121,10 @@ type tools struct {
 	root  string // the toolset's working directory, as given
 	croot string // root with symlinks resolved, for display paths
 	check PathCheck
+	// iroot is the index root the backend reported at construction and
+	// irootKey its tool.ResourceKey, reused while the backend reports the
+	// same root.
+	iroot, irootKey string
 }
 
 func newTools(b Backend, opts ToolOptions) *tools {
@@ -149,6 +134,9 @@ func newTools(b Backend, opts ToolOptions) *tools {
 		abs = opts.Root
 	}
 	t.croot = tool.ResourceKey(abs)
+	if r := b.State().Root; r != "" {
+		t.iroot, t.irootKey = r, tool.ResourceKey(r)
+	}
 	if t.check == nil {
 		p := NewPolicy(abs)
 		t.check = func(display, abs string) error {
@@ -160,6 +148,15 @@ func newTools(b Backend, opts ToolOptions) *tools {
 		}
 	}
 	return t
+}
+
+// indexRootKey is tool.ResourceKey(root), computed once for the backend's
+// index root.
+func (t *tools) indexRootKey(root string) string {
+	if root != "" && root == t.iroot {
+		return t.irootKey
+	}
+	return tool.ResourceKey(root)
 }
 
 // unavailable is the short error a search tool returns when the engine
@@ -181,7 +178,7 @@ func (t *tools) scope(path string, st State) (string, error) {
 		return "", err
 	}
 	key := tool.ResourceKey(abs)
-	if st.Root != "" && !within(key, tool.ResourceKey(st.Root)) {
+	if st.Root != "" && !within(key, t.indexRootKey(st.Root)) {
 		return "", fmt.Errorf("not indexed: %s is outside the indexed workspace %s", path, st.Root)
 	}
 	if err := t.check(path, abs); err != nil {
@@ -284,7 +281,10 @@ func (t *tools) findSymbol(ctx context.Context, a FindSymbolArgs) (string, error
 // become agent-ignored after it was indexed — and how to show it, relative
 // to the toolset's working directory.
 func (t *tools) hitFilter(indexRoot string) func(p string) (string, bool) {
-	same := indexRoot == "" || pathEqual(tool.ResourceKey(indexRoot), t.croot)
+	same := indexRoot == "" || pathEqual(t.indexRootKey(indexRoot), t.croot)
+	// One verdict per file: the engine can name a file more than once (several
+	// symbols in it), and the check stats and walks its directory chain.
+	refused := map[string]bool{}
 	return func(p string) (string, bool) {
 		abs := filepath.FromSlash(p)
 		if !filepath.IsAbs(abs) {
@@ -293,7 +293,12 @@ func (t *tools) hitFilter(indexRoot string) func(p string) (string, bool) {
 			}
 			abs = filepath.Join(indexRoot, abs)
 		}
-		if t.check(p, abs) != nil {
+		no, seen := refused[abs]
+		if !seen {
+			no = t.check(p, abs) != nil
+			refused[abs] = no
+		}
+		if no {
 			return "", false
 		}
 		if same && !filepath.IsAbs(filepath.FromSlash(p)) {
@@ -347,6 +352,36 @@ func escapeFence(s string) string {
 	return b.String()
 }
 
+// fenceBounds finds search_code's repository-data fence: the first line
+// opening it and the last closing line after that. ok is false when either
+// is missing.
+func fenceBounds(lines []string) (open, closing int, ok bool) {
+	open = -1
+	for i, l := range lines {
+		if strings.HasPrefix(l, fenceOpenPrefix) {
+			open = i
+			break
+		}
+	}
+	if open < 0 {
+		return -1, -1, false
+	}
+	for i := len(lines) - 1; i > open; i-- {
+		if lines[i] == fenceClose {
+			return open, i, true
+		}
+	}
+	return open, -1, false
+}
+
+// trimTrailingBlank returns lines without its trailing empty lines.
+func trimTrailingBlank(lines []string) []string {
+	for len(lines) > 0 && lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	return lines
+}
+
 // filterSearch drops the hits whose file keep refuses, renumbers the rest
 // and rewrites their paths for display. Each hit is the block from its title
 // line to the blank line before the next title, so a dropped hit takes its
@@ -354,19 +389,8 @@ func escapeFence(s string) string {
 // returns the dropped paths as the engine spelled them.
 func filterSearch(text string, keep func(string) (string, bool)) (string, map[string]bool) {
 	lines := strings.Split(text, "\n")
-	open, closing := -1, -1
-	for i, l := range lines {
-		if open < 0 && strings.HasPrefix(l, fenceOpenPrefix) {
-			open = i
-		}
-	}
-	for i := len(lines) - 1; i > open; i-- {
-		if lines[i] == fenceClose {
-			closing = i
-			break
-		}
-	}
-	if open < 0 || closing < 0 {
+	open, closing, ok := fenceBounds(lines)
+	if !ok {
 		return text, nil
 	}
 	type hit struct {
@@ -403,10 +427,7 @@ func filterSearch(text string, keep func(string) (string, bool)) (string, map[st
 			dropped[h.path] = true
 			continue
 		}
-		body := h.body
-		for len(body) > 0 && body[len(body)-1] == "" {
-			body = body[:len(body)-1]
-		}
+		body := trimTrailingBlank(h.body)
 		if n > 0 {
 			out = append(out, "")
 		}

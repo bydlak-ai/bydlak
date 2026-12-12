@@ -412,3 +412,28 @@ func TestPolicyCaseInsensitiveSpellings(t *testing.T) {
 		t.Fatal("checkURL allowed a differently cased blocked file")
 	}
 }
+
+// BenchmarkGuardCheck measures the per-call agent-ignore check every
+// read, edit and write pays, on an allowed file six directories deep in a
+// repo with an agent-ignore and a .gitignore file at its root.
+func BenchmarkGuardCheck(b *testing.B) {
+	root := b.TempDir()
+	deep := filepath.Join("a", "b", "c", "d", "e", "f", "main.go")
+	for rel, content := range map[string]string{".git/HEAD": "ref: refs/heads/main\n", ".cursorignore": "secrets/\n", ".gitignore": "dist/\n", deep: "package f\n"} {
+		abs := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+			b.Fatal(err)
+		}
+		if err := os.WriteFile(abs, []byte(content), 0o644); err != nil {
+			b.Fatal(err)
+		}
+	}
+	g := guardFor(root)
+	abs := filepath.Join(root, deep)
+	b.ResetTimer()
+	for b.Loop() {
+		if err := g.check(abs, abs); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

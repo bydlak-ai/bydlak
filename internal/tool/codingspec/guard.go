@@ -51,11 +51,20 @@ func (g *pathGuard) check(display, abs string) error {
 	if g == nil {
 		return nil
 	}
-	d := g.policy.Classify(canonPath(abs))
+	d := g.blockDecision(abs)
 	if d.Class != codeintel.Blocked {
 		return nil
 	}
 	return excludedError(display, d)
+}
+
+// blockDecision is the Policy's Blocked verdict on abs, resolved through
+// symlinks: what Classify(canonPath(abs)) decides about Blocked, without
+// canonicalising twice or walking the index-only files.
+func (g *pathGuard) blockDecision(abs string) codeintel.Decision {
+	c := canonPath(abs)
+	info, err := os.Stat(c)
+	return g.policy.ClassifyBlocked(c, err == nil && info.IsDir())
 }
 
 // canonPath is the spelling the guard classifies: tool.ResourceKey's
@@ -70,7 +79,7 @@ func excludedError(display string, d codeintel.Decision) error {
 
 // blocked reports whether abs (resolved through symlinks) is blocked.
 func (g *pathGuard) blocked(abs string) bool {
-	return g != nil && g.policy.Classify(canonPath(abs)).Class == codeintel.Blocked
+	return g != nil && g.blockDecision(abs).Class == codeintel.Blocked
 }
 
 // checkURL refuses a file:// URL whose file is blocked. Other schemes pass.
@@ -87,26 +96,6 @@ func (g *pathGuard) checkURL(raw string) error {
 		return nil
 	}
 	return g.check(raw, filepath.FromSlash(p))
-}
-
-// top returns the outermost directory whose agent-ignore files apply to the
-// canonical path abs, as the Policy sees it: the workspace root for paths
-// under it, otherwise the enclosing git root, otherwise abs itself.
-func (g *pathGuard) top(abs string) string {
-	root := g.policy.Root()
-	if abs == root || strings.HasPrefix(abs, strings.TrimSuffix(root, string(filepath.Separator))+string(filepath.Separator)) {
-		return root
-	}
-	for dir := abs; ; {
-		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return abs
-		}
-		dir = parent
-	}
 }
 
 // blockFrame is one directory's agent-ignore rules, one slice per
@@ -133,7 +122,7 @@ func (g *pathGuard) matcherAbove(dir string) *blockMatcher {
 	if g == nil {
 		return m
 	}
-	top := g.top(dir)
+	top := g.policy.TopDir(dir)
 	var chain []string
 	if dir != top {
 		for d := filepath.Dir(dir); ; d = filepath.Dir(d) {
@@ -207,7 +196,8 @@ func (g *pathGuard) resultFilter() func(path string) bool {
 	if g == nil {
 		return func(string) bool { return true }
 	}
-	memo := map[string]bool{} // canonical dir -> some agent-ignore file applies
+	memo := map[string]bool{}    // canonical dir -> some agent-ignore file applies
+	canon := map[string]string{} // filepath.Dir of a result -> its canonPath
 	var chainHas func(dir, top string) bool
 	chainHas = func(dir, top string) bool {
 		if v, ok := memo[dir]; ok {
@@ -231,11 +221,17 @@ func (g *pathGuard) resultFilter() func(path string) bool {
 		if err != nil {
 			return true
 		}
-		dir := canonPath(filepath.Dir(abs))
-		if !chainHas(dir, g.top(dir)) {
+		raw := filepath.Dir(abs)
+		dir, ok := canon[raw]
+		if !ok {
+			dir = canonPath(raw)
+			canon[raw] = dir
+		}
+		if !chainHas(dir, g.policy.TopDir(dir)) {
 			return true
 		}
-		return g.policy.ClassifyEntry(filepath.Join(dir, filepath.Base(abs)), false).Class != codeintel.Blocked
+		// dir is canonical already, so this is ClassifyEntry's verdict.
+		return g.policy.ClassifyBlocked(filepath.Join(dir, filepath.Base(abs)), false).Class != codeintel.Blocked
 	}
 }
 

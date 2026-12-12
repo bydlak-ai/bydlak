@@ -118,6 +118,47 @@ func TestConformanceFixture(t *testing.T) {
 	}
 }
 
+// TestClassifyBlockedAgreesWithClassify checks the guard's fast path against
+// the full classification for every path in the conformance fixture: the
+// same Blocked-ness, and for Blocked paths the same deciding rule.
+func TestClassifyBlockedAgreesWithClassify(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(conformanceDir, "expected.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var expected struct {
+		Paths map[string]string `json:"paths"`
+	}
+	if err := json.Unmarshal(data, &expected); err != nil {
+		t.Fatal(err)
+	}
+	root := materializeConformance(t)
+	// Separate policies, so the fast path also fills its own cache.
+	pol, fastPol := NewPolicy(root), NewPolicy(root)
+	blocked := 0
+	for rel := range expected.Paths {
+		abs := canonical(filepath.Join(root, filepath.FromSlash(strings.TrimSuffix(rel, "/"))))
+		info, err := os.Stat(abs)
+		full := pol.Classify(abs)
+		fast := fastPol.ClassifyBlocked(abs, err == nil && info.IsDir())
+		if (full.Class == Blocked) != (fast.Class == Blocked) {
+			t.Errorf("%s: ClassifyBlocked = %+v, Classify = %+v", rel, fast, full)
+			continue
+		}
+		if full.Class == Blocked {
+			blocked++
+			if fast != full {
+				t.Errorf("%s: ClassifyBlocked = %+v, Classify = %+v", rel, fast, full)
+			}
+		} else if fast != (Decision{Class: Allowed}) {
+			t.Errorf("%s: ClassifyBlocked = %+v, want Allowed", rel, fast)
+		}
+	}
+	if blocked == 0 {
+		t.Fatal("the fixture has no blocked path")
+	}
+}
+
 func TestGitignoreOnlyIsIndexOnly(t *testing.T) {
 	root := t.TempDir()
 	writeFiles(t, root, map[string]string{

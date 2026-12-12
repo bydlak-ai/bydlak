@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/michalbe/bydlak/internal/ignorefile"
+	"github.com/michalbe/bydlak/internal/tool"
 )
 
 // Class is the ignore policy's verdict on a path.
@@ -205,7 +206,24 @@ func (p *Policy) ClassifyEntry(path string, isDir bool) Decision {
 	return p.classify(filepath.Join(canonical(filepath.Dir(abs)), filepath.Base(abs)), isDir)
 }
 
+// ClassifyBlocked is the fast path for callers that only ask whether a path
+// is Blocked. abs must already be canonical (as Classify would make it) and
+// isDir says whether it is a directory. It walks only the BlockFiles chains:
+// Blocked wins over IndexOnly, so the IndexFiles and the built-in defaults
+// never change a Blocked verdict or its File, Rule and Matched. A path that
+// is not Blocked is reported as Allowed, whatever Classify would say.
+func (p *Policy) ClassifyBlocked(abs string, isDir bool) Decision {
+	return p.walk(abs, isDir, true)
+}
+
 func (p *Policy) classify(abs string, isDir bool) Decision {
+	return p.walk(abs, isDir, false)
+}
+
+// walk classifies the canonical path abs. With blockOnly it consults only
+// the BlockFiles and stops at the Blocked verdict, reporting anything else
+// as Allowed.
+func (p *Policy) walk(abs string, isDir, blockOnly bool) Decision {
 	top := p.topFor(abs)
 	rel, err := filepath.Rel(top, abs)
 	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
@@ -215,12 +233,21 @@ func (p *Policy) classify(abs string, isDir bool) Decision {
 
 	// One chain of scopes per ignore file name: each file is judged on its
 	// own, so a negation in one file cannot re-include what another excludes.
-	chains := make([][]scope, len(allFiles))
+	names := len(allFiles)
+	if blockOnly {
+		names = len(BlockFiles)
+	}
+	chains := make([][]scope, names)
 	var indexHit *Decision
 	dir := top
 	for i, seg := range segs {
-		dr := p.rulesFor(dir)
-		for n, rules := range dr.rules {
+		var dr *dirRules
+		if blockOnly {
+			dr = p.blockRulesFor(dir)
+		} else {
+			dr = p.rulesFor(dir)
+		}
+		for n, rules := range dr.rules[:names] {
 			if len(rules) > 0 {
 				chains[n] = append(chains[n], scope{dir, rules})
 			}
@@ -232,7 +259,7 @@ func (p *Policy) classify(abs string, isDir bool) Decision {
 				return Decision{Class: Blocked, File: r.File, Rule: r.Text, Matched: entry}
 			}
 		}
-		if indexHit == nil {
+		if !blockOnly && indexHit == nil {
 			for n := len(BlockFiles); n < len(allFiles); n++ {
 				if r, ok := excludedBy(chains[n], entry, entryIsDir); ok {
 					indexHit = &Decision{Class: IndexOnly, File: r.File, Rule: r.Text, Matched: entry}
@@ -241,6 +268,9 @@ func (p *Policy) classify(abs string, isDir bool) Decision {
 			}
 		}
 		dir = entry
+	}
+	if blockOnly {
+		return Decision{Class: Allowed}
 	}
 	if indexHit != nil {
 		return *indexHit
@@ -253,20 +283,29 @@ func (p *Policy) classify(abs string, isDir bool) Decision {
 
 // topFor returns the outermost directory whose ignore files apply to abs.
 func (p *Policy) topFor(abs string) string {
-	if abs == p.root || strings.HasPrefix(abs, p.root+string(filepath.Separator)) ||
-		(strings.HasSuffix(p.root, string(filepath.Separator)) && strings.HasPrefix(abs, p.root)) {
+	if abs == p.root {
 		return p.root
 	}
-	start := filepath.Dir(abs)
-	for dir := start; ; {
-		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+	return p.TopDir(filepath.Dir(abs))
+}
+
+// TopDir returns the outermost directory whose ignore files apply to entries
+// of the canonical directory dir: the workspace root when dir is it or lies
+// under it, otherwise the nearest enclosing directory (dir included) holding
+// a .git entry, otherwise dir itself.
+func (p *Policy) TopDir(dir string) string {
+	if dir == p.root || strings.HasPrefix(dir, strings.TrimSuffix(p.root, string(filepath.Separator))+string(filepath.Separator)) {
+		return p.root
+	}
+	for d := dir; ; {
+		if _, err := os.Stat(filepath.Join(d, ".git")); err == nil {
+			return d
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
 			return dir
 		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return start
-		}
-		dir = parent
+		d = parent
 	}
 }
 
@@ -289,9 +328,27 @@ func (p *Policy) rulesFor(dir string) *dirRules {
 	return dr
 }
 
-func stampsFor(dir string) []fileStamp {
-	stamps := make([]fileStamp, len(allFiles))
-	for n, name := range allFiles {
+// blockRulesFor returns a dirRules whose BlockFiles rules are current for
+// dir. It stats only the BlockFiles: when they match the cached entry's
+// stamps that entry's block rules are what rulesFor would load, so it is
+// returned even if an IndexFiles file changed since (its index rules may then
+// be stale and must not be used). Otherwise it reloads through rulesFor.
+func (p *Policy) blockRulesFor(dir string) *dirRules {
+	stamps := stampFiles(dir, BlockFiles)
+	p.mu.Lock()
+	dr, ok := p.cache[dir]
+	p.mu.Unlock()
+	if ok && sameStamps(dr.stamps[:len(BlockFiles)], stamps) {
+		return dr
+	}
+	return p.rulesFor(dir)
+}
+
+func stampsFor(dir string) []fileStamp { return stampFiles(dir, allFiles) }
+
+func stampFiles(dir string, names []string) []fileStamp {
+	stamps := make([]fileStamp, len(names))
+	for n, name := range names {
 		if info, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			stamps[n] = fileStamp{exists: true, modTime: info.ModTime(), size: info.Size()}
 		}
@@ -312,23 +369,12 @@ func sameStamps(a, b []fileStamp) bool {
 }
 
 // canonical returns path made absolute, cleaned and with symlinks resolved
-// along its longest existing prefix, so a path that does not exist yet still
-// resolves through a symlinked parent.
+// along its longest existing prefix (tool.ResourceKey), so a path that does
+// not exist yet still resolves through a symlinked parent.
 func canonical(path string) string {
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		abs = filepath.Clean(path)
+		abs = path
 	}
-	rest := ""
-	for cur := abs; ; {
-		if resolved, err := filepath.EvalSymlinks(cur); err == nil {
-			return filepath.Join(resolved, rest)
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return abs
-		}
-		rest = filepath.Join(filepath.Base(cur), rest)
-		cur = parent
-	}
+	return tool.ResourceKey(abs)
 }
