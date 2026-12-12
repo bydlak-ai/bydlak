@@ -1,0 +1,5 @@
+{
+ "_comment": "Last recorded parity with Python Semble 0.9.1 (tests/parity.rs). The test fails when overlap or ndcg drops below these, or abstain_errors rises above them. Raise them after an intended improvement.",
+ "bm25": {"overlap": 0.647, "ndcg": 0.987, "semble_ndcg": 0.888, "abstain_errors": 1},
+ "shimmer": {"overlap": 0.797, "ndcg": 0.975, "semble_ndcg": 0.888, "abstain_errors": 0}
+}

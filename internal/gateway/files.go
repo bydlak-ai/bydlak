@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/michalbe/bydlak/internal/tool/codingspec"
 )
 
 // fileMaxBytes caps /api/file content so a panel never pulls a giant blob
@@ -54,6 +55,18 @@ func (s *Server) resolveFile(p string) (string, os.FileInfo, error) {
 	return abs, info, err
 }
 
+// guardFile refuses a path that agent-ignore files block (ADR-0043), with the
+// tools' own "excluded by" message: a panel must not show what the agent's
+// read refuses. It writes the 403 and reports false when blocked. check is
+// codingspec.AgentIgnoreCheck(s.Root), resolved once per request.
+func guardFile(w http.ResponseWriter, check func(display, abs string) error, display, abs string) bool {
+	if err := check(display, abs); err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return false
+	}
+	return true
+}
+
 // handleFile is the surface viewers' read: metadata always, content unless
 // ?stat=1 (the change-poll that keeps an open panel live without refetching).
 func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
@@ -67,6 +80,10 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
+	check := codingspec.AgentIgnoreCheck(s.Root)
+	if !guardFile(w, check, p, abs) {
+		return
+	}
 	out := map[string]any{
 		"path":  p,
 		"mtime": info.ModTime().UnixMilli(),
@@ -78,7 +95,7 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 		// for a browser tab exactly as for a file. Content is the listing.
 		out["dir"] = true
 		if r.URL.Query().Get("stat") == "" {
-			entries, truncated, err := listDir(abs)
+			entries, truncated, err := listDir(abs, func(p string) bool { return check(p, p) != nil })
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -120,13 +137,17 @@ type dirEntryJSON struct {
 
 // listDir reads a directory for the browser panel: directories first, then
 // files, each group case-insensitively by name, capped at dirMaxEntries.
-func listDir(abs string) ([]dirEntryJSON, bool, error) {
+func listDir(abs string, blocked func(string) bool) ([]dirEntryJSON, bool, error) {
 	ents, err := os.ReadDir(abs)
 	if err != nil {
 		return nil, false, err
 	}
 	out := make([]dirEntryJSON, 0, len(ents))
 	for _, e := range ents {
+		if blocked(filepath.Join(abs, e.Name())) {
+			// Listings skip blocked entries silently, like the ls tool.
+			continue
+		}
 		row := dirEntryJSON{Name: e.Name(), Dir: e.IsDir()}
 		if fi, err := e.Info(); err == nil {
 			row.Mtime = fi.ModTime().UnixMilli()
@@ -207,6 +228,9 @@ func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
 	abs, info, err := s.resolveFile(r.PathValue("path"))
 	if err != nil || info.IsDir() {
 		http.NotFound(w, r)
+		return
+	}
+	if !guardFile(w, codingspec.AgentIgnoreCheck(s.Root), r.PathValue("path"), abs) {
 		return
 	}
 	// Artifacts change underfoot (the agent re-writes an open canvas); the

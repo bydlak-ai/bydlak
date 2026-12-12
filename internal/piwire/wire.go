@@ -15,6 +15,7 @@ import (
 	"github.com/michalbe/bydlak/internal/agent"
 	"github.com/michalbe/bydlak/internal/agent/pi"
 	"github.com/michalbe/bydlak/internal/ask"
+	"github.com/michalbe/bydlak/internal/codeintel"
 	"github.com/michalbe/bydlak/internal/core"
 	"github.com/michalbe/bydlak/internal/engine"
 	"github.com/michalbe/bydlak/internal/extension"
@@ -62,6 +63,10 @@ type Host struct {
 	Settings     *settings.Store
 	ModelCatalog setmodel.Catalog
 	Skills       []pi.Skill
+	// CodeIntel supervises the workspace's code intelligence engine. Never
+	// nil: when indexing is off (settings, no git repository, or a build
+	// without the engine) it reports the off state and why.
+	CodeIntel *codeintel.Supervisor
 
 	store   ports.SessionStore
 	logger  *slog.Logger
@@ -160,6 +165,18 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		RetryAttempts:  cfg.Config.RetryAttempts,
 		ExtraRuntimes:  extraRT,
 	}
+	// Code intelligence starts in the background and never blocks assembly.
+	// Its state now decides, once for the process, whether every session and
+	// delegated child gets the search tools and their guidance (KTD12).
+	codeIntel := startCodeIntel(cwd, prefs, cfg.Logger)
+	defer func() {
+		if !assembled {
+			codeIntel.Close()
+		}
+	}()
+	if codeintel.ToolsEnabled(codeIntel) {
+		piOpts.CodeIntel = codeIntel
+	}
 	var repo string
 	if capture != nil {
 		repo = repoUsageID(cwd)
@@ -174,6 +191,9 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		// A live hook, not a snapshot: each delegation reads the latest saved
 		// preference, so a Settings-tab change applies without reassembly.
 		piOpts.SubagentModel = prefs.SubagentModel
+		// Read on every grep and find, so turning automatic help off in
+		// Settings applies to the next call.
+		piOpts.AutoAssist = func() bool { return prefs.Get().CodeIntel.AutoAssistEnabled() }
 	}
 	if cfg.Approve {
 		piOpts.Approval = pi.CodingApprovalPolicy{}
@@ -317,6 +337,7 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	topEngine = eng
 
 	cleanup := func() {
+		codeIntel.Close()
 		if theMind != nil {
 			theMind.Close()
 		}
@@ -325,9 +346,32 @@ func Assemble(cfg HostConfig) (*Host, error) {
 	}
 	assembled = true
 	return &Host{
-		Engine: eng, Cleanup: cleanup, Settings: prefs, ModelCatalog: catalog, Skills: skills,
+		Engine: eng, Cleanup: cleanup, Settings: prefs, ModelCatalog: catalog, Skills: skills, CodeIntel: codeIntel,
 		store: cfg.Store, logger: cfg.Logger, approve: cfg.Approve, usage: capture, repo: repo,
 	}, nil
+}
+
+// StartCodeIntel is startCodeIntel for hosts that assemble their own toolset
+// (bydlak inspect): the user's index settings, read from the agent config
+// dir, decide whether the engine for cwd runs. The caller Closes it.
+func StartCodeIntel(cwd string, logger *slog.Logger) *codeintel.Supervisor {
+	var prefs *settings.Store
+	if dir := AgentConfigDir(); dir != "" {
+		prefs, _ = settings.Open(filepath.Join(dir, "settings.json"))
+	}
+	return startCodeIntel(cwd, prefs, logger)
+}
+
+// startCodeIntel starts the workspace's code intelligence engine in the
+// background under the user's index settings (R5). It never blocks or fails
+// assembly: an engine problem only shows in the supervisor's state, and agent
+// turns carry on with grep, read and find (R3).
+func startCodeIntel(cwd string, prefs *settings.Store, logger *slog.Logger) *codeintel.Supervisor {
+	var cfg settings.CodeIntel
+	if prefs != nil {
+		cfg = prefs.Get().CodeIntel
+	}
+	return codeintel.ForWorkspace(cwd, cfg, logger)
 }
 
 type sysClock struct{}

@@ -75,6 +75,14 @@ projection of that log, never a separately mutated structure.
 - **Adapters that are genuinely external** (signal-cli, a sandboxed
   `execute_code` runtime, an MCP server) are subprocesses — by necessity, not by
   architecture.
+- **One declared exception: the code intelligence engine.** `bydlak-engine` is
+  a Rust program shipped inside the `bydlak` binary and run as a child process,
+  one per indexed workspace ([ADR-0042](./adr/0042-code-intelligence-engine-child-process.md)).
+  Tree-sitter is C and Bydlak builds with `CGO_ENABLED=0`, indexing needs
+  native threads, and a parser crash must not end an agent turn. Bydlak
+  supervises it (`internal/codeintel`): it talks MCP over stdio, exits when
+  its stdin closes, is restarted after a crash, and when it is down the agent
+  continues with grep, find and read. See [code intelligence](./code-intelligence.md).
 - **Frontends attach to the control seam** (Phase 7) rather than embedding the
   engine, so "run on a VM, talk from Telegram" is structural, not a special path.
 

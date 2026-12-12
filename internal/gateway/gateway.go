@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/michalbe/bydlak/internal/codeintel"
 	"github.com/michalbe/bydlak/internal/core"
 	"github.com/michalbe/bydlak/internal/engine"
 	"github.com/michalbe/bydlak/internal/modelcatalog"
@@ -49,6 +50,13 @@ type Server struct {
 	// poll (status + journal). Wired by the host like KillJob; nil disables
 	// the route.
 	FindJob func(id string) (JobSnapshot, error)
+	// IndexStatus, IndexSearch, IndexRestart and IndexPurge are the code
+	// intelligence door (index.go, KTD20). Wired by the host when its build
+	// has the engine (IndexHandlers); each nil one disables its route.
+	IndexStatus  func(ctx context.Context) codeintel.UIStatus
+	IndexSearch  func(ctx context.Context, args codeintel.SearchArgs) (codeintel.UISearch, error)
+	IndexRestart func(ctx context.Context) codeintel.UIStatus
+	IndexPurge   func(ctx context.Context) (codeintel.UIStatus, error)
 	// Voice captures speech from the host machine's microphone and transcribes
 	// it on the host (the composer's mic button). Wired by the host to the
 	// local mic + transcriber; nil disables the voice routes.
@@ -259,6 +267,18 @@ func (s *Server) Handler() http.Handler {
 	}
 	if s.KillJob != nil {
 		mux.HandleFunc("POST /api/jobs/{id}/kill", sameOrigin(s.handleKillJob))
+	}
+	if s.IndexStatus != nil {
+		mux.HandleFunc("GET /api/index", sameOrigin(s.handleIndexStatus))
+	}
+	if s.IndexSearch != nil {
+		mux.HandleFunc("GET /api/index/search", sameOrigin(s.handleIndexSearch))
+	}
+	if s.IndexRestart != nil {
+		mux.HandleFunc("POST /api/index/restart", sameOrigin(s.handleIndexRestart))
+	}
+	if s.IndexPurge != nil {
+		mux.HandleFunc("POST /api/index/purge", sameOrigin(s.handleIndexPurge))
 	}
 	if s.FindJob != nil {
 		// Same-origin even though it's a GET: it reads job journals (process

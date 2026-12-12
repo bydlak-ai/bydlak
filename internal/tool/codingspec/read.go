@@ -27,12 +27,16 @@ type ReadArgs struct {
 // image lib in the kernel), and the non-vision downgrade note is omitted because
 // the tool layer does not know the active model's vision capability.
 func readSpec(root string, ledger *readLedger) tool.Spec {
+	g := guardFor(root)
 	spec := tool.NewRichSpec("read",
 		fmt.Sprintf("Read the contents of a file. Supports text files and images (jpg, png, gif, webp). Images are sent as attachments. Text lines are prefixed with their 1-based line number as `<n>|` — that prefix is display metadata, not part of the file. For text files, output is truncated to %d lines or %dKB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.", DefaultMaxLines, DefaultMaxBytes/1024),
 		true,
 		func(ctx context.Context, a ReadArgs) (tool.Result, error) {
 			abs, err := tool.Resolve(root, a.Path)
 			if err != nil {
+				return tool.Result{}, err
+			}
+			if err := g.check(a.Path, abs); err != nil {
 				return tool.Result{}, err
 			}
 			data, err := os.ReadFile(abs)

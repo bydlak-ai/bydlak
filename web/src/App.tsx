@@ -45,7 +45,7 @@ import {
   type LayoutNode,
   type SplitDir,
 } from "./lib/layout";
-import { dirSurface, surfaceTitle, type Surface, type UICommand } from "./lib/surface";
+import { dirSurface, fileSurface, surfaceTitle, type Surface, type UICommand } from "./lib/surface";
 import { sameTerm, termTitle, type TermRef } from "./lib/term";
 import { errMsg, toastError } from "./lib/toast";
 import { type Workspace, saveWorkspace } from "./lib/workspace";
@@ -663,6 +663,17 @@ export default function App({ workspace }: { workspace: Workspace }) {
     [openSingleton],
   );
 
+  /** An index search hit: the file in a tab of its own (the viewer has no
+   *  line anchors, so it opens at the top). */
+  const openFileTab = useCallback(
+    (path: string) =>
+      openSingleton(
+        (t) => t.kind === "surface" && t.surface?.kind !== "dir" && t.surface?.path === path,
+        (key, pane) => surfaceTab(key, pane, fileSurface(path)),
+      ),
+    [openSingleton],
+  );
+
   /**
    * The live browser, user-initiated: focus the active tab's panel, creating
    * a fresh browser tab when none are open. Each browser tab has its own
@@ -1034,7 +1045,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
       titleTabs={titlePane === null ? null : strip(titlePane)}
       actions={{ newSession: newTab, home: openHome, session: openSession, run: openDirectoryRun, project: openProjectTab, files: openFilesTab,
         terminal: newShellTab, browser: openBrowserTab, history: openHistoryTab,
-        settings: openSettingsTab, split: splitFocused, pane: focusPane }}
+        settings: openSettingsTab, file: openFileTab, split: splitFocused, pane: focusPane }}
       activeSession={selected ? directoryId(selected) ?? null : null}
       activeTool={activeTool}
       openSessions={openSessions}

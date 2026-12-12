@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/michalbe/bydlak/internal/codeintel"
 	"github.com/michalbe/bydlak/internal/engine"
 	"github.com/michalbe/bydlak/internal/fake"
 	"github.com/michalbe/bydlak/internal/piwire"
@@ -35,9 +36,17 @@ func runInspect(cli cliConfig, args []string) error {
 	if !info.IsDir() {
 		return fmt.Errorf("inspect workspace is not a directory: %s", root)
 	}
-	tools, err := coding.NewInspectRuntime(root)
+	// The code index for root, when indexing is on for it: inspect gets the
+	// read-only search tools too. It indexes in the background.
+	search := piwire.StartCodeIntel(root, piwire.NewLogger())
+	defer search.Close()
+	tools, err := coding.NewInspectRuntime(root, search)
 	if err != nil {
 		return err
+	}
+	prompt := "Inspect the workspace and report findings with file and line references. Only local read-only navigation tools are available."
+	if codeintel.ToolsEnabled(search) {
+		prompt += " To explore code, start with search_code; use grep and find for exact strings."
 	}
 	cfg := piwire.LoadInspectConfig()
 	if cli.model != "" {
@@ -46,7 +55,7 @@ func runInspect(cli cliConfig, args []string) error {
 	cfg.WarnIfNoLLM(os.Stderr)
 	provider, closeUsage := cfg.MeterProvider(root, piwire.NewLogger())
 	defer closeUsage()
-	eng := engine.New(provider, tools, fake.NewStore(), inspectClock{}, engine.Config{Model: cfg.Model, Reasoning: cfg.Reasoning, SystemPrompt: "Inspect the workspace and report findings with file and line references. Only local read-only navigation tools are available. Workspace: " + root})
+	eng := engine.New(provider, tools, fake.NewStore(), inspectClock{}, engine.Config{Model: cfg.Model, Reasoning: cfg.Reasoning, SystemPrompt: prompt + " Workspace: " + root})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	task := strings.TrimSpace(firstNonEmpty(cli.query, cli.prompt) + " " + strings.Join(args, " "))

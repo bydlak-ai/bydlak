@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Cloud,
@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 
+import { fetchIndexStatus, folderIndexing, withFolderSwitch, type IndexStatus } from "@/lib/codeintel";
 import { updateHostSettings, useHostPreferences } from "@/lib/hostSettings";
 import { ensureNotifyPermission } from "@/lib/notify";
 import { setSetting, useSettings, type Settings as LocalSettings } from "@/lib/settings";
@@ -52,6 +53,9 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState<SettingsPage>(initialPage ?? "general");
   const { host, focus, reducedMotion, saving, saveError } = useHostPreferences();
+  // The index status names this folder's settings key; null without an engine.
+  const [index, setIndex] = useState<IndexStatus | null>(null);
+  useEffect(() => { void fetchIndexStatus().then(setIndex); }, []);
 
   const toggleNotifications = async (on: boolean) => {
     // The toggle only lands ON if the browser actually granted permission —
@@ -185,6 +189,42 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
         },
       ],
     });
+  }
+
+  if (host !== null && index !== null) {
+    const ci = host.code_intel;
+    const globalOn = ci?.enabled !== false;
+    const folderOn = folderIndexing(ci, index.folder_key, index.folder_git === true);
+    const rows: Row[] = [
+      {
+        title: "Code index",
+        description: "Index workspaces for search_code, outline and find_symbol. Applies at the next bydlak start.",
+        control: (
+          <Toggle label="Code index" on={globalOn} disabled={saving}
+            onChange={(on) => void updateHostSettings({ code_intel: { enabled: on } })} />
+        ),
+      },
+    ];
+    if (index.folder_key) {
+      const key = index.folder_key;
+      rows.push({
+        title: "Index this folder",
+        description: `${index.folder ?? "This workspace"}${globalOn ? "" : " · the code index is off everywhere"}. Applies at the next bydlak start.`,
+        control: (
+          <Toggle label="Index this folder" on={folderOn} disabled={saving || !globalOn}
+            onChange={(on) => void updateHostSettings({ code_intel: withFolderSwitch(ci, key, on) })} />
+        ),
+      });
+    }
+    rows.push({
+      title: "Automatic help",
+      description: "Attach the top search hits to exploratory grep and find results, marked as automatic. Applies from the next call.",
+      control: (
+        <Toggle label="Automatic help" on={ci?.auto_assist !== false} disabled={saving}
+          onChange={(on) => void updateHostSettings({ code_intel: { auto_assist: on } })} />
+      ),
+    });
+    sections.push({ label: "Code intelligence", rows });
   }
 
   const q = query.trim().toLowerCase();

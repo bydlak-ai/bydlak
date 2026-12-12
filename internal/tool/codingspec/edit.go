@@ -46,6 +46,7 @@ const editSnippetMaxLines = 60
 //     line numbers, and records them in the ledger, so the model can confirm
 //     placement and keep editing without a re-read.
 func editSpec(root string, ledger *readLedger, cp *checkpointer) tool.Spec {
+	g := guardFor(root)
 	spec := tool.NewRichSpec("edit",
 		"Edit a single file using targeted text replacement. Matching tries exact text first, then tolerates indentation shifts and unicode punctuation differences over whole lines. Each edits[].oldText must match exactly one region of the original file unless its replaceAll is set. Matched regions must not overlap; if two changes affect the same block or nearby lines, merge them into one edit. Do not include large unchanged regions just to connect distant changes.",
 		false,
@@ -55,6 +56,9 @@ func editSpec(root string, ledger *readLedger, cp *checkpointer) tool.Spec {
 			}
 			abs, err := tool.Resolve(root, a.Path)
 			if err != nil {
+				return tool.Result{}, err
+			}
+			if err := g.check(a.Path, abs); err != nil {
 				return tool.Result{}, err
 			}
 			key := tool.ResourceKey(abs)

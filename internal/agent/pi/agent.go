@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/michalbe/bydlak/internal/agent"
+	"github.com/michalbe/bydlak/internal/codeintel"
 	"github.com/michalbe/bydlak/internal/core"
 	"github.com/michalbe/bydlak/internal/engine"
 	"github.com/michalbe/bydlak/internal/mind"
@@ -63,9 +64,10 @@ type Options struct {
 	// applies to the next delegate call without rebuilding the agent. Nil or
 	// returning "" falls back to Model.
 	SubagentModel func() string
-	// Approval is nil by default, which the engine treats as allow-all — matching
-	// pi's full-privileges behavior. A user opts into gating writes/shell by
-	// supplying an ApprovalPolicy here.
+	// Approval is nil by default, which leaves pi's full-privileges behavior
+	// apart from the always-on ignore-file gate (IgnoreFileApprovalPolicy). A
+	// user opts into gating writes/shell by supplying an ApprovalPolicy here;
+	// it composes with the ignore-file gate and the strictest verdict wins.
 	Approval      ports.ApprovalPolicy
 	Observer      ports.Observer
 	MaxIterations int
@@ -91,6 +93,24 @@ type Options struct {
 	// Threads into children and scheduler-spawned executors alike — any
 	// session may need to reach the user.
 	Outbox outbox.Store
+	// CodeIntel, when set, is the workspace's code intelligence engine. Every
+	// toolset this assembly builds — the top-level session's and each
+	// delegated child's — then has search_code, outline and find_symbol with
+	// their prompt guidance, and its write, edit, undo and bash tell the
+	// engine what changed. The host sets it only when codeintel.ToolsEnabled
+	// holds at assembly (KTD12), so the tool list and prompt bytes are fixed
+	// for the process whatever the engine's state does later.
+	CodeIntel codeintel.Backend
+	// AutoAssist reports the automatic-help switch (R23): when on, an
+	// exploratory grep or find in a toolset with the search tools gets the
+	// top search hits attached (KTD14). It is read on every grep and find, so
+	// a Settings change applies to the next call. Nil means on.
+	AutoAssist func() bool
+	// assist is automatic help's per-session memory, shared by the toolsets
+	// an engine builds and cleared through that engine's store when a
+	// session's compression event is recorded. NewEngine and NewAgent set it;
+	// nil (buildForRoot called directly) gives each toolset its own.
+	assist *codeintel.AssistSessions
 	// ExtraRuntimes are merged into the top-level toolset only (e.g. MCP servers).
 	ExtraRuntimes []ports.ToolRuntime
 	// ExtraTools, when set, is composed alongside the coding toolset for the
@@ -129,15 +149,36 @@ func (o Options) DistillerModel() string {
 // granted a different repo (Grant.Env.Path) genuinely operates there.
 func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports.ToolRuntime, error) {
 	var rt ports.ToolRuntime
-	reg, err := coding.NewRuntime(root)
+	// The index covers one workspace: a toolset rooted outside it (a child
+	// granted another repo) gets no search tools and sends no change notices.
+	ci := o.CodeIntel
+	if ci != nil && !codeintel.Covers(ci, root) {
+		ci = nil
+	}
+	var changes codingspec.ChangeNotifier
+	if ci != nil {
+		changes = ci
+	}
+	reg, err := coding.NewRuntimeWith(root, changes)
 	if err != nil {
 		return engine.Config{}, nil, err
 	}
 	rt = reg
-	infos := codingspec.PromptInfos()
-	// Subsystem tools (plan, notify) join one extras registry so the toolset
-	// is composed once however many subsystems are wired.
+	infos := codingspec.PromptInfosFor(ci != nil)
+	// Subsystem tools (search, plan, notify) join one extras registry so the
+	// toolset is composed once however many subsystems are wired.
 	extras := tool.New()
+	if ci != nil {
+		// Hits are re-filtered through this root's agent-ignore guard, so a
+		// file ignored after it was indexed never reaches the agent.
+		opts := codeintel.ToolOptions{Root: root, Check: codingspec.AgentIgnoreCheck(root)}
+		if err := codeintel.RegisterTools(extras, ci, opts); err != nil {
+			return engine.Config{}, nil, err
+		}
+		for _, p := range codeintel.PromptInfos() {
+			infos = append(infos, codingspec.ToolPromptInfo(p))
+		}
+	}
 	if o.Plan != nil {
 		if err := plan.RegisterTool(extras, o.Plan); err != nil {
 			return engine.Config{}, nil, err
@@ -160,6 +201,15 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 	}
 	if len(extras.Schemas()) > 0 {
 		rt = tool.Multi(reg, extras)
+	}
+	if ci != nil {
+		// Automatic help wraps the whole toolset: it sees search_code calls
+		// (their queries and hits) as well as grep and find.
+		rt = codeintel.Assist(rt, ci, o.assist, codeintel.AssistOptions{
+			Root:    root,
+			Check:   codingspec.AgentIgnoreCheck(root),
+			Enabled: o.AutoAssist,
+		})
 	}
 	prompt := BuildSystemPrompt(PromptOptions{
 		Cwd:          root,
@@ -193,7 +243,7 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 // when a plan store is attached, and the workspace's background-job table
 // always (jobs are part of the coding toolset, so every session that can
 // start one can see them).
-func (o Options) engineOptions(root string) []engine.Option {
+func (o Options) engineOptions(root string, rt ports.ToolRuntime) []engine.Option {
 	models := o.models()
 	policy := func(ctx context.Context, model string) ports.ContextPolicy {
 		if o.ContextWindow != nil {
@@ -216,9 +266,9 @@ func (o Options) engineOptions(root string) []engine.Option {
 		opts = append(opts, engine.WithContextInjector(plan.Injector(o.Plan)))
 	}
 	opts = append(opts, engine.WithContextInjector(jobsInjector(root)))
-	if o.Approval != nil {
-		opts = append(opts, engine.WithApproval(o.Approval))
-	}
+	// The ignore-file gate is always on (KTD10); -approve's coding policy, when
+	// set, composes with it and the strictest verdict wins.
+	opts = append(opts, engine.WithApproval(composeApproval(o.Approval, IgnoreFileApprovalPolicy{Tools: rt})))
 	if o.Observer != nil {
 		opts = append(opts, engine.WithObserver(o.Observer))
 	}
@@ -253,12 +303,14 @@ func jobsInjector(root string) func(context.Context, core.SessionID) ([]core.Seg
 
 // NewEngine builds a coding-configured engine for the top-level pi session: the
 // coding toolset, the assembled prompt, project context, skills, the pi
-// compaction policy and summarizer, reasoning and cache hints, and nil approval
-// (full-privileges; opt into gating via Options.Approval).
+// compaction policy and summarizer, reasoning and cache hints, and the
+// ignore-file approval gate (otherwise full privileges; opt into gating via
+// Options.Approval).
 func NewEngine(o Options) (*engine.Engine, []Skill, error) {
 	if o.ProviderForRoot != nil {
 		o.Provider = o.ProviderForRoot(o.Cwd, o.Provider)
 	}
+	o = o.withAssist()
 	skills := o.skillsForRoot(o.Cwd)
 	cfg, reg, err := o.buildForRoot(o.Cwd, skills)
 	if err != nil {
@@ -284,7 +336,7 @@ func NewEngine(o Options) (*engine.Engine, []Skill, error) {
 		// Compose delegation tools onto the coding (+ MCP/extension) toolset.
 		rt = tool.Multi(rt, o.ExtraTools)
 	}
-	return engine.New(o.Provider, rt, o.Store, o.Clock, cfg, o.engineOptions(o.Cwd)...), skills, nil
+	return engine.New(o.Provider, rt, o.Store, o.Clock, cfg, o.engineOptions(o.Cwd, rt)...), skills, nil
 }
 
 // NewAgent builds the pi coding agent as an BydlakAgent. Each delegation gets its
@@ -292,6 +344,9 @@ func NewEngine(o Options) (*engine.Engine, []Skill, error) {
 // allowlist filters the child's toolset and its iteration budget overrides
 // MaxIterations.
 func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error) {
+	// One automatic-help memory for every child: each child is its own
+	// session, so it starts with its own shown set.
+	o = o.withAssist()
 	// Validate the build-time root up front so a misconfigured host fails at
 	// registration, not on first delegation.
 	if _, _, err := o.buildForRoot(o.Cwd, o.skillsForRoot(o.Cwd)); err != nil {
@@ -343,9 +398,21 @@ func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error
 		// repo's background-job table injected, matching where its tools run.
 		// Per-model too: the compaction policy budgets against the child's
 		// actual model, which may differ from the parent's.
-		return engine.New(child.Provider, childReg, child.Store, child.Clock, childCfg, child.engineOptions(root)...), nil
+		return engine.New(child.Provider, childReg, child.Store, child.Clock, childCfg, child.engineOptions(root, childReg)...), nil
 	}
 	return agent.NewBydlakAgent(factory, newID), nil
+}
+
+// withAssist gives o automatic-help memory and has its store report each
+// session's compression to it, so hits shown before a compaction can be
+// attached again. Without code intelligence it returns o unchanged.
+func (o Options) withAssist() Options {
+	if o.CodeIntel == nil {
+		return o
+	}
+	o.assist = codeintel.NewAssistSessions()
+	o.Store = o.assist.WatchStore(o.Store)
+	return o
 }
 
 // validateGrantRoot resolves a delegated repo path against the host cwd (the
