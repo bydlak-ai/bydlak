@@ -71,14 +71,21 @@ async function failure(res: Response, what: string): Promise<Error> {
   return new Error(await errorText(res, `${what}: ${res.status}`));
 }
 
+/** One status request: the status, null when the host has no engine (the
+ *  route 404s), or undefined when the request failed and is worth retrying. */
+export async function pollIndexStatus(get: typeof fetch = fetch): Promise<IndexStatus | null | undefined> {
+  try {
+    const res = await get("/api/index");
+    if (res.ok) return (await res.json()) as IndexStatus;
+    return res.status === 404 ? null : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Null when the host has no engine (the routes 404) or cannot be reached. */
 export async function fetchIndexStatus(): Promise<IndexStatus | null> {
-  try {
-    const res = await fetch("/api/index");
-    return res.ok ? ((await res.json()) as IndexStatus) : null;
-  } catch {
-    return null;
-  }
+  return (await pollIndexStatus()) ?? null;
 }
 
 export async function searchIndex(query: string): Promise<IndexSearch> {
@@ -138,6 +145,15 @@ export function chipView(s: IndexStatus): { label: string; tone: ChipTone; title
 export function pollDelay(s: IndexStatus | null): number | null {
   if (!s) return null;
   return s.state === "indexing" || s.state === "starting" || s.state === "degraded" ? 2000 : null;
+}
+
+/** How long to wait after a failed status request before trying again. */
+export const RETRY_DELAY = 5000;
+
+/** The delay before the next poll after one returned s (see pollIndexStatus):
+ *  a failed request is retried, keeping the last status shown meanwhile. */
+export function nextPollDelay(s: IndexStatus | null | undefined): number | null {
+  return s === undefined ? RETRY_DELAY : pollDelay(s);
 }
 
 /** Whether two status polls carry the same fields (the host serializes them
