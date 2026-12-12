@@ -130,6 +130,12 @@ jobs:
       - run: python3 benchmark/coding/crossfile/selftest.py -v
       - run: python3 benchmark/coding/repairs/selftest.py -v
       - run: python3 benchmark/coding/diagnoses/selftest.py -v
+      # Code-intelligence evaluation (U15): recorded fixtures only, no downloads.
+      - run: python3 benchmark/codeintel/selftest.py -v
+      - run: python3 benchmark/codeintel/datasets/selftest.py -v
+      - run: python3 benchmark/codeintel/mine/selftest.py -v
+      - run: python3 benchmark/codeintel/splits/selftest.py -v
+      - run: python3 benchmark/codeintel/baselines/selftest.py -v
 
   lint:
     runs-on: ubuntu-latest
