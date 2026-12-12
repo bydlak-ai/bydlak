@@ -51,3 +51,6 @@ node_modules/
 # macOS and Python droppings
 .DS_Store
 __pycache__/
+
+# Rust engine build output
+/engine/target/
