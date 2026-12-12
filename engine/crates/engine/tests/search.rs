@@ -620,3 +620,42 @@ fn outline_and_find_symbol_cover_the_whole_workspace() {
     assert_eq!(st["languages"]["go"], 7);
     assert!(st["last_refresh"].as_u64().unwrap() > 0);
 }
+
+#[test]
+fn changed_ignore_file_applies_to_the_next_notice() {
+    let ws = tempfile::tempdir().unwrap();
+    fs::write(ws.path().join("discount.go"), HANDLER).unwrap();
+    let secret = HANDLER.replace("applyDiscount", "leakSecret");
+    fs::write(ws.path().join("secret.go"), &secret).unwrap();
+    fs::write(
+        ws.path().join("token.go"),
+        secret.replace("leakSecret", "leakToken"),
+    )
+    .unwrap();
+    let e = ready(ws.path());
+    let (_, meta) = e.search("leakSecret", None, None);
+    assert_eq!(hit_paths(&meta)[0], "secret.go");
+
+    // The ignore file changes, then the newly blocked file: it leaves the
+    // index although the engine's policy predates the edit.
+    fs::write(ws.path().join(".cursorignore"), "secret.go\n").unwrap();
+    e.changed(&[".cursorignore".to_string()]);
+    fs::write(ws.path().join("secret.go"), format!("{secret}// edited\n")).unwrap();
+    e.changed(&["secret.go".to_string()]);
+    let (_, meta) = e.search("leakSecret", None, None);
+    assert!(
+        !hit_paths(&meta).contains(&"secret.go".to_string()),
+        "{meta}"
+    );
+    assert!(!e.has_file("secret.go"));
+
+    // Both in one notice, the blocked file first.
+    fs::write(ws.path().join(".cursorignore"), "secret.go\ntoken.go\n").unwrap();
+    e.changed(&["token.go".to_string(), ".cursorignore".to_string()]);
+    let (_, meta) = e.search("leakToken", None, None);
+    assert!(
+        !hit_paths(&meta).contains(&"token.go".to_string()),
+        "{meta}"
+    );
+    assert!(e.has_file("discount.go"));
+}

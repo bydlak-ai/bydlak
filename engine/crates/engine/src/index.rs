@@ -4,7 +4,9 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::cache::{CachedChunk, CachedFile, Snapshot};
+use rayon::prelude::*;
+
+use crate::cache::{CachedChunk, CachedFile, Encoder, Snapshot};
 use crate::embed;
 use crate::lang::Lang;
 use crate::lexical::{self, Lexical, Mode};
@@ -81,6 +83,10 @@ pub struct Index {
     chunks: Vec<Option<Chunk>>,
     free: Vec<u32>,
     lexical: Lexical,
+    /// Files per language and the sum of their skipped secret chunks, kept
+    /// up to date on insert and remove for `bydlak/status`.
+    languages: HashMap<&'static str, usize>,
+    skipped_secrets: u64,
 }
 
 impl Corpus for Index {
@@ -116,6 +122,21 @@ pub fn under(path: &str, prefix: &str) -> bool {
         || (path.starts_with(prefix) && path.as_bytes().get(prefix.len()) == Some(&b'/'))
 }
 
+/// The lexical documents of a batch's chunks (content enriched with the
+/// path), in the order [`Index::insert_prepared`] adds them. Needs no index,
+/// so it runs before the write lock is taken.
+pub fn prepare_lexical(mode: Mode, batch: &[Prepared]) -> lexical::Docs {
+    let texts: Vec<String> = batch
+        .par_iter()
+        .flat_map_iter(|p| {
+            p.chunks
+                .iter()
+                .map(|(c, _)| lexical::enrich(&p.path, &c.text))
+        })
+        .collect();
+    lexical::prepare(mode, &texts)
+}
+
 impl Index {
     pub fn new(mode: Mode) -> Self {
         Index {
@@ -123,6 +144,8 @@ impl Index {
             chunks: Vec::new(),
             free: Vec::new(),
             lexical: Lexical::new(mode),
+            languages: HashMap::new(),
+            skipped_secrets: 0,
         }
     }
 
@@ -146,6 +169,16 @@ impl Index {
         self.files.len()
     }
 
+    /// How many indexed files each language has.
+    pub fn languages(&self) -> &HashMap<&'static str, usize> {
+        &self.languages
+    }
+
+    /// The secret-looking chunks left out of the indexed files, in total.
+    pub fn skipped_secrets(&self) -> u64 {
+        self.skipped_secrets
+    }
+
     pub fn chunk_count(&self) -> usize {
         self.chunks.len() - self.free.len()
     }
@@ -164,6 +197,14 @@ impl Index {
         let Some(f) = self.files.remove(path) else {
             return false;
         };
+        let lang = f.lang.name();
+        if let Some(n) = self.languages.get_mut(lang) {
+            *n -= 1;
+            if *n == 0 {
+                self.languages.remove(lang);
+            }
+        }
+        self.skipped_secrets -= u64::from(f.skipped_secrets);
         for id in f.chunks {
             self.lexical.remove(id);
             self.chunks[id as usize] = None;
@@ -174,7 +215,14 @@ impl Index {
 
     /// Adds or replaces files.
     pub fn insert(&mut self, batch: Vec<Prepared>) {
-        let mut lex = Vec::new();
+        let lex = prepare_lexical(self.mode(), &batch);
+        self.insert_prepared(batch, lex);
+    }
+
+    /// Adds or replaces files whose lexical documents [`prepare_lexical`]
+    /// built from the same batch, so only the merge runs here.
+    pub fn insert_prepared(&mut self, batch: Vec<Prepared>, lex: lexical::Docs) {
+        let mut ids_in_order = Vec::new();
         for p in batch {
             self.remove(&p.path);
             let path: Arc<str> = Arc::from(p.path.as_str());
@@ -187,7 +235,7 @@ impl Index {
                         (self.chunks.len() - 1) as u32
                     }
                 };
-                lex.push((id, lexical::enrich(&path, &c.text)));
+                ids_in_order.push(id);
                 self.chunks[id as usize] = Some(Chunk {
                     path: Arc::clone(&path),
                     start_line: c.start_line,
@@ -199,6 +247,8 @@ impl Index {
                 });
                 ids.push(id);
             }
+            *self.languages.entry(p.lang.name()).or_insert(0) += 1;
+            self.skipped_secrets += u64::from(p.skipped_secrets);
             self.files.insert(
                 p.path,
                 FileEntry {
@@ -211,7 +261,7 @@ impl Index {
                 },
             );
         }
-        self.lexical.add(&lex);
+        self.lexical.add_prepared(&ids_in_order, lex);
     }
 
     /// The live chunk ids under `prefix`, in path then chunk order.
@@ -319,6 +369,43 @@ impl Index {
         })
     }
 
+    /// The index's cache payload, encoded straight from the index: the
+    /// bytes [`cache::encode`] writes for [`Index::snapshot`], without
+    /// copying chunk texts and embeddings into a snapshot first. `dim` is
+    /// the embedding dimension recorded and written.
+    pub fn encode(&self, dim: usize) -> Encoder {
+        let mut e = Encoder::new(self.files.len());
+        // The first chunk with a content hash supplies its embedding.
+        let mut vectors: HashMap<u128, &Arc<[f32]>> = HashMap::new();
+        for (path, f) in &self.files {
+            let live = f
+                .chunks
+                .iter()
+                .filter(|id| self.chunk(**id).is_some())
+                .count();
+            e.file(
+                path,
+                f.lang.name(),
+                f.mtime_ns,
+                f.size,
+                f.skipped_secrets,
+                live,
+            );
+            for c in f.chunks.iter().filter_map(|id| self.chunk(*id)) {
+                vectors.entry(c.hash).or_insert(&c.vec);
+                e.chunk(c.start_line, c.end_line, &c.label, &c.text, c.hash);
+            }
+            e.symbols(&f.symbols);
+        }
+        let mut vectors: Vec<(u128, &Arc<[f32]>)> = vectors.into_iter().collect();
+        vectors.sort_by_key(|v| v.0);
+        e.vectors(dim, vectors.len());
+        for (h, v) in vectors {
+            e.vector(h, v);
+        }
+        e
+    }
+
     /// The index as a cache snapshot.
     pub fn snapshot(&self) -> Snapshot {
         let mut vectors: HashMap<u128, Arc<[f32]>> = HashMap::new();
@@ -363,6 +450,121 @@ impl Index {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn file(path: &str, lang: Lang, secrets: u32, chunks: &[(&str, f32)]) -> Prepared {
+        Prepared {
+            path: path.to_string(),
+            lang,
+            mtime_ns: 7,
+            size: 42,
+            skipped_secrets: secrets,
+            chunks: chunks
+                .iter()
+                .enumerate()
+                .map(|(i, (text, x))| {
+                    (
+                        CachedChunk {
+                            start_line: i * 10 + 1,
+                            end_line: i * 10 + 9,
+                            label: format!("label {i}"),
+                            text: text.to_string(),
+                            hash: crate::cache::content_hash(text),
+                        },
+                        Arc::from(vec![*x; 4]),
+                    )
+                })
+                .collect(),
+            symbols: vec![
+                Symbol {
+                    name: "f".into(),
+                    kind: "function".into(),
+                    container: None,
+                    start_line: 1,
+                    end_line: 3,
+                    start_byte: 0,
+                    end_byte: 30,
+                },
+                Symbol {
+                    name: "m".into(),
+                    kind: "method".into(),
+                    container: Some("S".into()),
+                    start_line: 4,
+                    end_line: 6,
+                    start_byte: 31,
+                    end_byte: 60,
+                },
+            ],
+        }
+    }
+
+    fn sample() -> Index {
+        let mut idx = Index::new(Mode::Bm25);
+        idx.insert(vec![
+            file(
+                "b/two.go",
+                Lang::Go,
+                1,
+                &[("func two() {}", 0.5), ("dup", 0.25)],
+            ),
+            file("a/one.rs", Lang::Rust, 0, &[("fn one() {}", 1.0)]),
+            file("gone.go", Lang::Go, 3, &[("x", 2.0), ("y", 3.0)]),
+        ]);
+        // A removed file frees ids that the next insert reuses, and a
+        // duplicate chunk keeps the first file's embedding.
+        idx.remove("gone.go");
+        idx.insert(vec![file(
+            "c/three.go",
+            Lang::Go,
+            2,
+            &[("dup", 9.0), ("func three() {}", 0.75)],
+        )]);
+        idx
+    }
+
+    #[test]
+    fn direct_encoding_matches_the_snapshot_bytes() {
+        let idx = sample();
+        // Three dimensions of four: both paths truncate alike.
+        let snap = Snapshot {
+            dim: 3,
+            ..idx.snapshot()
+        };
+        let old = crate::cache::encode_at(&snap, "model", "/root", 1234);
+        let new = idx.encode(3).finish("model", "/root", 1234);
+        assert_eq!(old, new);
+        let back = crate::cache::decode(&new, "model").unwrap();
+        assert_eq!(back.files.len(), 3);
+        assert_eq!(back.vectors.len(), 4);
+        let dup = crate::cache::content_hash("dup");
+        let v = back.vectors.iter().find(|(h, _)| *h == dup).unwrap();
+        assert_eq!(v.1, vec![0.25; 3]);
+    }
+
+    #[test]
+    fn status_counts_follow_inserts_and_removals() {
+        let mut idx = sample();
+        let recount = |idx: &Index| {
+            let mut langs: HashMap<&'static str, usize> = HashMap::new();
+            let mut secrets = 0u64;
+            for f in idx.files().values() {
+                *langs.entry(f.lang.name()).or_insert(0) += 1;
+                secrets += u64::from(f.skipped_secrets);
+            }
+            (langs, secrets)
+        };
+        let now = |idx: &Index| (idx.languages().clone(), idx.skipped_secrets());
+        assert_eq!(now(&idx), recount(&idx));
+        assert_eq!(idx.skipped_secrets(), 3);
+        // Replacing a file swaps its counts.
+        idx.insert(vec![file("a/one.rs", Lang::Go, 5, &[("fn one() {}", 1.0)])]);
+        assert_eq!(now(&idx), recount(&idx));
+        assert!(!idx.languages().contains_key("rust"));
+        idx.remove("b/two.go");
+        idx.remove("c/three.go");
+        idx.remove("a/one.rs");
+        assert!(idx.languages().is_empty());
+        assert_eq!(idx.skipped_secrets(), 0);
+    }
 
     #[test]
     fn under_matches_files_and_directories() {

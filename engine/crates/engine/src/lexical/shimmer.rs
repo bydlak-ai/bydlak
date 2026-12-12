@@ -18,36 +18,56 @@ pub struct Shimmer {
     docs: HashMap<u32, Vec<u32>>,
 }
 
+/// A document's sparse encoding, ready to merge into the index: its
+/// (token, impact) pairs in the model's order. Built without the index, so
+/// outside its lock.
+pub type Doc = Vec<(u32, f32)>;
+
+/// Encodes documents in one model call, as one batch. `None` when the
+/// model fails, in which case nothing is indexed.
+pub fn encode(texts: &[&str]) -> Option<Vec<Doc>> {
+    if texts.is_empty() {
+        return Some(Vec::new());
+    }
+    let model = embed::sparse();
+    let cfg = model.config().copied();
+    let (k1, length_exponent, pool_exponent) = cfg.map_or((0.2, 0.4, DEFAULT_POOL_EXPONENT), |c| {
+        (c.k1, c.length_exponent, c.pool_exponent)
+    });
+    let rows = model
+        .encode_document(texts, None, k1, length_exponent, pool_exponent)
+        .ok()?;
+    Some(
+        (0..texts.len())
+            .map(|i| {
+                (rows.indptr[i]..rows.indptr[i + 1])
+                    .map(|k| (rows.indices[k], rows.data[k]))
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
 impl Shimmer {
     pub fn add(&mut self, docs: &[(u32, String)]) {
-        if docs.is_empty() {
-            return;
-        }
-        let model = embed::sparse();
-        let cfg = model.config().copied();
-        let (k1, length_exponent, pool_exponent) = cfg
-            .map_or((0.2, 0.4, DEFAULT_POOL_EXPONENT), |c| {
-                (c.k1, c.length_exponent, c.pool_exponent)
-            });
         let texts: Vec<&str> = docs.iter().map(|(_, t)| t.as_str()).collect();
-        let Ok(rows) = model.encode_document(&texts, None, k1, length_exponent, pool_exponent)
-        else {
+        let Some(encoded) = encode(&texts) else {
             return;
         };
-        for (i, (id, _)) in docs.iter().enumerate() {
-            self.remove(*id);
-            let (a, b) = (rows.indptr[i], rows.indptr[i + 1]);
-            let mut tokens = Vec::with_capacity(b - a);
-            for k in a..b {
-                let tok = rows.indices[k];
-                self.postings
-                    .entry(tok)
-                    .or_default()
-                    .insert(*id, rows.data[k]);
-                tokens.push(tok);
-            }
-            self.docs.insert(*id, tokens);
+        for ((id, _), doc) in docs.iter().zip(encoded) {
+            self.add_doc(*id, doc);
         }
+    }
+
+    /// Indexes an encoded document under `id`, replacing any it had.
+    pub fn add_doc(&mut self, id: u32, doc: Doc) {
+        self.remove(id);
+        let mut tokens = Vec::with_capacity(doc.len());
+        for (tok, impact) in doc {
+            self.postings.entry(tok).or_default().insert(id, impact);
+            tokens.push(tok);
+        }
+        self.docs.insert(id, tokens);
     }
 
     pub fn remove(&mut self, id: u32) {
