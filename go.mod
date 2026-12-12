@@ -9,6 +9,7 @@ require (
 	github.com/chromedp/chromedp v0.15.1
 	github.com/coder/websocket v1.8.14
 	github.com/creack/pty v1.1.24
+	github.com/klauspost/compress v1.20.5
 	golang.org/x/net v0.56.0
 	golang.org/x/text v0.38.0
 	modernc.org/sqlite v1.52.0
