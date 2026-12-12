@@ -216,7 +216,7 @@ func runSearch(ctx context.Context, w io.Writer, dir string, args []string) erro
 		out.Hits = []codeintel.SearchHit{}
 	}
 	if es, err := e.Status(ctx); err == nil {
-		out.State, out.Files, out.Coverage = es.State, es.Files, &es.Coverage
+		out.State, out.Files, out.Coverage = string(es.State), es.Files, &es.Coverage
 	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
@@ -310,8 +310,8 @@ func indexStatus(ctx context.Context, w io.Writer, dir string, wait time.Duratio
 	if err != nil {
 		return fmt.Errorf("index status: %w", err)
 	}
-	row("State", es.State)
-	if es.State != string(codeintel.PhaseReady) {
+	row("State", string(es.State))
+	if es.State != codeintel.PhaseReady {
 		row("Progress", fmt.Sprintf("%d of %d files", es.Progress.Done, es.Progress.Total))
 	}
 	row("Coverage", fmt.Sprintf("%g%%", es.Coverage))
@@ -353,16 +353,16 @@ func languageSummary(langs map[string]int) string {
 	return strings.Join(parts, ", ")
 }
 
-func cacheSummary(dir, mode string) string {
+func cacheSummary(dir string, mode codeintel.CacheMode) string {
 	if dir == "" {
 		return "none"
 	}
 	switch mode {
-	case "read_only":
+	case codeintel.CacheReadOnly:
 		return dir + " (read-only: another Bydlak process writes it)"
-	case "read_write":
+	case codeintel.CacheReadWrite:
 		return dir + " (read-write)"
-	case "off":
+	case codeintel.CacheOff:
 		return "off"
 	}
 	if _, err := os.Stat(dir); err != nil {
