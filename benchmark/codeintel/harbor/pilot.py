@@ -20,7 +20,12 @@ by what requests already in flight cost when a per-run cap is hit.
 
 A run directory that already has ``run.json`` is skipped, so the same
 command resumes a stopped pilot. ``pilot.jsonl`` logs every start and end.
-Exit codes: 0 every queued run done, 3 stopped at the total cap, 2 error.
+Each run's index cache and temp files (``home/.cache``, ``home/tmp``) are
+removed once the run is recorded, and no run starts while the output disk
+has less than ``--min-free-gb`` free.
+
+Exit codes: 0 every queued run done, 3 stopped at the total cap, 4 stopped
+for low disk space, 2 error.
 """
 
 import argparse
@@ -104,11 +109,14 @@ def save_patch(repo, path):
 
 
 class Pilot:
-    def __init__(self, cfg, items, out, run_one, budget, jobs, log):
+    def __init__(self, cfg, items, out, run_one, budget, jobs, log, min_free_bytes=0, free_bytes=None):
         self.cfg, self.items, self.out, self.run_one, self.budget = cfg, items, Path(out), run_one, budget
         self.jobs, self.log = jobs, log
+        self.min_free = min_free_bytes
+        self.free_bytes = free_bytes or (lambda: shutil.disk_usage(self.out).free)
         self.next = 0
         self.capped = False
+        self.low_disk = False
         self.lock = threading.Lock()
         self.errors = []
 
@@ -119,6 +127,9 @@ class Pilot:
                 if (run_dir(self.out, *item) / "run.json").is_file():
                     self.next += 1
                     continue
+                if self.min_free and self.free_bytes() < self.min_free:
+                    self.low_disk = True
+                    return None
                 if not self.budget.try_start():
                     self.capped = True
                     return None
@@ -127,7 +138,7 @@ class Pilot:
             return None
 
     def _worker(self):
-        while not self.capped:
+        while not (self.capped or self.low_disk):
             item = self._take()
             if item is None:
                 return
@@ -156,7 +167,7 @@ class Pilot:
             th.start()
         for th in threads:
             th.join()
-        return 3 if self.capped else 0
+        return 3 if self.capped else 4 if self.low_disk else 0
 
 
 def read_spent(rdir):
@@ -203,6 +214,8 @@ def make_run_one(cfg, binary_info, out, upstream, key, prices, model=None, grade
                                        repetition=rep, model=model, grade_cmd=grade_cmd)
             save_patch(work, rdir / "patch.diff")
         finally:
+            for d in ("home/.cache", "home/tmp"):
+                shutil.rmtree(rdir / d, ignore_errors=True)
             shutil.rmtree(work, ignore_errors=True)
         return rec
 
@@ -227,6 +240,7 @@ def main():
     r.add_argument("--prices", type=Path, default=ROOT / "proxy" / "prices.json")
     r.add_argument("--cap-total-usd", type=float, required=True)
     r.add_argument("--jobs", type=int, default=3)
+    r.add_argument("--min-free-gb", type=float, default=5.0, help="start no run below this much free disk")
     r.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -264,9 +278,10 @@ def main():
 
         budget = Budget(args.cap_total_usd, per_run, spent_so_far(out))
         run_one = make_run_one(cfg, info, out, args.upstream, key, metering.load_prices(args.prices), args.model)
-        pilot = Pilot(cfg, items, out, run_one, budget, args.jobs, log)
+        pilot = Pilot(cfg, items, out, run_one, budget, args.jobs, log, int(args.min_free_gb * 2**30))
         code = pilot.run()
-        log({"event": "done", "capped": pilot.capped, "total_spent_usd": round(budget.spent, 6),
+        log({"event": "done", "capped": pilot.capped, "low_disk": pilot.low_disk,
+             "total_spent_usd": round(budget.spent, 6),
              "errors": len(pilot.errors)})
         return code
     except (PilotError, agent.AdapterError, meter_proxy.ProxyError, common.EvalError, OSError, ValueError,
