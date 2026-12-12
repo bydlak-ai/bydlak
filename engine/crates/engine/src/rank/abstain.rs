@@ -41,7 +41,7 @@
 //!   any word.
 //!
 //! `tests/search.rs` checks the floors on two corpora they were not tuned
-//! on. U15 re-checks them on the dev split.
+//! on.
 
 use crate::lexical::Mode;
 
