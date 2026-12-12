@@ -29,7 +29,12 @@ func InspectSpecs(root string) []tool.Spec {
 // Specs returns the coding tool specs with handlers bound to root (the session's
 // working directory). The generator passes "" because it only reflects ArgSample
 // types; the assembler passes the real cwd.
-func Specs(root string) []tool.Spec {
+func Specs(root string) []tool.Spec { return SpecsWith(root, nil) }
+
+// SpecsWith is Specs with a change notifier: after write, edit and an undo
+// apply it hears the changed paths, after bash a rescan hint (KTD15). A nil
+// notifier sends nothing.
+func SpecsWith(root string, changes ChangeNotifier) []tool.Spec {
 	// One agent-ignore policy per workspace root (ADR-0043): every tool bound
 	// to root, here, in InspectSpecs, in delegated children and in bydlak mcp,
 	// shares guardFor(root), so they all refuse and skip the same paths.
@@ -60,9 +65,9 @@ func Specs(root string) []tool.Spec {
 		readSpec(root, ledger),
 		findSpec(root),
 		grepSpec(root, false),
-		writeSpec(root, ledger, cp),
-		editSpec(root, ledger, cp),
-		bashSpec(root, jobs, cp),
+		withChangeNotice(writeSpec(root, ledger, cp), changes, pathArg(root)),
+		withChangeNotice(editSpec(root, ledger, cp), changes, pathArg(root)),
+		withChangeNotice(bashSpec(root, jobs, cp), changes, rescanHint),
 		awaitSpec(jobs),
 		jobsSpec(jobs),
 		fetchSpec(),
@@ -70,6 +75,6 @@ func Specs(root string) []tool.Spec {
 		showSpec(root),
 		uiSpec(),
 		changesSpec(cp),
-		undoSpec(cp),
+		withChangeNotice(undoSpec(cp), changes, undoPaths(cp)),
 	}
 }
