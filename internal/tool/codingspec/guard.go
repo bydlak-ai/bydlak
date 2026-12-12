@@ -145,7 +145,7 @@ func (g *pathGuard) matcherAbove(dir string) *blockMatcher {
 func (m *blockMatcher) pushDir(dir string, names []string) bool {
 	var f *blockFrame
 	for n, name := range codeintel.BlockFiles {
-		if names != nil && !slices.Contains(names, name) {
+		if names != nil && !slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, name) }) {
 			continue
 		}
 		rules := ignorefile.Load(dir, []string{name})

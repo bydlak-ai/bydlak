@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/michalbe/bydlak/internal/codeintel"
 )
@@ -94,11 +95,18 @@ func walkTree(ctx context.Context, g *pathGuard, root string, fn func(abs, rel s
 // file.
 func hasBlockFile(ents []os.DirEntry) bool {
 	for _, e := range ents {
-		if !e.IsDir() && slices.Contains(codeintel.BlockFiles, e.Name()) {
+		if !e.IsDir() && isBlockFileName(e.Name()) {
 			return true
 		}
 	}
 	return false
+}
+
+// isBlockFileName reports whether name is an agent-ignore file name. Case is
+// ignored: on a case-insensitive volume (the macOS default) `.CursorIgnore`
+// is the same file as `.cursorignore`, and the policy reads it as such.
+func isBlockFileName(name string) bool {
+	return slices.ContainsFunc(codeintel.BlockFiles, func(b string) bool { return strings.EqualFold(b, name) })
 }
 
 func entryNames(ents []os.DirEntry) []string {
