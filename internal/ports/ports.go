@@ -183,6 +183,68 @@ type ApprovalPolicy interface {
 	Requires(call core.ToolCall) (reason string, required bool)
 }
 
+// ApprovalDecision is the outcome of a context-aware approval check.
+type ApprovalDecision int
+
+const (
+	// ApprovalAllow runs the call unattended.
+	ApprovalAllow ApprovalDecision = iota
+	// ApprovalAsk pauses the turn on an ApprovalRequest until a human answers.
+	ApprovalAsk
+	// ApprovalDeny refuses the call at once: the engine records an error
+	// result carrying the verdict's reason and never emits an ApprovalRequest.
+	ApprovalDeny
+)
+
+// ApprovalVerdict is a decision plus the reason shown to the user (ask) or
+// returned to the agent as the tool result (deny).
+type ApprovalVerdict struct {
+	Decision ApprovalDecision
+	Reason   string
+}
+
+// ContextApprovalPolicy is an OPTIONAL ApprovalPolicy capability: a decision
+// that sees the call's context (who can answer, see HumanApproverPresent) and
+// may deny outright instead of asking. The engine prefers Decide when a policy
+// implements it; Requires stays the answer for callers without a context.
+type ContextApprovalPolicy interface {
+	ApprovalPolicy
+	Decide(ctx context.Context, call core.ToolCall) ApprovalVerdict
+}
+
+// DecideApproval is the single home for a call's approval verdict: a nil
+// policy allows everything, a ContextApprovalPolicy decides for itself, and a
+// plain policy's "required" means ask.
+func DecideApproval(ctx context.Context, p ApprovalPolicy, call core.ToolCall) ApprovalVerdict {
+	if p == nil {
+		return ApprovalVerdict{}
+	}
+	if cp, ok := p.(ContextApprovalPolicy); ok {
+		return cp.Decide(ctx, call)
+	}
+	if reason, required := p.Requires(call); required {
+		return ApprovalVerdict{Decision: ApprovalAsk, Reason: reason}
+	}
+	return ApprovalVerdict{}
+}
+
+type humanApproverKey struct{}
+
+// WithHumanApprover records on ctx whether a human can answer an approval
+// request for the session this call belongs to. The engine sets it on every
+// tool dispatch from the session's door declaration, so a nested session (a
+// delegated child on its own engine) overrides its parent's value.
+func WithHumanApprover(ctx context.Context, present bool) context.Context {
+	return context.WithValue(ctx, humanApproverKey{}, present)
+}
+
+// HumanApproverPresent reports whether ctx declares that a human can answer
+// approvals. A context that declares nothing cannot (fail closed).
+func HumanApproverPresent(ctx context.Context) bool {
+	v, _ := ctx.Value(humanApproverKey{}).(bool)
+	return v
+}
+
 // Observer receives every KernelEvent the engine emits, for structured logging,
 // metrics, and traces — the operational plane that sits beside the domain event
 // log (ADR-0017). A nil Observer disables observation. Correlation (session,
