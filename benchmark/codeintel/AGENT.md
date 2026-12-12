@@ -150,6 +150,21 @@ Each run directory holds:
 
 Do not publish `home/` or `proxy/token`.
 
+### A pilot (many runs, one total cap)
+
+```sh
+set -a; source benchmark/codeintel/.env; set +a   # gitignored; key read by the proxies only
+python3 benchmark/codeintel/harbor/pilot.py run --source swe-rebench --split benchmark/codeintel/splits/agent-v1.json \
+  --limit 40 --version vX.Y.Z --upstream "$CODEINTEL_OPENAI_UPSTREAM" \
+  --cap-total-usd "$CODEINTEL_CAP_TOTAL_USD" --jobs 3 --out RUNS
+```
+
+- Tasks are the split's dev tasks in seeded order, so a smaller pilot is a prefix of a larger one.
+- The queue is task-major, with each task's arm order shuffled by seed: a pilot stopped early still leaves whole, paired tasks.
+- A run starts only while spent + (running + 1) x the per-run cap stays within the total cap.
+- Each run works on its own copy of the task checkout. Its diff is saved as `patch.diff` for grading later with the dataset's own harness; the copy is then removed.
+- Rerunning the same command resumes: runs with a `run.json` are skipped. `pilot.jsonl` logs every start and end.
+
 ### Harbor
 
 `BydlakInstalledAgent` (in `harbor/bydlak_agent.py`) implements Harbor's `BaseInstalledAgent`:
