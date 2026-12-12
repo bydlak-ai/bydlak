@@ -57,9 +57,10 @@ func (s *Server) resolveFile(p string) (string, os.FileInfo, error) {
 
 // guardFile refuses a path that agent-ignore files block (ADR-0043), with the
 // tools' own "excluded by" message: a panel must not show what the agent's
-// read refuses. It writes the 403 and reports false when blocked.
-func (s *Server) guardFile(w http.ResponseWriter, display, abs string) bool {
-	if err := codingspec.AgentIgnoreCheck(s.Root)(display, abs); err != nil {
+// read refuses. It writes the 403 and reports false when blocked. check is
+// codingspec.AgentIgnoreCheck(s.Root), resolved once per request.
+func guardFile(w http.ResponseWriter, check func(display, abs string) error, display, abs string) bool {
+	if err := check(display, abs); err != nil {
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return false
 	}
@@ -79,7 +80,8 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusNotFound)
 		return
 	}
-	if !s.guardFile(w, p, abs) {
+	check := codingspec.AgentIgnoreCheck(s.Root)
+	if !guardFile(w, check, p, abs) {
 		return
 	}
 	out := map[string]any{
@@ -93,7 +95,7 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 		// for a browser tab exactly as for a file. Content is the listing.
 		out["dir"] = true
 		if r.URL.Query().Get("stat") == "" {
-			entries, truncated, err := listDir(abs, s.blocked)
+			entries, truncated, err := listDir(abs, func(p string) bool { return check(p, p) != nil })
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -123,11 +125,6 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, out)
-}
-
-// blocked reports whether agent-ignore files block abs.
-func (s *Server) blocked(abs string) bool {
-	return codingspec.AgentIgnoreCheck(s.Root)(abs, abs) != nil
 }
 
 // dirEntryJSON is one row of a directory listing.
@@ -233,7 +230,7 @@ func (s *Server) handleRaw(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !s.guardFile(w, r.PathValue("path"), abs) {
+	if !guardFile(w, codingspec.AgentIgnoreCheck(s.Root), r.PathValue("path"), abs) {
 		return
 	}
 	// Artifacts change underfoot (the agent re-writes an open canvas); the
