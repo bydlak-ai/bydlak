@@ -26,8 +26,9 @@ const findDefaultLimit = 1000
 // none of ripgrep's regex machinery, so find is self-contained while grep
 // keeps its rg requirement.
 func findSpec(root string) tool.Spec {
+	g := guardFor(root)
 	spec := tool.NewSpec("find",
-		fmt.Sprintf("Search for files by glob pattern. Returns matching file paths relative to the search directory. Respects .gitignore. Output is truncated to %d results or %dKB (whichever is hit first).", findDefaultLimit, DefaultMaxBytes/1024),
+		fmt.Sprintf("Search for files by glob pattern. Returns matching file paths relative to the search directory. Respects .gitignore and skips paths excluded by agent-ignore files (.agentignore, .cursorignore, ...). Output is truncated to %d results or %dKB (whichever is hit first).", findDefaultLimit, DefaultMaxBytes/1024),
 		true,
 		func(ctx context.Context, a FindArgs) (string, error) {
 			searchPath, err := tool.Resolve(root, a.Path)
@@ -37,6 +38,9 @@ func findSpec(root string) tool.Spec {
 			info, err := os.Stat(searchPath)
 			if err != nil {
 				return "", fmt.Errorf("Path not found: %s", a.Path)
+			}
+			if err := g.check(a.Path, searchPath); err != nil {
+				return "", err
 			}
 			if !info.IsDir() {
 				return "", fmt.Errorf("Not a directory: %s", a.Path)
@@ -62,7 +66,7 @@ func findSpec(root string) tool.Spec {
 				return "", fmt.Errorf("Invalid glob pattern: %s", a.Pattern)
 			}
 
-			rel, limitReached, err := findWalk(ctx, searchPath, pattern, fullPath, limit)
+			rel, limitReached, err := findWalk(ctx, g, searchPath, pattern, fullPath, limit)
 			if err != nil {
 				return "", err
 			}
@@ -95,7 +99,7 @@ func findSpec(root string) tool.Spec {
 // pattern over the shared gitignore-aware walk, returning slash-separated
 // relative matches (directories suffixed "/") in sorted order up to limit.
 // An all-lowercase pattern matches case-insensitively (fd-style smart case).
-func findWalk(ctx context.Context, searchPath, pattern string, fullPath bool, limit int) ([]string, bool, error) {
+func findWalk(ctx context.Context, g *pathGuard, searchPath, pattern string, fullPath bool, limit int) ([]string, bool, error) {
 	caseFold := pattern == strings.ToLower(pattern)
 	match := func(s string) bool {
 		if caseFold {
@@ -105,7 +109,7 @@ func findWalk(ctx context.Context, searchPath, pattern string, fullPath bool, li
 	}
 
 	var results []string
-	err := walkTree(ctx, searchPath, func(_, rel string, isDir bool) error {
+	err := walkTree(ctx, g, searchPath, func(_, rel string, isDir bool) error {
 		target := rel
 		if !fullPath {
 			target = path.Base(rel)

@@ -125,7 +125,21 @@ func (c *checkpointer) restore(ctx context.Context, a UndoArgs) (string, error) 
 	}
 	var plan strings.Builder
 	conflicts := false
+	// Undo never writes into a path an agent-ignore file blocks (ADR-0043):
+	// such an entry is refused and left in the journal, and the rest of the
+	// plan proceeds. It can only exist when the ignore file appeared after
+	// the write, because write and edit refuse blocked paths.
+	excluded := map[string]error{}
 	for _, path := range paths {
+		if err := c.guard.check(path, path); err != nil {
+			excluded[path] = err
+		}
+	}
+	for _, path := range paths {
+		if err, ok := excluded[path]; ok {
+			fmt.Fprintf(&plan, "skip %q: %v; undo will not restore it\n", path, err)
+			continue
+		}
 		e := j.entries[path]
 		err := c.checkUndoPath(ctx, repo, path, e, false)
 		action := "restore previous bytes"
@@ -145,6 +159,9 @@ func (c *checkpointer) restore(ctx context.Context, a UndoArgs) (string, error) 
 		return plan.String() + "Apply token: " + token, nil
 	}
 	for _, path := range paths {
+		if _, ok := excluded[path]; ok {
+			continue
+		}
 		e := j.entries[path]
 		err = c.checkUndoPath(ctx, repo, path, e, true)
 		if err != nil {

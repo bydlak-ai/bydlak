@@ -28,6 +28,8 @@ import (
 // destroy. The snapshot is for comparison; only separately attributed file
 // mutations may be reversed by undo.
 type checkpointer struct {
+	// guard keeps undo from restoring into paths agent-ignore files block.
+	guard   *pathGuard
 	journal map[string]*undoJournal
 	root    string
 	mu      sync.Mutex
@@ -35,7 +37,7 @@ type checkpointer struct {
 }
 
 func newCheckpointer(root string) *checkpointer {
-	return &checkpointer{root: root, turns: map[string]int64{}, journal: map[string]*undoJournal{}}
+	return &checkpointer{guard: guardFor(root), root: root, turns: map[string]int64{}, journal: map[string]*undoJournal{}}
 }
 
 // gitIdentity lets commit-tree succeed even when the repo has no user.name/email
