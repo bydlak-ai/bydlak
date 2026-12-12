@@ -547,6 +547,16 @@ func TestCodeIntelCommandsInHelp(t *testing.T) {
 	if err := dispatch([]string{"search"}); err == nil || !strings.Contains(err.Error(), "missing query") {
 		t.Fatalf("bare search: %v", err)
 	}
+	for _, flagArg := range []string{"--help", "-h"} {
+		help.Reset()
+		if err := runIndex(t.Context(), &help, t.TempDir(), t.TempDir(), []string{flagArg}); err != nil || !strings.Contains(help.String(), indexSyntax) {
+			t.Fatalf("index %s: %q %v", flagArg, help.String(), err)
+		}
+		help.Reset()
+		if err := runMCP(t.Context(), t.TempDir(), strings.NewReader(""), &help, []string{flagArg}); err != nil || !strings.Contains(help.String(), mcpSyntax) {
+			t.Fatalf("mcp %s: %q %v", flagArg, help.String(), err)
+		}
+	}
 }
 
 func TestParseInterspersed(t *testing.T) {
