@@ -278,6 +278,9 @@ button.shell-focus { cursor: pointer; }
 .index-panel-button:disabled { opacity: 0.45; cursor: default; }
 .index-progress { height: 3px; border-radius: 2px; background: var(--color-line); overflow: hidden; }
 .index-progress > span { display: block; height: 100%; background: var(--color-accent); transition: width 0.4s; }
+.index-failure { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.index-failure a { text-decoration: underline; }
+.index-report { margin: 0; max-height: 12rem; width: 100%; overflow: auto; white-space: pre-wrap; font-size: 11px; color: var(--color-faint); }
 .index-facts { display: grid; grid-template-columns: 1fr; gap: 2px; margin: 0; }
 .index-facts > div { display: flex; gap: 8px; min-width: 0; }
 .index-facts dt { flex: 0 0 120px; color: var(--color-faint); }

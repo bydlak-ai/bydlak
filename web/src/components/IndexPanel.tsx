@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Loader2, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { Copy, Loader2, RotateCcw, Search, Trash2, X } from "lucide-react";
 
 import {
-  chipView, indexPercent, languageList, nextPollDelay, pollDelay, pollIndexStatus, purgeIndex, restartIndex, sameStatus, searchIndex,
+  ISSUE_URL, chipView, indexPercent, languageList, nextPollDelay, pollDelay, pollIndexStatus, purgeIndex, restartIndex, sameStatus, searchIndex,
   whyText,
   type IndexSearch, type IndexStatus,
 } from "@/lib/codeintel";
@@ -166,6 +166,7 @@ export function IndexPanel({ status, onStatus, onClose, onOpenFile }: {
       <dl className="index-facts">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd title={v}>{v}</dd></div>)}
       </dl>
+      {status.state === "failed" && status.report && <FailureReport report={status.report} />}
       <form className="index-search" onSubmit={search}>
         <Search size={13} aria-hidden="true" />
         <input ref={input} type="search" aria-label="Search the code index" placeholder={canRun ? "Search code (same ranking as the agent)" : "Indexing is off"}
@@ -175,6 +176,26 @@ export function IndexPanel({ status, onStatus, onClose, onOpenFile }: {
       {error && <p role="alert" className="text-red">{error}</p>}
       {result && <SearchResults result={result} onOpenFile={onOpenFile} />}
     </section>
+  );
+}
+
+/** A failed index: asks the user to open an issue with the report. */
+function FailureReport({ report }: { report: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(report).then(() => setCopied(true), () => setCopied(false));
+  };
+  return (
+    <div className="index-failure" role="alert">
+      <p>
+        Please <a href={ISSUE_URL} target="_blank" rel="noreferrer">open an issue</a> and paste the report below.
+        Paths and names are removed from it; check it before sending.
+      </p>
+      <pre className="index-report">{report}</pre>
+      <button type="button" className="index-panel-button" onClick={copy}>
+        <Copy size={13} /> {copied ? "Copied" : "Copy report"}
+      </button>
+    </div>
   );
 }
 
