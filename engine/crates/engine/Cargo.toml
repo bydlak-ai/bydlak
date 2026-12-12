@@ -1,0 +1,17 @@
+[package]
+name = "bydlak-engine"
+version = "0.1.0"
+description = "Code intelligence engine for Bydlak, spoken to over MCP on stdio"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "bydlak-engine"
+path = "src/main.rs"
+
+# No networking crates, ever (R2). U3's dependency audit checks this.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

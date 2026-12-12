@@ -53,3 +53,6 @@ node_modules/
 __pycache__/
 # Legacy pre-cutover arbos executable; not part of Bydlak
 /arbos
+
+# Rust engine build output
+/engine/target/
