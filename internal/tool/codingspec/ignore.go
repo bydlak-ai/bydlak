@@ -11,24 +11,6 @@ import (
 // names none: grep and find honour .gitignore only.
 var gitignoreNames = []string{".gitignore"}
 
-// ignoreRule is one parsed .gitignore line, as the shared ignorefile parser
-// produces it, reduced to the fields that decide matching.
-type ignoreRule struct {
-	pattern  string
-	negate   bool
-	dirOnly  bool // trailing '/': only matches directories
-	anchored bool // non-trailing '/': matched relative to the .gitignore's dir
-}
-
-// parseIgnoreRules parses .gitignore content with ignorefile.Parse.
-func parseIgnoreRules(data []byte) []ignoreRule {
-	var rules []ignoreRule
-	for _, r := range ignorefile.Parse(data) {
-		rules = append(rules, ignoreRule{pattern: r.Pattern, negate: r.Negate, dirOnly: r.DirOnly, anchored: r.Anchored})
-	}
-	return rules
-}
-
 type ignoreScope struct {
 	dir   string // absolute directory containing the ignore files
 	rules []ignorefile.Rule

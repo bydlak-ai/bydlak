@@ -9,28 +9,9 @@ import (
 	"testing"
 )
 
-// Characterization tests for the .gitignore parser, ignoreMatcher and
-// walkTree: they pin today's semantics, including the gaps, so a later
-// replacement can be checked against them.
-
-func TestParseIgnoreRules(t *testing.T) {
-	data := "# comment\n\n*.log  \r\n!keep.log\nbuild/\n/root-only\ndoc/frotz\n\\#hash\n\\!bang\n/\n!\nlogs/**/debug\n"
-	got := parseIgnoreRules([]byte(data))
-	want := []ignoreRule{
-		{pattern: "*.log"}, // trailing spaces and CR trimmed
-		{pattern: "keep.log", negate: true},
-		{pattern: "build", dirOnly: true},
-		{pattern: "root-only", anchored: true},
-		{pattern: "doc/frotz", anchored: true},
-		{pattern: "#hash"},
-		{pattern: "!bang"},
-		// "/" and "!" reduce to empty patterns and are dropped.
-		{pattern: "logs/**/debug", anchored: true},
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("parseIgnoreRules:\n got %+v\nwant %+v", got, want)
-	}
-}
+// Characterization tests for ignoreMatcher and walkTree: they pin today's
+// semantics, including the gaps, so a later replacement can be checked
+// against them.
 
 func TestIgnoreMatcherScopes(t *testing.T) {
 	root := t.TempDir()
