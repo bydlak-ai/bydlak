@@ -4,7 +4,7 @@ import { fetchHostSettings, saveHostSettings, type HostSettings, type JuiceLevel
 const MIRROR_KEY = "bydlak.motion";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 
-type EditableSettings = Pick<HostSettings, "focus" | "juice" | "default_model" | "subagent_model">;
+type EditableSettings = Pick<HostSettings, "focus" | "juice" | "default_model" | "subagent_model" | "code_intel">;
 
 function motionFrom(saved: Pick<HostSettings, "focus" | "juice"> | null) {
   return {
@@ -67,7 +67,11 @@ export async function updateHostSettings(patch: EditableSettings): Promise<void>
   apply({ host: optimistic, ...motionFrom(optimistic), saving: true, saveError: false });
   try {
     // Base a whole-object PUT on current host settings, not a stale panel snapshot.
-    const next = { ...await fetchHostSettings(), ...patch };
+    const fresh = await fetchHostSettings();
+    const next = { ...fresh, ...patch };
+    // code_intel is one object of independent switches: a patch to one of
+    // them keeps the others as saved.
+    if (patch.code_intel) next.code_intel = { ...fresh.code_intel, ...patch.code_intel };
     await saveHostSettings(next);
     acceptHost(next);
   } catch {

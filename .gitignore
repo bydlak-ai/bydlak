@@ -53,3 +53,12 @@ node_modules/
 __pycache__/
 # Legacy pre-cutover arbos executable; not part of Bydlak
 /arbos
+
+# Rust engine build output
+/engine/target/
+# Model weights scripts/fetch-models.sh downloads (pinned in engine/models.lock)
+/engine/models/
+# Engine blob that `-tags codeintel` embeds (scripts/build-engine.sh fills it)
+/internal/codeintel/blob/
+# Code-intelligence evaluation downloads, corpora and runs (never committed)
+/benchmark/codeintel/.cache/

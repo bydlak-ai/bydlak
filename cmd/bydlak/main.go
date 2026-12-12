@@ -141,6 +141,10 @@ func assemble(cfg piwire.Config, dbPath string, approve, quiet bool) (*piwire.Ho
 	return host, store, cleanup, nil
 }
 
+// stdinCanApprove reports whether the one-shot door has a human to answer
+// approval requests. A variable so tests can stand in for a terminal.
+var stdinCanApprove = func() bool { return term.IsTerminal(os.Stdin.Fd()) }
+
 func oneShot(ctx context.Context, eng *engine.Engine, store *sqlite.Store, cfg piwire.Config, task, session string, approve, once bool) error {
 	id := piwire.NewSessionID()
 	if session != "" {
@@ -149,6 +153,12 @@ func oneShot(ctx context.Context, eng *engine.Engine, store *sqlite.Store, cfg p
 	conv, err := eng.StartSession(ctx, id)
 	if err != nil {
 		return err
+	}
+	// Approval requests are answered by reading a stdin line, so only a TTY
+	// on stdin has a developer who can answer; a piped or scripted run is
+	// denied ignore-file changes at once instead of waiting (KTD10).
+	if stdinCanApprove() {
+		conv.DeclareHumanApprover()
 	}
 	// Keep the session open for follow-ups when a human is on the other end;
 	// -once or piped stdio means a single turn.

@@ -1,0 +1,16 @@
+{
+  "_comment": "Candidate evaluation repos from the code-intelligence plan (Planning Contract, Assumptions), each pinned to a commit. STATUS: PENDING MAINTAINER REVIEW. The maintainer reviews this list before any evaluation run (plan: Dependencies / Assumptions); until then the commits are the default-branch heads resolved on 2026-12-12 and nothing here is final. The git-history miner (mine/mine.py) mines each repo's history up to `commit`. `split` says how its mined tasks are split (splits/split.py): `per-task` is 70% dev / 30% held out by task-id hash; `heldout-repo` holds out the whole repo to measure generalization (two repos, per the plan).",
+  "review": {"status": "pending", "reviewed_by": null, "reviewed_at": null},
+  "repos": [
+    {"name": "excalidraw", "url": "https://github.com/excalidraw/excalidraw.git", "commit": "a0351b808cc3c41286da8f0f0cc5e746dc7cccca", "branch": "master", "language": "typescript", "slices": [], "split": "heldout-repo"},
+    {"name": "cal.com", "url": "https://github.com/calcom/cal.com.git", "commit": "ae027bb70e694e2d2c44569f398d6cbcee0389b1", "branch": "main", "language": "typescript", "slices": [], "split": "per-task"},
+    {"name": "django", "url": "https://github.com/django/django.git", "commit": "56b3b1bf02099ec86c6a4ef7ed17dd674689cedd", "branch": "main", "language": "python", "slices": [], "split": "per-task"},
+    {"name": "kafka", "url": "https://github.com/apache/kafka.git", "commit": "023ef1077c35a4aa5998411ebf6652866b1b71e5", "branch": "trunk", "language": "java", "slices": [], "split": "heldout-repo"},
+    {"name": "grpc", "url": "https://github.com/grpc/grpc.git", "commit": "a66f308f0be41af5a918cf8af24d31d46b2c12ef", "branch": "master", "language": "cpp", "slices": [], "split": "per-task"},
+    {"name": "aspnetcore", "url": "https://github.com/dotnet/aspnetcore.git", "commit": "c2c8d7615cf097b5d4debcb4f63c4321aa2ed9ab", "branch": "main", "language": "csharp", "slices": ["csharp"], "split": "per-task"},
+    {"name": "kubernetes", "url": "https://github.com/kubernetes/kubernetes.git", "commit": "b63bb470f728d1215ebf2aa9c11c91ca3cdcd210", "branch": "master", "language": "go", "slices": [], "split": "per-task"},
+    {"name": "bydlak", "url": "https://github.com/michalbe/arbos.git", "commit": "35bcdf90181afe9effc880b598dcd5002ef25ff4", "branch": "feat/code-intelligence", "language": "go", "slices": ["bydlak"], "split": "per-task", "local": "."},
+    {"name": "rust-analyzer", "url": "https://github.com/rust-lang/rust-analyzer.git", "commit": "271bcc0ad9d89541511fbd9288e8a613b53bafc5", "branch": "master", "language": "rust", "slices": [], "split": "per-task"},
+    {"name": "terraform-provider-aws", "url": "https://github.com/hashicorp/terraform-provider-aws.git", "commit": "8c8a7847a9933478479cd990325d6cf55f8ad6f7", "branch": "main", "language": "hcl", "slices": ["config"], "split": "per-task"}
+  ]
+}

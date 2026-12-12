@@ -1,0 +1,16 @@
+type Item {
+  id: ID!
+  name: String!
+  count: Int!
+}
+
+type Query {
+  items(first: Int): [Item!]!
+  item(id: ID!): Item
+}
+
+query GetItem($id: ID!) {
+  item(id: $id) {
+    name
+  }
+}

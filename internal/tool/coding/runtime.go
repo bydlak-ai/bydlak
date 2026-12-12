@@ -21,8 +21,11 @@ func NewRuntime(root string) (*tool.Registry, error) {
 	return registry(codingspec.Specs(root))
 }
 
-func NewInspectRuntime(root string) (*tool.Registry, error) {
-	return registry(codingspec.InspectSpecs(root))
+// NewRuntimeWith is NewRuntime with a change notifier for the code index:
+// write, edit, undo and bash tell it what they changed (KTD15). A nil
+// notifier is NewRuntime.
+func NewRuntimeWith(root string, changes codingspec.ChangeNotifier) (*tool.Registry, error) {
+	return registry(codingspec.SpecsWith(root, changes))
 }
 
 func registry(specs []tool.Spec) (*tool.Registry, error) {

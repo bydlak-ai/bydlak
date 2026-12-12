@@ -1,6 +1,6 @@
 GO ?= go
 
-.PHONY: build install web test vet lint run tidy generate generate-check release e2e-live e2e-fake
+.PHONY: build install engine web test vet lint run tidy generate generate-check release e2e-live e2e-fake
 
 # Rebuild the embedded web UI. web/dist is committed (go:embed bakes it into the
 # binary, and `go install @main` has no Node), so run this before committing any
@@ -11,10 +11,24 @@ web:
 build:
 	$(GO) build ./...
 
+# engine builds the code intelligence engine for this machine into the
+# gitignored internal/codeintel/blob/, which `-tags codeintel` embeds (KTD2).
+# It first fetches the pinned model weights the engine embeds (KTD3); that is
+# a no-op once engine/models/ matches engine/models.lock.
+engine:
+	./scripts/fetch-models.sh
+	GO=$(GO) ./scripts/build-engine.sh $$($(GO) env GOOS) $$($(GO) env GOARCH)
+
 # install ships the embedded UI, so rebuild it first — the installed binary is
-# only as fresh as web/dist.
+# only as fresh as web/dist. With cargo on PATH it also embeds the engine;
+# without it the binary installs with code intelligence off.
 install: web
-	$(GO) install ./cmd/bydlak
+	@if command -v cargo >/dev/null 2>&1; then \
+		$(MAKE) engine && $(GO) install -tags codeintel ./cmd/bydlak; \
+	else \
+		echo "warning: cargo not found; installing without the code intelligence engine" >&2; \
+		$(GO) install ./cmd/bydlak; \
+	fi
 	@echo "Installed to $$($(GO) env GOPATH)/bin/bydlak"
 	@echo "Run: export OPENROUTER_API_KEY=sk-or-... && bydlak"
 

@@ -1,0 +1,15 @@
+# Harbor service configuration.
+
+[server]
+port = 8080
+read_timeout = "15s"
+write_timeout = "15s"
+
+[database]
+url = "postgres://harbor@localhost:5432/harbor?sslmode=disable"
+max_open_conns = 20
+
+[logging]
+# One of debug, info, warn, error. HARBOR_LOG_LEVEL overrides it.
+log_level = "info"
+format = "json"

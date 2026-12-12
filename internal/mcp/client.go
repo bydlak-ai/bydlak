@@ -130,10 +130,28 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 			return nil, fmt.Errorf("mcp %s: connection closed", method)
 		}
 		if resp.Error != nil {
-			return nil, fmt.Errorf("mcp %s: %s", method, resp.Error.Message)
+			return nil, &RPCError{Method: method, Code: resp.Error.Code, Message: resp.Error.Message}
 		}
 		return resp.Result, nil
 	}
+}
+
+// RPCError is a JSON-RPC error response from the server. Any other error from
+// a call is a transport failure: the connection closed, a write failed or the
+// context ended.
+type RPCError struct {
+	Method  string
+	Code    int
+	Message string
+}
+
+func (e *RPCError) Error() string { return fmt.Sprintf("mcp %s: %s", e.Method, e.Message) }
+
+// Request sends a JSON-RPC request for any method and returns its raw result,
+// for servers with methods beyond the MCP tool surface (the code intelligence
+// engine's bydlak/* lifecycle methods). A server error is an *RPCError.
+func (c *Client) Request(ctx context.Context, method string, params any) (json.RawMessage, error) {
+	return c.call(ctx, method, params)
 }
 
 func (c *Client) notify(method string) error {
@@ -169,13 +187,28 @@ func (c *Client) ListTools(ctx context.Context) ([]Tool, error) {
 
 // CallTool invokes a tool and returns its joined text content and error flag.
 func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage) (string, bool, error) {
+	res, err := c.CallToolResult(ctx, name, args)
+	return res.Text, res.IsError, err
+}
+
+// ToolResult is one tools/call result: the joined text content, the error
+// flag and the result's _meta object, verbatim (nil when absent).
+type ToolResult struct {
+	Text    string
+	IsError bool
+	Meta    json.RawMessage
+}
+
+// CallToolResult is CallTool keeping the result's _meta, which carries data
+// for the host rather than the model.
+func (c *Client) CallToolResult(ctx context.Context, name string, args json.RawMessage) (ToolResult, error) {
 	raw, err := c.call(ctx, "tools/call", toolsCallParams{Name: name, Arguments: args})
 	if err != nil {
-		return "", false, err
+		return ToolResult{}, err
 	}
 	var res toolsCallResult
 	if err := json.Unmarshal(raw, &res); err != nil {
-		return "", false, err
+		return ToolResult{}, err
 	}
 	var b strings.Builder
 	for _, blk := range res.Content {
@@ -183,7 +216,7 @@ func (c *Client) CallTool(ctx context.Context, name string, args json.RawMessage
 			b.WriteString(blk.Text)
 		}
 	}
-	return b.String(), res.IsError, nil
+	return ToolResult{Text: b.String(), IsError: res.IsError, Meta: res.Meta}, nil
 }
 
 // Runtime exposes the server's tools as a ports.ToolRuntime, prefixing names

@@ -3,82 +3,37 @@ package codingspec
 import (
 	"os"
 	"path/filepath"
-	"strings"
+
+	"github.com/michalbe/bydlak/internal/ignorefile"
 )
 
-// ignoreRule is one parsed .gitignore line.
-type ignoreRule struct {
-	pattern  string
-	negate   bool
-	dirOnly  bool // trailing '/': only matches directories
-	anchored bool // non-trailing '/': matched relative to the .gitignore's dir
-}
-
-// matches reports whether the rule applies to rel, a slash-separated path
-// relative to the directory holding the rule's .gitignore.
-func (r ignoreRule) matches(rel string, isDir bool) bool {
-	if r.dirOnly && !isDir {
-		return false
-	}
-	p := r.pattern
-	if !r.anchored {
-		p = "**/" + p
-	}
-	return matchGlob(p, rel)
-}
-
-// parseIgnoreRules parses .gitignore content. Unsupported edge: backslash-
-// escaped trailing spaces (escaped leading '#' and '!' are handled).
-func parseIgnoreRules(data []byte) []ignoreRule {
-	var rules []ignoreRule
-	for _, raw := range strings.Split(string(data), "\n") {
-		line := strings.TrimRight(strings.TrimSuffix(raw, "\r"), " ")
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		var r ignoreRule
-		if strings.HasPrefix(line, "!") {
-			r.negate = true
-			line = line[1:]
-		}
-		line = strings.TrimPrefix(line, `\`)
-		if strings.HasSuffix(line, "/") {
-			r.dirOnly = true
-			line = strings.TrimSuffix(line, "/")
-		}
-		if strings.Contains(line, "/") {
-			r.anchored = true
-			line = strings.TrimPrefix(line, "/")
-		}
-		if line == "" {
-			continue
-		}
-		r.pattern = line
-		rules = append(rules, r)
-	}
-	return rules
-}
+// gitignoreNames is the ignore file list the walk uses when an ignoreMatcher
+// names none: grep and find honour .gitignore only.
+var gitignoreNames = []string{".gitignore"}
 
 type ignoreScope struct {
-	dir   string // absolute directory containing the .gitignore
-	rules []ignoreRule
+	dir   string // absolute directory containing the ignore files
+	rules []ignorefile.Rule
 }
 
-// ignoreMatcher is a stack of .gitignore scopes maintained during a DFS,
+// ignoreMatcher is a stack of ignore-file scopes maintained during a DFS,
 // outermost first. Pruning ignored directories at walk time gives git's
 // "cannot re-include inside an excluded directory" semantics for free.
 type ignoreMatcher struct {
+	// names lists the ignore files read in each directory, in increasing
+	// precedence. Nil means .gitignore only.
+	names  []string
 	scopes []ignoreScope
 }
 
-// push loads dir/.gitignore if present and returns whether a scope was pushed
-// (callers pop only when it was).
+// push loads dir's ignore files if present and returns whether a scope was
+// pushed (callers pop only when it was).
 func (m *ignoreMatcher) push(dir string) bool {
-	data, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
-	if err != nil {
-		return false
+	names := m.names
+	if names == nil {
+		names = gitignoreNames
 	}
-	rules := parseIgnoreRules(data)
+	rules := ignorefile.Load(dir, names)
 	if len(rules) == 0 {
 		return false
 	}
@@ -96,21 +51,14 @@ func (m *ignoreMatcher) pop() {
 func (m *ignoreMatcher) ignored(abs string, isDir bool) bool {
 	excluded := false
 	for _, s := range m.scopes {
-		rel, err := filepath.Rel(s.dir, abs)
-		if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
-			continue
-		}
-		rel = filepath.ToSlash(rel)
-		for _, r := range s.rules {
-			if r.matches(rel, isDir) {
-				excluded = !r.negate
-			}
+		if r, ok := ignorefile.LastMatch(s.dir, s.rules, abs, isDir); ok {
+			excluded = !r.Negate
 		}
 	}
 	return excluded
 }
 
-// loadAncestorIgnores pushes .gitignore scopes from the enclosing git repo
+// loadAncestorIgnores pushes ignore-file scopes from the enclosing git repo
 // root down to searchPath's parent, so searching a subtree still honors rules
 // defined above it. Outside a git repo no ancestor scopes apply.
 func loadAncestorIgnores(m *ignoreMatcher, searchPath string) {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -58,8 +59,9 @@ type grepMatch struct {
 // huge trees) and falls back to a native regexp scan over the shared
 // gitignore walker, so a machine without rg still has a working grep.
 func grepSpec(root string, nativeOnly bool) tool.Spec {
+	g := guardFor(root)
 	spec := tool.NewSpec("grep",
-		fmt.Sprintf("Search file contents for a pattern. Returns matching lines with file paths and line numbers. Respects .gitignore. Output is truncated to %d matches or %dKB (whichever is hit first). Long lines are truncated to %d chars.", grepDefaultLimit, DefaultMaxBytes/1024, GrepMaxLineLength),
+		fmt.Sprintf("Search file contents for a pattern. Returns matching lines with file paths and line numbers. Respects .gitignore and skips paths excluded by agent-ignore files (.agentignore, .cursorignore, ...). Output is truncated to %d matches or %dKB (whichever is hit first). Long lines are truncated to %d chars.", grepDefaultLimit, DefaultMaxBytes/1024, GrepMaxLineLength),
 		true,
 		func(ctx context.Context, a GrepArgs) (string, error) {
 			searchPath, err := tool.Resolve(root, a.Path)
@@ -70,6 +72,9 @@ func grepSpec(root string, nativeOnly bool) tool.Spec {
 			if err != nil {
 				return "", fmt.Errorf("Path not found: %s", a.Path)
 			}
+			if err := g.check(a.Path, searchPath); err != nil {
+				return "", err
+			}
 			isDir := info.IsDir()
 			limit := a.Limit
 			if limit <= 0 {
@@ -79,9 +84,9 @@ func grepSpec(root string, nativeOnly bool) tool.Spec {
 			var matches []grepMatch
 			var matchLimitReached bool
 			if rgPath, lookErr := exec.LookPath("rg"); !nativeOnly && lookErr == nil {
-				matches, matchLimitReached, err = grepRg(ctx, rgPath, a, searchPath, limit)
+				matches, matchLimitReached, err = grepRg(ctx, g, rgPath, a, searchPath, limit)
 			} else {
-				matches, matchLimitReached, err = grepNative(ctx, a, searchPath, isDir, limit)
+				matches, matchLimitReached, err = grepNative(ctx, g, a, searchPath, isDir, limit)
 			}
 			if err != nil {
 				return "", err
@@ -179,8 +184,9 @@ func grepSpec(root string, nativeOnly bool) tool.Spec {
 
 // grepRg runs ripgrep with --json, collecting matches with an early stop at
 // limit. rg exits 0 (matches), 1 (no matches), 2 (error); only a genuine
-// error with no matches collected is fatal.
-func grepRg(ctx context.Context, rgPath string, a GrepArgs, searchPath string, limit int) ([]grepMatch, bool, error) {
+// error with no matches collected is fatal. rg cannot load nested custom
+// ignore files, so its matches are post-filtered through g (KTD9).
+func grepRg(ctx context.Context, g *pathGuard, rgPath string, a GrepArgs, searchPath string, limit int) ([]grepMatch, bool, error) {
 	args := []string{"--json", "--line-number", "--color=never", "--hidden"}
 	if a.IgnoreCase {
 		args = append(args, "--ignore-case")
@@ -206,25 +212,9 @@ func grepRg(ctx context.Context, rgPath string, a GrepArgs, searchPath string, l
 		return nil, false, err
 	}
 
-	var matches []grepMatch
-	limitReached := false
-	sc := bufio.NewScanner(stdout)
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		line := sc.Bytes()
-		if len(line) == 0 {
-			continue
-		}
-		var ev rgEvent
-		if json.Unmarshal(line, &ev) != nil || ev.Type != "match" {
-			continue
-		}
-		matches = append(matches, grepMatch{path: ev.Data.Path.Text, line: ev.Data.LineNumber, text: ev.Data.Lines.Text})
-		if len(matches) >= limit {
-			limitReached = true
-			cancel() // stop rg early
-			break
-		}
+	matches, limitReached := parseRgMatches(stdout, limit, g.resultFilter())
+	if limitReached {
+		cancel() // stop rg early
 	}
 	_ = cmd.Wait()
 	if ctx.Err() != nil {
@@ -238,13 +228,46 @@ func grepRg(ctx context.Context, rgPath string, a GrepArgs, searchPath string, l
 	return matches, limitReached, nil
 }
 
+// parseRgMatches reads rg --json events from r, keeping match events whose
+// path passes keep, up to limit. Blocked files never count toward the limit.
+func parseRgMatches(r io.Reader, limit int, keep func(path string) bool) ([]grepMatch, bool) {
+	var matches []grepMatch
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	kept := map[string]bool{}
+	for sc.Scan() {
+		line := sc.Bytes()
+		if len(line) == 0 {
+			continue
+		}
+		var ev rgEvent
+		if json.Unmarshal(line, &ev) != nil || ev.Type != "match" {
+			continue
+		}
+		p := ev.Data.Path.Text
+		ok, seen := kept[p]
+		if !seen {
+			ok = keep(p)
+			kept[p] = ok
+		}
+		if !ok {
+			continue
+		}
+		matches = append(matches, grepMatch{path: p, line: ev.Data.LineNumber, text: ev.Data.Lines.Text})
+		if len(matches) >= limit {
+			return matches, true
+		}
+	}
+	return matches, false
+}
+
 // grepNative is the dependency-free fallback when rg is absent: Go's RE2
 // regexp scanned line by line over the shared gitignore walker. Both engines
 // are RE2-family, so pattern dialects align. Binary files (NUL in the first
 // 1KB) are skipped, matching rg. Slower than ripgrep on huge trees, but
 // gitignore pruning and the match-limit early stop keep repo-scale searches
 // fast.
-func grepNative(ctx context.Context, a GrepArgs, searchPath string, isDir bool, limit int) ([]grepMatch, bool, error) {
+func grepNative(ctx context.Context, g *pathGuard, a GrepArgs, searchPath string, isDir bool, limit int) ([]grepMatch, bool, error) {
 	expr := a.Pattern
 	if a.Literal {
 		expr = regexp.QuoteMeta(expr)
@@ -319,7 +342,7 @@ func grepNative(ctx context.Context, a GrepArgs, searchPath string, isDir bool, 
 		_ = scan(searchPath)
 		return matches, len(matches) >= limit, nil
 	}
-	err = walkTree(ctx, searchPath, func(abs, rel string, entIsDir bool) error {
+	err = walkTree(ctx, g, searchPath, func(abs, rel string, entIsDir bool) error {
 		if entIsDir || !globMatches(rel) {
 			return nil
 		}

@@ -1,0 +1,18 @@
+[package]
+name = "bydlak-bench"
+version = "0.1.0"
+description = "Dev-only engine performance runner and ranked-results export (U15); never shipped"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "bydlak-bench"
+path = "src/main.rs"
+
+# Same rule as the engine: no networking crates (scripts/check-engine-deps.sh
+# checks the whole workspace).
+[dependencies]
+bydlak-engine = { path = "../engine" }
+serde_json = "1"

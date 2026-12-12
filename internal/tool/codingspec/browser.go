@@ -51,10 +51,11 @@ const browserDescription = "Drive a real browser (Chromium) to render and act on
 // surface naming the ACTIVE tab's live stream, so the panel that auto-opens
 // beside the chat follows the tab the agent is working in (a new_tab opens a
 // new panel; the user's other tabs keep their own).
-func browserSpec(b *browser.Browser) tool.Spec {
+func browserSpec(root string, b *browser.Browser) tool.Spec {
+	g := guardFor(root)
 	return tool.NewRichSpec("browser", browserDescription, false,
 		func(ctx context.Context, a BrowserArgs) (tool.Result, error) {
-			res, err := dispatchBrowser(ctx, b, a)
+			res, err := dispatchBrowser(ctx, g, b, a)
 			if err != nil {
 				return tool.Result{}, err
 			}
@@ -78,11 +79,15 @@ func tabIDOf(stream string) string {
 	return stream
 }
 
-func dispatchBrowser(ctx context.Context, b *browser.Browser, a BrowserArgs) (tool.Result, error) {
+func dispatchBrowser(ctx context.Context, g *pathGuard, b *browser.Browser, a BrowserArgs) (tool.Result, error) {
 	switch strings.ToLower(strings.TrimSpace(a.Action)) {
 	case "navigate":
 		if strings.TrimSpace(a.URL) == "" {
 			return tool.Result{}, fmt.Errorf("browser: navigate requires a url")
+		}
+		// A file:// URL is a path: agent-ignore files apply (ADR-0043).
+		if err := g.checkURL(a.URL); err != nil {
+			return tool.Result{}, fmt.Errorf("browser navigate: %w", err)
 		}
 		st, err := b.Navigate(ctx, a.URL)
 		if err != nil {

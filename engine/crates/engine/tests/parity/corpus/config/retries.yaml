@@ -1,0 +1,18 @@
+# Retry settings for outbound calls. The Go services load this file into
+# server.RetryPolicy at startup; the web client gets the same values through
+# its JSON config.
+retries:
+  default:
+    max_attempts: 3
+    base_delay: 200ms
+    max_delay: 5s
+    jitter: 0.2
+  payments:
+    # Never retry card charges more than twice: the gateway is idempotent but slow.
+    max_attempts: 2
+    base_delay: 1s
+    max_delay: 4s
+  email:
+    max_attempts: 5
+    base_delay: 2s
+    max_delay: 1m

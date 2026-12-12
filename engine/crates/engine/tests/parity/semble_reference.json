@@ -1,0 +1,1670 @@
+{
+ "semble_version": "0.9.1",
+ "top_k": 10,
+ "results": {
+  "parseConfig": [
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 12,
+    "end_line": 32
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 22,
+    "end_line": 33
+   },
+   {
+    "path": "go/logging/logger.go",
+    "start_line": 1,
+    "end_line": 22
+   },
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 1,
+    "end_line": 23
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 21,
+    "end_line": 36
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "go/auth/jwt.go",
+    "start_line": 28,
+    "end_line": 53
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "ts/src/cache.ts",
+    "start_line": 1,
+    "end_line": 5
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 29,
+    "end_line": 46
+   }
+  ],
+  "RateLimiter": [
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 13,
+    "end_line": 26
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 29,
+    "end_line": 46
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 45,
+    "end_line": 51
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 1,
+    "end_line": 6
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "ts/src/metrics.ts",
+    "start_line": 1,
+    "end_line": 26
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 8,
+    "end_line": 24
+   },
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 1,
+    "end_line": 18
+   }
+  ],
+  "ValidateToken": [
+   {
+    "path": "go/auth/jwt.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 1,
+    "end_line": 23
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 21,
+    "end_line": 36
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 35,
+    "end_line": 54
+   },
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 1,
+    "end_line": 18
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 11,
+    "end_line": 26
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 31,
+    "end_line": 42
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 47,
+    "end_line": 59
+   },
+   {
+    "path": "rust/src/lib.rs",
+    "start_line": 1,
+    "end_line": 7
+   }
+  ],
+  "reserve_stock": [
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 31,
+    "end_line": 42
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 18,
+    "end_line": 32
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 37,
+    "end_line": 59
+   },
+   {
+    "path": "py/harbor/csv_export.py",
+    "start_line": 1,
+    "end_line": 19
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 13,
+    "end_line": 26
+   },
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 48,
+    "end_line": 65
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 8,
+    "end_line": 24
+   },
+   {
+    "path": "scripts/backup.sh",
+    "start_line": 1,
+    "end_line": 14
+   },
+   {
+    "path": "cpp/geometry/convex_hull.cpp",
+    "start_line": 18,
+    "end_line": 38
+   }
+  ],
+  "LRUCache": [
+   {
+    "path": "ts/src/cache.ts",
+    "start_line": 6,
+    "end_line": 33
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 47,
+    "end_line": 59
+   },
+   {
+    "path": "ts/src/cache.ts",
+    "start_line": 1,
+    "end_line": 5
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 27,
+    "end_line": 49
+   },
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 1,
+    "end_line": 23
+   },
+   {
+    "path": "ts/src/metrics.ts",
+    "start_line": 1,
+    "end_line": 26
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 35,
+    "end_line": 54
+   },
+   {
+    "path": "cpp/geometry/convex_hull.cpp",
+    "start_line": 18,
+    "end_line": 38
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 21,
+    "end_line": 36
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 27,
+    "end_line": 36
+   }
+  ],
+  "ConvexHull": [
+   {
+    "path": "cpp/geometry/convex_hull.cpp",
+    "start_line": 18,
+    "end_line": 38
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 47,
+    "end_line": 59
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 37,
+    "end_line": 59
+   },
+   {
+    "path": "cpp/geometry/convex_hull.cpp",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 37,
+    "end_line": 48
+   },
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 1,
+    "end_line": 18
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 32,
+    "end_line": 55
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 1,
+    "end_line": 8
+   },
+   {
+    "path": "go/auth/jwt.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "ts/src/cache.ts",
+    "start_line": 1,
+    "end_line": 5
+   }
+  ],
+  "InvoiceGenerator.GenerateInvoice": [
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 27,
+    "end_line": 36
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 21,
+    "end_line": 36
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 1,
+    "end_line": 8
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 35,
+    "end_line": 54
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 23,
+    "end_line": 46
+   },
+   {
+    "path": "go/auth/jwt.go",
+    "start_line": 28,
+    "end_line": 53
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 32,
+    "end_line": 55
+   }
+  ],
+  "ShipmentService": [
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 1,
+    "end_line": 8
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 18,
+    "end_line": 32
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 1,
+    "end_line": 13
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 1,
+    "end_line": 12
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "java/src/test/java/com/harbor/ShipmentServiceTest.java",
+    "start_line": 1,
+    "end_line": 21
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 26,
+    "end_line": 40
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 1,
+    "end_line": 15
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 1,
+    "end_line": 6
+   }
+  ],
+  "RunMigrations": [
+   {
+    "path": "go/server/router.go",
+    "start_line": 29,
+    "end_line": 46
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 7,
+    "end_line": 20
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 37,
+    "end_line": 48
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 35,
+    "end_line": 54
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 1,
+    "end_line": 12
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 45,
+    "end_line": 51
+   },
+   {
+    "path": "scripts/backup.sh",
+    "start_line": 1,
+    "end_line": 14
+   }
+  ],
+  "charge_card": [
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 31,
+    "end_line": 42
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 1,
+    "end_line": 15
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 11,
+    "end_line": 26
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 13,
+    "end_line": 26
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 8,
+    "end_line": 24
+   },
+   {
+    "path": "py/harbor/csv_export.py",
+    "start_line": 1,
+    "end_line": 19
+   },
+   {
+    "path": "cpp/geometry/convex_hull.cpp",
+    "start_line": 18,
+    "end_line": 38
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 37,
+    "end_line": 48
+   },
+   {
+    "path": "go/logging/logger.go",
+    "start_line": 1,
+    "end_line": 22
+   },
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 23,
+    "end_line": 46
+   }
+  ],
+  "fetchWithRetry": [
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 7,
+    "end_line": 20
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 1,
+    "end_line": 6
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 20,
+    "end_line": 28
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 37,
+    "end_line": 59
+   },
+   {
+    "path": "go/server/retry_test.go",
+    "start_line": 1,
+    "end_line": 34
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 1,
+    "end_line": 8
+   },
+   {
+    "path": "go/auth/jwt.go",
+    "start_line": 28,
+    "end_line": 53
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   }
+  ],
+  "RetryPolicy": [
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 1,
+    "end_line": 6
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "ts/src/config.d.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 20,
+    "end_line": 28
+   },
+   {
+    "path": "go/server/retry_test.go",
+    "start_line": 1,
+    "end_line": 34
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 13,
+    "end_line": 25
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 1,
+    "end_line": 8
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 18,
+    "end_line": 32
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   }
+  ],
+  "isEnabled": [
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 19,
+    "end_line": 23
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "go/auth/jwt.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 45,
+    "end_line": 51
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 37,
+    "end_line": 48
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 1,
+    "end_line": 13
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 18,
+    "end_line": 32
+   }
+  ],
+  "Token": [
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 1,
+    "end_line": 21
+   },
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 1,
+    "end_line": 23
+   },
+   {
+    "path": "go/auth/jwt.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 35,
+    "end_line": 54
+   },
+   {
+    "path": "rust/src/lib.rs",
+    "start_line": 1,
+    "end_line": 7
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 31,
+    "end_line": 42
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 21,
+    "end_line": 36
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 11,
+    "end_line": 26
+   },
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 48,
+    "end_line": 65
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 27,
+    "end_line": 36
+   }
+  ],
+  "OrderTable": [
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 1,
+    "end_line": 13
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 18,
+    "end_line": 32
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "py/harbor/csv_export.py",
+    "start_line": 1,
+    "end_line": 19
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 26,
+    "end_line": 40
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "ts/src/cache.ts",
+    "start_line": 1,
+    "end_line": 5
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 1,
+    "end_line": 12
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 22,
+    "end_line": 33
+   }
+  ],
+  "where are retries configured": [
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 7,
+    "end_line": 20
+   },
+   {
+    "path": "ts/src/config.d.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 37,
+    "end_line": 59
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "go/logging/logger.go",
+    "start_line": 1,
+    "end_line": 22
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 37,
+    "end_line": 48
+   }
+  ],
+  "how is the jwt expiry checked": [
+   {
+    "path": "go/auth/jwt.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 1,
+    "end_line": 18
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 1,
+    "end_line": 13
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 1,
+    "end_line": 6
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 21,
+    "end_line": 36
+   }
+  ],
+  "send an email notification to the customer": [
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 18,
+    "end_line": 32
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 27,
+    "end_line": 49
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 13,
+    "end_line": 26
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "py/harbor/csv_export.py",
+    "start_line": 1,
+    "end_line": 19
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 26,
+    "end_line": 40
+   },
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 1,
+    "end_line": 18
+   }
+  ],
+  "export orders to a csv file": [
+   {
+    "path": "py/harbor/csv_export.py",
+    "start_line": 1,
+    "end_line": 19
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 1,
+    "end_line": 13
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 1,
+    "end_line": 8
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 18,
+    "end_line": 32
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 22,
+    "end_line": 33
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 1,
+    "end_line": 12
+   },
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 1,
+    "end_line": 18
+   },
+   {
+    "path": "ts/src/metrics.ts",
+    "start_line": 1,
+    "end_line": 26
+   }
+  ],
+  "calculate shipping cost for a package": [
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 8,
+    "end_line": 24
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 27,
+    "end_line": 36
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 1,
+    "end_line": 15
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 31,
+    "end_line": 42
+   },
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 1,
+    "end_line": 18
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 1,
+    "end_line": 13
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "rust/src/lib.rs",
+    "start_line": 1,
+    "end_line": 7
+   },
+   {
+    "path": "go/auth/jwt.go",
+    "start_line": 1,
+    "end_line": 28
+   }
+  ],
+  "compute tax on an invoice": [
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 13,
+    "end_line": 26
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 45,
+    "end_line": 51
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 11,
+    "end_line": 26
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 1,
+    "end_line": 15
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 26,
+    "end_line": 40
+   },
+   {
+    "path": "cpp/geometry/convex_hull.cpp",
+    "start_line": 18,
+    "end_line": 38
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 1,
+    "end_line": 13
+   },
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 1,
+    "end_line": 18
+   },
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 1,
+    "end_line": 23
+   },
+   {
+    "path": "rust/src/lib.rs",
+    "start_line": 1,
+    "end_line": 7
+   }
+  ],
+  "evict least recently used entries": [
+   {
+    "path": "ts/src/cache.ts",
+    "start_line": 1,
+    "end_line": 5
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 13,
+    "end_line": 25
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 29,
+    "end_line": 46
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 12,
+    "end_line": 32
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 1,
+    "end_line": 12
+   },
+   {
+    "path": "rust/src/lib.rs",
+    "start_line": 1,
+    "end_line": 7
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 35,
+    "end_line": 54
+   },
+   {
+    "path": "ts/src/metrics.ts",
+    "start_line": 1,
+    "end_line": 26
+   }
+  ],
+  "limit requests per client": [
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 1,
+    "end_line": 6
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 20,
+    "end_line": 28
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   },
+   {
+    "path": "ts/src/metrics.ts",
+    "start_line": 1,
+    "end_line": 26
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 47,
+    "end_line": 59
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 1,
+    "end_line": 8
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 8,
+    "end_line": 24
+   },
+   {
+    "path": "py/harbor/csv_export.py",
+    "start_line": 1,
+    "end_line": 19
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   }
+  ],
+  "back up the database": [
+   {
+    "path": "scripts/backup.sh",
+    "start_line": 1,
+    "end_line": 14
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 1,
+    "end_line": 6
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 32,
+    "end_line": 55
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 31,
+    "end_line": 42
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 26,
+    "end_line": 40
+   },
+   {
+    "path": "ts/src/cache.ts",
+    "start_line": 6,
+    "end_line": 33
+   },
+   {
+    "path": "go/logging/logger.go",
+    "start_line": 1,
+    "end_line": 22
+   }
+  ],
+  "evaluate arithmetic expressions": [
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 1,
+    "end_line": 23
+   },
+   {
+    "path": "rust/src/lib.rs",
+    "start_line": 1,
+    "end_line": 7
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 1,
+    "end_line": 21
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 27,
+    "end_line": 36
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 29,
+    "end_line": 46
+   },
+   {
+    "path": "go/auth/jwt.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 32,
+    "end_line": 55
+   },
+   {
+    "path": "cpp/geometry/convex_hull.cpp",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 31,
+    "end_line": 42
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 18,
+    "end_line": 32
+   }
+  ],
+  "container image build steps": [
+   {
+    "path": "go/logging/logger.go",
+    "start_line": 1,
+    "end_line": 22
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 1,
+    "end_line": 12
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 1,
+    "end_line": 6
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 13,
+    "end_line": 25
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 29,
+    "end_line": 46
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 26,
+    "end_line": 40
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 1,
+    "end_line": 15
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 11,
+    "end_line": 26
+   }
+  ],
+  "how many replicas does the deployment run": [
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 7,
+    "end_line": 20
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 47,
+    "end_line": 59
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 37,
+    "end_line": 48
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 45,
+    "end_line": 51
+   },
+   {
+    "path": "ts/src/metrics.ts",
+    "start_line": 1,
+    "end_line": 26
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   },
+   {
+    "path": "scripts/backup.sh",
+    "start_line": 1,
+    "end_line": 14
+   }
+  ],
+  "refund a payment": [
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 45,
+    "end_line": 51
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 13,
+    "end_line": 26
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 1,
+    "end_line": 13
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 18,
+    "end_line": 32
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 26,
+    "end_line": 40
+   },
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 1,
+    "end_line": 18
+   },
+   {
+    "path": "cpp/geometry/convex_hull.cpp",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "py/harbor/csv_export.py",
+    "start_line": 1,
+    "end_line": 19
+   }
+  ],
+  "record request latency metrics": [
+   {
+    "path": "ts/src/metrics.ts",
+    "start_line": 1,
+    "end_line": 26
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 47,
+    "end_line": 59
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 20,
+    "end_line": 28
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 8,
+    "end_line": 24
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 1,
+    "end_line": 12
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 7,
+    "end_line": 20
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 12,
+    "end_line": 32
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   }
+  ],
+  "set the log level": [
+   {
+    "path": "go/logging/logger.go",
+    "start_line": 1,
+    "end_line": 22
+   },
+   {
+    "path": "ts/src/cache.ts",
+    "start_line": 6,
+    "end_line": 33
+   },
+   {
+    "path": "go/server/router.go",
+    "start_line": 29,
+    "end_line": 46
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 1,
+    "end_line": 11
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 8,
+    "end_line": 24
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 13,
+    "end_line": 26
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 13,
+    "end_line": 25
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   }
+  ],
+  "feature flag rollout percentage": [
+   {
+    "path": "ts/src/featureFlags.ts",
+    "start_line": 1,
+    "end_line": 18
+   },
+   {
+    "path": "csharp/Billing/InvoiceGenerator.cs",
+    "start_line": 13,
+    "end_line": 26
+   },
+   {
+    "path": "ts/src/api/client.ts",
+    "start_line": 1,
+    "end_line": 6
+   },
+   {
+    "path": "go/store/postgres.go",
+    "start_line": 37,
+    "end_line": 59
+   },
+   {
+    "path": "scripts/backup.sh",
+    "start_line": 1,
+    "end_line": 14
+   },
+   {
+    "path": "java/src/main/java/com/harbor/ShipmentService.java",
+    "start_line": 8,
+    "end_line": 24
+   },
+   {
+    "path": "ts/src/components/OrderTable.tsx",
+    "start_line": 27,
+    "end_line": 49
+   },
+   {
+    "path": "go/server/retry.go",
+    "start_line": 1,
+    "end_line": 31
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   }
+  ],
+  "register an http route handler": [
+   {
+    "path": "go/server/router.go",
+    "start_line": 1,
+    "end_line": 28
+   },
+   {
+    "path": "go/logging/logger.go",
+    "start_line": 1,
+    "end_line": 22
+   },
+   {
+    "path": "py/harbor/payments.py",
+    "start_line": 1,
+    "end_line": 17
+   },
+   {
+    "path": "ts/src/metrics.ts",
+    "start_line": 1,
+    "end_line": 26
+   },
+   {
+    "path": "rust/src/eval.rs",
+    "start_line": 1,
+    "end_line": 23
+   },
+   {
+    "path": "rust/src/tokenizer.rs",
+    "start_line": 1,
+    "end_line": 21
+   },
+   {
+    "path": "go/server/ratelimit.go",
+    "start_line": 1,
+    "end_line": 34
+   },
+   {
+    "path": "py/harbor/notifications.py",
+    "start_line": 18,
+    "end_line": 32
+   },
+   {
+    "path": "py/harbor/inventory.py",
+    "start_line": 29,
+    "end_line": 41
+   },
+   {
+    "path": "ts/src/config.ts",
+    "start_line": 12,
+    "end_line": 32
+   }
+  ]
+ }
+}

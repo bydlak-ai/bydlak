@@ -1,0 +1,12 @@
+# Model weights embedded in bydlak-engine (KTD3). Never committed: run
+# scripts/fetch-models.sh, which downloads exactly these files at these pinned
+# Hugging Face revisions into engine/models/<dir>/ and checks each sha256.
+# Both models are MIT-licensed by Minish (see THIRD_PARTY_NOTICES.md).
+#
+# dir                  repo                           revision                                  file               sha256
+blink-code-16M-int8    minishlab/blink-code-16M-int8  fab6ed20c9564d7c2b285cabcb977b21544bcd2c  config.json        829feadfefd9a20c0b23995cbc0d946b49c9b52f055580576d9f305facc55280
+blink-code-16M-int8    minishlab/blink-code-16M-int8  fab6ed20c9564d7c2b285cabcb977b21544bcd2c  model.safetensors  afaf3ca9c7b23fe7f15f2b815b3c506f2aa2440c0d0482a2d5c2e453c09aa625
+blink-code-16M-int8    minishlab/blink-code-16M-int8  fab6ed20c9564d7c2b285cabcb977b21544bcd2c  tokenizer.json     e045b2a8f3fefb32d2a3e3a0b50ef7c9bfa019387513d80cbb17bc4368d964d1
+shimmer                minishlab/shimmer              5340bba846fb05cd1f1b8f027f2659f5fdbf2f06  config.json        ff7597de95369a44db1ee5e58c77528da375bbf0de27595892f4f8658f49d040
+shimmer                minishlab/shimmer              5340bba846fb05cd1f1b8f027f2659f5fdbf2f06  model.safetensors  19c678d93f5680294327eb08cd33d25c96c8393344e7097d7833cb039a187f5d
+shimmer                minishlab/shimmer              5340bba846fb05cd1f1b8f027f2659f5fdbf2f06  tokenizer.json     dbe21f216e39951df09e272ebf6627eaea54c9ccc1a3a0ea5c48ba6b6f6c0a35

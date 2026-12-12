@@ -26,6 +26,66 @@ jobs:
         # tests over behavior (see docs/10-testing.md).
         run: go test -race -cover ./...
 
+  engine:
+    # The Rust code intelligence engine, then the Go package that embeds it
+    # under -tags codeintel. The jobs above stay untagged and test the stub.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.x"
+          cache: true
+      - name: install rust toolchain
+        # Inside engine/, rustup installs the version rust-toolchain.toml pins.
+        working-directory: engine
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - name: cache model weights
+        # The engine embeds pinned weights (KTD3); they change only with
+        # engine/models.lock.
+        uses: actions/cache@v4
+        with:
+          path: engine/models
+          key: engine-models-${{ hashFiles('engine/models.lock') }}
+      - name: fetch model weights
+        run: ./scripts/fetch-models.sh
+      - name: fmt
+        working-directory: engine
+        run: cargo fmt --all --check
+      - name: clippy
+        working-directory: engine
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - name: test
+        working-directory: engine
+        run: cargo test --locked --workspace
+      - name: dependency audit (no networking crates)
+        run: ./scripts/check-engine-deps.sh
+      - name: no network syscalls (R2)
+        # The engine indexes and searches inside a network namespace under
+        # strace; any network syscall fails the test. Ubuntu's AppArmor
+        # blocks unprivileged user namespaces by default, so allow them.
+        run: |
+          sudo apt-get install -y --no-install-recommends strace
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          cd engine && BYDLAK_NETCHECK=1 cargo test --locked --test network -- --nocapture
+      - name: install cargo-zigbuild
+        # Same static musl linker as the release workflow.
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          "$RUNNER_TEMP/zigbuild/bin/pip" install --quiet cargo-zigbuild
+          echo "$RUNNER_TEMP/zigbuild/bin" >>"$GITHUB_PATH"
+      - name: build host engine blob
+        run: make engine
+      - name: go vet + test with engine
+        run: |
+          go vet -tags codeintel ./...
+          go test -race -tags codeintel ./internal/codeintel/... ./internal/agent/pi/... ./cmd/bydlak/...
+      - name: tagged bydlak builds
+        run: go build -tags codeintel ./cmd/bydlak
+
   web-dist:
     # web/dist is committed because go:embed bakes it into the binary (and
     # `go install @main` has no Node). This job rebuilds it from web/src with
@@ -70,6 +130,17 @@ jobs:
       - run: python3 benchmark/coding/crossfile/selftest.py -v
       - run: python3 benchmark/coding/repairs/selftest.py -v
       - run: python3 benchmark/coding/diagnoses/selftest.py -v
+      # Code-intelligence evaluation (U15): recorded fixtures only, no downloads.
+      - run: python3 benchmark/codeintel/selftest.py -v
+      - run: python3 benchmark/codeintel/datasets/selftest.py -v
+      - run: python3 benchmark/codeintel/mine/selftest.py -v
+      - run: python3 benchmark/codeintel/splits/selftest.py -v
+      - run: python3 benchmark/codeintel/baselines/selftest.py -v
+      # Agent-in-loop evaluation (U16): recorded fixtures and local stubs only, no model calls.
+      - run: python3 benchmark/codeintel/proxy/selftest.py -v
+      - run: python3 benchmark/codeintel/agent_selftest.py -v
+      - run: python3 benchmark/codeintel/harbor/selftest.py -v
+      - run: python3 benchmark/codeintel/agent_tasks/selftest.py -v
 
   lint:
     runs-on: ubuntu-latest

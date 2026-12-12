@@ -1,0 +1,9 @@
+{
+ "as_of": "test",
+ "currency": "USD",
+ "notes": ["Made-up prices for selftests and the dry run; not any provider's prices."],
+ "models": {
+  "anthropic/fake-model": {"input": 3.0, "output": 15.0, "cache_read": 0.3, "cache_write": 3.75},
+  "openai/fake-model": {"input": 2.0, "output": 8.0, "cache_read": 0.5}
+ }
+}

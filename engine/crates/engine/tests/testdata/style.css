@@ -1,0 +1,14 @@
+body {
+  margin: 0;
+  font-family: sans-serif;
+}
+
+.widget > .title {
+  font-weight: bold;
+}
+
+@media (max-width: 600px) {
+  .widget {
+    padding: 4px;
+  }
+}

@@ -10,6 +10,7 @@ import type { SplitDir } from "../lib/layout";
 import { groupSessions, planLabel, relativeAge, rowTime, runTitle, type PlanRow } from "../lib/shellSessions";
 import { useDocumentVisible } from "../lib/useDocumentVisible";
 import { useMediaQuery } from "../lib/useMediaQuery";
+import { IndexChip, IndexPanel, useIndexStatus } from "./IndexPanel";
 import { ThemePicker } from "./ThemePicker";
 import "./workspaceShell.css";
 
@@ -25,6 +26,8 @@ interface ShellActions {
   browser: () => void;
   history: () => void;
   settings: () => void;
+  /** Open a workspace file beside the chat (an index search hit). */
+  file?: (path: string, line: number) => void;
   split: (dir: SplitDir) => void;
   pane: (pane: number) => void;
 }
@@ -155,6 +158,8 @@ export function WorkspaceShell({
   const searchRequested = useRef(false);
   const drawerTrigger = useRef<HTMLElement | null>(null);
   const { focus, host, saving, saveError } = useHostPreferences();
+  const [index, setIndex] = useIndexStatus();
+  const [indexOpen, setIndexOpen] = useState(false);
 
   function closeSessions(restoreFocus: boolean) {
     if (overlay) setDrawer(false);
@@ -322,10 +327,15 @@ export function WorkspaceShell({
         {overlay && drawer && <div aria-hidden="true" className="shell-backdrop" onClick={() => closeSessions(true)} />}
         <main className="shell-workspace" aria-label="Open workspace" inert={overlay && drawer}>{children}</main>
       </div>
+      {index && indexOpen && (
+        <IndexPanel status={index} onStatus={setIndex} onClose={() => setIndexOpen(false)}
+          onOpenFile={actions.file && ((path, line) => navigate(() => actions.file?.(path, line)))} />
+      )}
       <footer className="shell-status" aria-label="Workspace status">
         <span className="shell-origin" title={window.location.origin}>{window.location.host || window.location.origin}</span>
         {hostInfo?.branch && <span className="shell-branch" title={hostInfo.workspace ? `${hostInfo.workspace} on ${hostInfo.branch}` : undefined}>{hostInfo.branch}</span>}
         {busySessions.size > 0 && <span>{busySessions.size} live {busySessions.size === 1 ? "chat" : "chats"}</span>}
+        {index && <IndexChip status={index} open={indexOpen} onToggle={() => setIndexOpen((o) => !o)} />}
         {focus && (host ? <button type="button" className="shell-focus" aria-label="Turn off Focus mode" disabled={saving}
           onClick={() => { void updateHostSettings({ focus: false }); }}>focus</button> : <span className="shell-focus">focus</span>)}
         {saveError && <span role="status">Could not save preferences</span>}

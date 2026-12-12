@@ -1,0 +1,158 @@
+[
+ {
+  "unit": {
+   "name": "raw_code_1",
+   "qualified_name": "go/server/ratelimit.go::raw_code_1",
+   "file": "/CORPUS/go/server/ratelimit.go",
+   "line": 1,
+   "end_line": 54,
+   "language": "go",
+   "unit_type": "rawcode",
+   "signature": "package server",
+   "docstring": null,
+   "parameters": [],
+   "return_type": null,
+   "extends": null,
+   "parent_class": null,
+   "calls": [],
+   "called_by": [],
+   "complexity": 1,
+   "has_loops": false,
+   "has_branches": false,
+   "has_error_handling": false,
+   "variables": [],
+   "imports": [
+    "sync",
+    "time"
+   ],
+   "code": "package server\n\nimport (\n\t\"sync\"\n\t\"time\"\n)\n\n// RateLimiter is a token bucket per"
+  },
+  "score": 1.44,
+  "matches": [
+   {
+    "line": 1,
+    "end_line": 21,
+    "name": "",
+    "score": 1.44
+   },
+   {
+    "line": 33,
+    "end_line": 54,
+    "name": "RateLimiter.Allow",
+    "score": 1.0435208
+   },
+   {
+    "line": 23,
+    "end_line": 31,
+    "name": "NewRateLimiter",
+    "score": 1.0280294
+   }
+  ]
+ },
+ {
+  "unit": {
+   "name": "Token",
+   "qualified_name": "rust/src/tokenizer.rs::Token",
+   "file": "/CORPUS/rust/src/tokenizer.rs",
+   "line": 1,
+   "end_line": 48,
+   "language": "rust",
+   "unit_type": "class",
+   "signature": "pub enum Token {",
+   "docstring": "One lexical unit of a pricing rule such as `base * 1.2 + 3`.",
+   "parameters": [],
+   "return_type": null,
+   "extends": null,
+   "parent_class": null,
+   "calls": [],
+   "called_by": [],
+   "complexity": 1,
+   "has_loops": false,
+   "has_branches": false,
+   "has_error_handling": false,
+   "variables": [],
+   "imports": [],
+   "code": "/// One lexical unit of a pricing rule such as `base * 1.2 + 3`.\n#[derive(Debug,"
+  },
+  "score": 0.9318565,
+  "matches": [
+   {
+    "line": 1,
+    "end_line": 12,
+    "name": "Token",
+    "score": 0.9318565
+   },
+   {
+    "line": 14,
+    "end_line": 48,
+    "name": "tokenize",
+    "score": 0.47785378
+   }
+  ]
+ },
+ {
+  "unit": {
+   "name": "bucket",
+   "qualified_name": "ts/src/featureFlags.ts::bucket",
+   "file": "/CORPUS/ts/src/featureFlags.ts",
+   "line": 1,
+   "end_line": 23,
+   "language": "typescript",
+   "unit_type": "function",
+   "signature": "function bucket(userId: string, flag: string): number {",
+   "docstring": "A stable bucket from 0 to 99 for a user and flag, so rollouts do not flicker.",
+   "parameters": [
+    "userId",
+    "flag"
+   ],
+   "return_type": ": number",
+   "extends": null,
+   "parent_class": null,
+   "calls": [
+    "abs",
+    "charCodeAt",
+    "imul"
+   ],
+   "called_by": [
+    "isEnabled"
+   ],
+   "complexity": 3,
+   "has_loops": true,
+   "has_branches": false,
+   "has_error_handling": false,
+   "variables": [
+    "h",
+    "let"
+   ],
+   "imports": [],
+   "code": "/** A stable bucket from 0 to 99 for a user and flag, so rollouts do not flicker"
+  },
+  "score": 0.81812114,
+  "matches": [
+   {
+    "line": 8,
+    "end_line": 16,
+    "name": "bucket",
+    "score": 0.81812114
+   },
+   {
+    "line": 18,
+    "end_line": 23,
+    "name": "isEnabled",
+    "score": 0.29424873
+   },
+   {
+    "line": 10,
+    "end_line": 10,
+    "name": "h",
+    "score": 0.12332653
+   },
+   {
+    "line": 1,
+    "end_line": 6,
+    "name": "Flag",
+    "score": 0.0684697
+   }
+  ]
+ }
+]
