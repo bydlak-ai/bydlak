@@ -9,6 +9,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::panic::{self, AssertUnwindSafe};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -19,6 +20,7 @@ use rayon::prelude::*;
 use serde_json::{Value, json};
 
 use crate::cache::{self, Access, CachedChunk, CachedFile, Store};
+use crate::crash;
 use crate::embed;
 use crate::filter::{self, Skip};
 use crate::fresh::{COOLDOWN, Clock, Fresh, SystemClock};
@@ -46,7 +48,14 @@ pub struct Options {
     /// Called after each initial indexing batch with the files done so far;
     /// tests use it to pause indexing part-way.
     pub on_batch: Option<Arc<dyn Fn(usize) + Send + Sync>>,
+    /// The pause before retrying a failed initial index, multiplied by the
+    /// attempt number.
+    pub retry_pause: Duration,
 }
+
+/// How many times the initial index is tried before the engine reports
+/// itself failed.
+pub const INDEX_ATTEMPTS: u32 = 3;
 
 impl Options {
     pub fn new(root: impl Into<PathBuf>) -> Self {
@@ -58,6 +67,7 @@ impl Options {
             evict: false,
             floors: None,
             on_batch: None,
+            retry_pause: Duration::from_secs(2),
         }
     }
 }
@@ -68,6 +78,15 @@ struct Progress {
     total: usize,
     done: usize,
     last_refresh: u64,
+    /// Set when every attempt at the initial index panicked.
+    failed: Option<Failure>,
+}
+
+/// Why the initial index failed, as `bydlak/status` reports it.
+struct Failure {
+    message: String,
+    location: Option<String>,
+    attempts: u32,
 }
 
 /// What happened to one path when it was (re)read.
@@ -101,6 +120,7 @@ pub struct Engine {
     /// classifies paths with; rebuilt when an ignore file changes.
     policy: Mutex<Arc<Policy>>,
     on_batch: Option<Arc<dyn Fn(usize) + Send + Sync>>,
+    retry_pause: Duration,
 }
 
 fn stat(path: &Path) -> Option<(u64, u64)> {
@@ -172,6 +192,7 @@ impl Engine {
             skipped: Mutex::new(HashMap::new()),
             policy: Mutex::new(policy),
             on_batch: opts.on_batch,
+            retry_pause: opts.retry_pause,
         })
     }
 
@@ -179,8 +200,35 @@ impl Engine {
     /// the first query after a warm start does not wait for it.
     pub fn start(self: &Arc<Self>) {
         thread::spawn(embed::dim);
+        crash::install_hook();
         let e = Arc::clone(self);
-        thread::spawn(move || e.index_all());
+        thread::spawn(move || e.index_with_retries());
+    }
+
+    /// Runs the initial index, trying again when it panics. After
+    /// [`INDEX_ATTEMPTS`] panics the engine reports itself failed and stops
+    /// its periodic work; Bydlak shows the failure and falls back to grep.
+    fn index_with_retries(&self) {
+        for attempt in 1..=INDEX_ATTEMPTS {
+            let Err(payload) = panic::catch_unwind(AssertUnwindSafe(|| self.index_all())) else {
+                return;
+            };
+            let message = crash::message(&*payload);
+            eprintln!(
+                "bydlak-engine: indexing failed (attempt {attempt} of {INDEX_ATTEMPTS}): {message}"
+            );
+            if attempt == INDEX_ATTEMPTS {
+                let mut p = self.lock_progress();
+                p.indexing = false;
+                p.failed = Some(Failure {
+                    message,
+                    location: crash::last_location(),
+                    attempts: attempt,
+                });
+                return;
+            }
+            thread::sleep(self.retry_pause * attempt);
+        }
     }
 
     pub fn root(&self) -> &Path {
@@ -194,7 +242,8 @@ impl Engine {
     }
 
     pub fn is_ready(&self) -> bool {
-        !self.lock_progress().indexing
+        let p = self.lock_progress();
+        !p.indexing && p.failed.is_none()
     }
 
     pub fn cache_access(&self) -> Option<Access> {
@@ -831,8 +880,15 @@ impl Engine {
         } else {
             100.0
         };
-        json!({
-            "state": if p.indexing { "indexing" } else { "ready" },
+        let state = if p.failed.is_some() {
+            "failed"
+        } else if p.indexing {
+            "indexing"
+        } else {
+            "ready"
+        };
+        let mut v = json!({
+            "state": state,
             "files": idx.file_count(),
             "chunks": idx.chunk_count(),
             "progress": {"done": p.done, "total": p.total},
@@ -845,6 +901,14 @@ impl Engine {
             "cache": self.store.as_ref().map_or("off", |s| s.access().name()),
             "lexical": self.mode.name(),
             "embedded": self.embedded(),
-        })
+        });
+        if let Some(f) = &p.failed {
+            v["failure"] = json!({
+                "message": f.message,
+                "location": f.location,
+                "attempts": f.attempts,
+            });
+        }
+        v
     }
 }
