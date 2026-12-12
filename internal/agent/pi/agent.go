@@ -101,6 +101,16 @@ type Options struct {
 	// holds at assembly (KTD12), so the tool list and prompt bytes are fixed
 	// for the process whatever the engine's state does later.
 	CodeIntel codeintel.Backend
+	// AutoAssist reports the automatic-help switch (R23): when on, an
+	// exploratory grep or find in a toolset with the search tools gets the
+	// top search hits attached (KTD14). It is read on every grep and find, so
+	// a Settings change applies to the next call. Nil means on.
+	AutoAssist func() bool
+	// assist is automatic help's per-session memory, shared by the toolsets
+	// an engine builds and cleared through that engine's store when a
+	// session's compression event is recorded. NewEngine and NewAgent set it;
+	// nil (buildForRoot called directly) gives each toolset its own.
+	assist *codeintel.AssistSessions
 	// ExtraRuntimes are merged into the top-level toolset only (e.g. MCP servers).
 	ExtraRuntimes []ports.ToolRuntime
 	// ExtraTools, when set, is composed alongside the coding toolset for the
@@ -191,6 +201,15 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 	}
 	if len(extras.Schemas()) > 0 {
 		rt = tool.Multi(reg, extras)
+	}
+	if ci != nil {
+		// Automatic help wraps the whole toolset: it sees search_code calls
+		// (their queries and hits) as well as grep and find.
+		rt = codeintel.Assist(rt, ci, o.assist, codeintel.AssistOptions{
+			Root:    root,
+			Check:   codingspec.AgentIgnoreCheck(root),
+			Enabled: o.AutoAssist,
+		})
 	}
 	prompt := BuildSystemPrompt(PromptOptions{
 		Cwd:          root,
@@ -291,6 +310,7 @@ func NewEngine(o Options) (*engine.Engine, []Skill, error) {
 	if o.ProviderForRoot != nil {
 		o.Provider = o.ProviderForRoot(o.Cwd, o.Provider)
 	}
+	o = o.withAssist()
 	skills := o.skillsForRoot(o.Cwd)
 	cfg, reg, err := o.buildForRoot(o.Cwd, skills)
 	if err != nil {
@@ -324,6 +344,9 @@ func NewEngine(o Options) (*engine.Engine, []Skill, error) {
 // allowlist filters the child's toolset and its iteration budget overrides
 // MaxIterations.
 func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error) {
+	// One automatic-help memory for every child: each child is its own
+	// session, so it starts with its own shown set.
+	o = o.withAssist()
 	// Validate the build-time root up front so a misconfigured host fails at
 	// registration, not on first delegation.
 	if _, _, err := o.buildForRoot(o.Cwd, o.skillsForRoot(o.Cwd)); err != nil {
@@ -378,6 +401,18 @@ func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error
 		return engine.New(child.Provider, childReg, child.Store, child.Clock, childCfg, child.engineOptions(root, childReg)...), nil
 	}
 	return agent.NewBydlakAgent(factory, newID), nil
+}
+
+// withAssist gives o automatic-help memory and has its store report each
+// session's compression to it, so hits shown before a compaction can be
+// attached again. Without code intelligence it returns o unchanged.
+func (o Options) withAssist() Options {
+	if o.CodeIntel == nil {
+		return o
+	}
+	o.assist = codeintel.NewAssistSessions()
+	o.Store = o.assist.WatchStore(o.Store)
+	return o
 }
 
 // validateGrantRoot resolves a delegated repo path against the host cwd (the

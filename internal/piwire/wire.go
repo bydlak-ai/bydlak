@@ -191,6 +191,9 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		// A live hook, not a snapshot: each delegation reads the latest saved
 		// preference, so a Settings-tab change applies without reassembly.
 		piOpts.SubagentModel = prefs.SubagentModel
+		// Read on every grep and find, so turning automatic help off in
+		// Settings applies to the next call.
+		piOpts.AutoAssist = func() bool { return prefs.Get().CodeIntel.AutoAssistEnabled() }
 	}
 	if cfg.Approve {
 		piOpts.Approval = pi.CodingApprovalPolicy{}
