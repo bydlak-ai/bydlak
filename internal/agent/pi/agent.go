@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/michalbe/bydlak/internal/agent"
+	"github.com/michalbe/bydlak/internal/codeintel"
 	"github.com/michalbe/bydlak/internal/core"
 	"github.com/michalbe/bydlak/internal/engine"
 	"github.com/michalbe/bydlak/internal/mind"
@@ -92,6 +93,14 @@ type Options struct {
 	// Threads into children and scheduler-spawned executors alike — any
 	// session may need to reach the user.
 	Outbox outbox.Store
+	// CodeIntel, when set, is the workspace's code intelligence engine. Every
+	// toolset this assembly builds — the top-level session's and each
+	// delegated child's — then has search_code, outline and find_symbol with
+	// their prompt guidance, and its write, edit, undo and bash tell the
+	// engine what changed. The host sets it only when codeintel.ToolsEnabled
+	// holds at assembly (KTD12), so the tool list and prompt bytes are fixed
+	// for the process whatever the engine's state does later.
+	CodeIntel codeintel.Backend
 	// ExtraRuntimes are merged into the top-level toolset only (e.g. MCP servers).
 	ExtraRuntimes []ports.ToolRuntime
 	// ExtraTools, when set, is composed alongside the coding toolset for the
@@ -130,15 +139,30 @@ func (o Options) DistillerModel() string {
 // granted a different repo (Grant.Env.Path) genuinely operates there.
 func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports.ToolRuntime, error) {
 	var rt ports.ToolRuntime
-	reg, err := coding.NewRuntime(root)
+	var changes codingspec.ChangeNotifier
+	if o.CodeIntel != nil {
+		changes = o.CodeIntel
+	}
+	reg, err := coding.NewRuntimeWith(root, changes)
 	if err != nil {
 		return engine.Config{}, nil, err
 	}
 	rt = reg
-	infos := codingspec.PromptInfos()
-	// Subsystem tools (plan, notify) join one extras registry so the toolset
-	// is composed once however many subsystems are wired.
+	infos := codingspec.PromptInfosFor(o.CodeIntel != nil)
+	// Subsystem tools (search, plan, notify) join one extras registry so the
+	// toolset is composed once however many subsystems are wired.
 	extras := tool.New()
+	if o.CodeIntel != nil {
+		// Hits are re-filtered through this root's agent-ignore guard, so a
+		// file ignored after it was indexed never reaches the agent.
+		opts := codeintel.ToolOptions{Root: root, Check: codingspec.AgentIgnoreCheck(root)}
+		if err := codeintel.RegisterTools(extras, o.CodeIntel, opts); err != nil {
+			return engine.Config{}, nil, err
+		}
+		for _, p := range codeintel.PromptInfos() {
+			infos = append(infos, codingspec.ToolPromptInfo(p))
+		}
+	}
 	if o.Plan != nil {
 		if err := plan.RegisterTool(extras, o.Plan); err != nil {
 			return engine.Config{}, nil, err
