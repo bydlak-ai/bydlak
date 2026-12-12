@@ -13,7 +13,18 @@ type ToolPromptInfo struct {
 
 // PromptInfos returns the per-tool prompt metadata for the coding toolset, in
 // the same order as Specs.
-func PromptInfos() []ToolPromptInfo {
+func PromptInfos() []ToolPromptInfo { return PromptInfosFor(false) }
+
+// PromptInfosFor is PromptInfos for a toolset that has, with search, the
+// code search tools: grep and find then point to search_code for exploring
+// (R21). Without them neither mentions search.
+func PromptInfosFor(search bool) []ToolPromptInfo {
+	findSnippet := "Find files by glob pattern (respects .gitignore; skips paths excluded by agent-ignore files like .cursorignore)"
+	grepSnippet := "Search file contents for patterns (respects .gitignore; skips paths excluded by agent-ignore files like .cursorignore)"
+	if search {
+		findSnippet += " — for file names; to explore code, start with search_code"
+		grepSnippet += " — for exact strings and regexes; to explore code, start with search_code"
+	}
 	return []ToolPromptInfo{
 		{Name: "ls", Snippet: "List directory contents", Guidelines: []string{
 			"Use ls for a quick name-only scan; use bash `ls -la` when the user wants detail (permissions, sizes, dates).",
@@ -22,8 +33,8 @@ func PromptInfos() []ToolPromptInfo {
 			"Use read to examine files instead of cat or sed.",
 			"read prefixes each line with its line number as `<n>|`. That prefix is display metadata: never include it in edit oldText or when quoting file contents — use the numbers only to choose offsets and to locate edits.",
 		}},
-		{Name: "find", Snippet: "Find files by glob pattern (respects .gitignore; skips paths excluded by agent-ignore files like .cursorignore)"},
-		{Name: "grep", Snippet: "Search file contents for patterns (respects .gitignore; skips paths excluded by agent-ignore files like .cursorignore)"},
+		{Name: "find", Snippet: findSnippet},
+		{Name: "grep", Snippet: grepSnippet},
 		{Name: "write", Snippet: "Create or overwrite files", Guidelines: []string{
 			"Use write only for new files or complete rewrites.",
 		}},
