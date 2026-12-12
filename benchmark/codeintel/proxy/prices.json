@@ -1,0 +1,31 @@
+{
+ "as_of": "2026-11-03",
+ "currency": "USD",
+ "unit": "per million tokens",
+ "notes": [
+  "Anthropic first-party API list prices (input, output, cache read) as published on 2026-11-03.",
+  "cache_write is the 5-minute cache-write rate, 1.25 x input. claude-haiku-5-5 cache_read (0.1 x input) and cache_write are derived, not quoted. Confirm every price against the provider's pricing page before a paid run and update as_of.",
+  "claude-haiku-5-5 prices apply to prompts up to 100K tokens; longer prompts bill higher, which this table does not model: keep Haiku runs under that size or add the long-prompt rate.",
+  "No OpenAI model is pinned yet: add openai/<model> with its list prices before an OpenAI run. The proxy refuses requests for models not listed here."
+ ],
+ "models": {
+  "anthropic/claude-opus-5-5": {
+   "input": 4.0,
+   "output": 20.0,
+   "cache_read": 0.2,
+   "cache_write": 5.0
+  },
+  "anthropic/claude-sonnet-5-5": {
+   "input": 2.0,
+   "output": 10.0,
+   "cache_read": 0.1,
+   "cache_write": 2.5
+  },
+  "anthropic/claude-haiku-5-5": {
+   "input": 0.1,
+   "output": 0.5,
+   "cache_read": 0.01,
+   "cache_write": 0.125
+  }
+ }
+}
