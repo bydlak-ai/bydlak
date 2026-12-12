@@ -749,3 +749,31 @@ fn indexing_that_keeps_panicking_reports_failed() {
     // A failed engine does no periodic work.
     assert!(!e.is_ready());
 }
+
+#[test]
+fn meta_line_counts_split_the_text_into_hits() {
+    let e = ready(&parity_corpus());
+    // Small and large budgets: the last hit may be cut.
+    for budget in [150, 400, 2000] {
+        let (text, meta) = e.search("retry configuration", None, Some(budget));
+        let lines: Vec<&str> = text.lines().collect();
+        let open = lines.iter().position(|l| *l == FENCE_OPEN).expect("fence") + 1;
+        let mut i = open;
+        for (k, h) in meta["hits"].as_array().unwrap().iter().enumerate() {
+            if k > 0 {
+                assert_eq!(lines[i], "", "separator before hit {k}:\n{text}");
+                i += 1;
+            }
+            let title = format!(
+                "{}. {}:{}-{} (",
+                k + 1,
+                h["path"].as_str().unwrap(),
+                h["start_line"],
+                h["end_line"]
+            );
+            assert!(lines[i].starts_with(&title), "hit {k} title:\n{text}");
+            i += 1 + h["lines"].as_u64().unwrap() as usize;
+        }
+        assert_eq!(lines[i], FENCE_CLOSE, "budget {budget}:\n{text}");
+    }
+}

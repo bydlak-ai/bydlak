@@ -220,7 +220,7 @@ pub fn results(h: &Header, query: &str, o: &Outcome, budget: usize, mode: Mode) 
                 out.push_str(l);
                 out.push('\n');
             }
-            shown.push(hit);
+            shown.push((hit, lines.len()));
             continue;
         }
         // The last hit: as many whole lines as fit, then an ellipsis line.
@@ -242,7 +242,7 @@ pub fn results(h: &Header, query: &str, o: &Outcome, budget: usize, mode: Mode) 
                 out.push('\n');
             }
             out.push_str(marker);
-            shown.push(hit);
+            shown.push((hit, fit + 1));
         }
         break;
     }
@@ -250,12 +250,16 @@ pub fn results(h: &Header, query: &str, o: &Outcome, budget: usize, mode: Mode) 
     meta["hits"] = Value::Array(
         shown
             .iter()
-            .map(|h| {
+            .map(|(h, lines)| {
                 let w = &h.why;
                 json!({
                     "path": &*h.path,
                     "start_line": h.start_line,
                     "end_line": h.end_line,
+                    // The snippet lines under the title in the text: Bydlak
+                    // splits the text into hits by these counts, so a file
+                    // line that looks like a title cannot start a hit.
+                    "lines": lines,
                     "label": h.label,
                     "reason": h.reason,
                     "score": h.score,
