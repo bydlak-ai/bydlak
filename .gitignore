@@ -56,3 +56,5 @@ __pycache__/
 
 # Rust engine build output
 /engine/target/
+# Engine blob that `-tags codeintel` embeds (scripts/build-engine.sh fills it)
+/internal/codeintel/blob/
