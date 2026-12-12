@@ -228,6 +228,11 @@ func runIndex(ctx context.Context, w io.Writer, dir, agentDir string, args []str
 	if len(args) == 0 {
 		return errors.New("index: missing subcommand\nusage: " + indexSyntax)
 	}
+	switch args[0] {
+	case "-h", "-help", "--help", "help":
+		_, err := fmt.Fprintln(w, indexSyntax)
+		return err
+	}
 	sub, args := args[0], args[1:]
 	fs := flag.NewFlagSet("index "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -439,7 +444,7 @@ func setFolderIndexing(w io.Writer, dir, agentDir string, on bool) error {
 	if on && !prefs.Get().CodeIntel.IndexingEnabled() {
 		_, _ = fmt.Fprintln(w, "Indexing is turned off globally, so this takes effect once it is turned back on.")
 	}
-	_, err = fmt.Fprintln(w, "A running Bydlak keeps its current engine and tools; restart its engine from the web UI or restart Bydlak to apply this.")
+	_, err = fmt.Fprintln(w, "A running Bydlak keeps its current engine and tools; restart Bydlak to apply this.")
 	return err
 }
 
@@ -469,7 +474,10 @@ func runMCP(ctx context.Context, dir string, r io.Reader, w io.Writer, args []st
 	fs.SetOutput(io.Discard)
 	wait := fs.Duration("wait", defaultIndexWait, "")
 	pos, err := parseInterspersed(fs, args)
-	if err != nil {
+	if errors.Is(err, flag.ErrHelp) {
+		_, err = fmt.Fprintln(w, mcpSyntax)
+		return err
+	} else if err != nil {
 		return fmt.Errorf("mcp: %w\nusage: %s", err, mcpSyntax)
 	}
 	if len(pos) > 0 {
