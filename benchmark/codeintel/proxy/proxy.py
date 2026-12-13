@@ -249,7 +249,8 @@ class Handler(BaseHTTPRequestHandler):
             run._write_totals()
             return self._refuse(402, "spend_cap_reached", refusal)
         stream = bool(body.get("stream"))
-        if stream and run.provider == "openai" and not (body.get("stream_options") or {}).get("include_usage"):
+        if stream and run.provider == "openai" and self.path.rstrip("/").endswith("/chat/completions") \
+                and not (body.get("stream_options") or {}).get("include_usage"):
             body["stream_options"] = dict(body.get("stream_options") or {}, include_usage=True)
             raw = json.dumps(body).encode()
         try:
