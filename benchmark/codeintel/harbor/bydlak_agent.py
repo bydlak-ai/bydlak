@@ -231,13 +231,13 @@ def _run(cmd, cwd, env, timeout, stdout_path, stderr_path):
 
 
 def run_task(cfg, arm, binary, repo, instruction, out, base_url, token, task_id, repetition=0, model=None,
-             grade_cmd=None):
+             grade_cmd=None, home=None):
     """Runs one task in one arm against an already running proxy; returns the
     run record (without proxy totals) and writes the raw outputs to ``out``."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     settings = arm_settings(cfg, arm)
-    home = prepare_home(out / "home", settings)
+    home = prepare_home(home or out / "home", settings)
     m = cfg["model"]
     env = child_env(home, model_env(cfg, proxy_base_url(m["provider"], base_url), token, model))
     db = out / "sessions.db"
@@ -276,7 +276,7 @@ def run_task(cfg, arm, binary, repo, instruction, out, base_url, token, task_id,
 
 
 def run_with_proxy(cfg, arm, binary_info, repo, instruction, out, task_id, upstream=None, upstream_key=None,
-                   prices=None, repetition=0, model=None, grade_cmd=None):
+                   prices=None, repetition=0, model=None, grade_cmd=None, home=None):
     """One run behind its own metering proxy, with a fresh token and the cap."""
     out = Path(out)
     m = cfg["model"]
@@ -286,7 +286,7 @@ def run_with_proxy(cfg, arm, binary_info, repo, instruction, out, task_id, upstr
                             upstream_key=upstream_key)
     try:
         record = run_task(cfg, arm, binary_info["binary"], repo, instruction, out, srv.url, token, task_id,
-                          repetition, model, grade_cmd)
+                          repetition, model, grade_cmd, home)
     finally:
         srv.shutdown()
         srv.server_close()
