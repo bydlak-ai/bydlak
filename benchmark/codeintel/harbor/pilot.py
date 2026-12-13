@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Runs the agent pilot: every arm on each of N tasks, behind a total spend cap.
 
-    pilot.py run --source swe-rebench --split splits/NAME.json --limit 40 \\
-        --version vX.Y.Z --upstream URL --cap-total-usd 1000 --jobs 3 --out RUNS
+    pilot.py run --source swe-rebench --split splits/NAME.json [--part dev|heldout] --limit 40 \\
+        --version vX.Y.Z --upstream URL --cap-total-usd 1000 --jobs 3 --out RUNS [--arm ARM ...]
 
 Tasks are the split's dev tasks from SOURCE, taken in the seeded order
 ``tasks.py`` uses, so a smaller pilot is a prefix of a larger one. The queue
@@ -48,6 +48,7 @@ sys.path.insert(0, str(ROOT / "proxy"))
 import bydlak_agent as agent  # noqa: E402
 import common  # noqa: E402
 import metering  # noqa: E402
+import others  # noqa: E402
 import proxy as meter_proxy  # noqa: E402
 import tasks as task_sets  # noqa: E402
 
@@ -56,11 +57,12 @@ class PilotError(Exception):
     pass
 
 
-def pick_tasks(tasks, split=None, limit=None, seed=task_sets.SEED):
-    """Dev tasks of the split (all tasks without one), in seeded order, first ``limit``."""
+def pick_tasks(tasks, split=None, limit=None, seed=task_sets.SEED, part="dev"):
+    """The split's ``part`` (dev or heldout; all tasks without a split), in
+    seeded order, first ``limit``."""
     if split is not None:
-        dev = set(split["dev"])
-        tasks = [t for t in tasks if t["id"] in dev]
+        keep = set(split[part])
+        tasks = [t for t in tasks if t["id"] in keep]
     tasks = sorted(tasks, key=lambda t: task_sets.order_key(seed, t["id"]))
     return tasks[:limit] if limit else tasks
 
@@ -101,10 +103,17 @@ def run_dir(out, task, arm, rep):
     return Path(out) / "runs" / arm / common.safe_key(task["id"]) / f"r{rep}"
 
 
-def save_patch(repo, path):
-    """The run's changes against the base commit, new files included."""
+# Files a harness keeps for itself in the checkout (Aider's tag cache and
+# history), never part of the agent's change.
+HARNESS_FILES = (".aider*", ".aider*/**")
+
+
+def save_patch(repo, path, base="HEAD"):
+    """The run's changes against the base commit, new files included (and
+    commits the agent made, when ``base`` is the commit the run started at)."""
     subprocess.run(["git", "-C", str(repo), "add", "-A", "-N"], check=False, capture_output=True)
-    diff = subprocess.run(["git", "-C", str(repo), "diff", "--binary", "HEAD"], capture_output=True)
+    diff = subprocess.run(["git", "-C", str(repo), "diff", "--binary", base, "--", "."]
+                          + [f":(exclude,glob){g}" for g in HARNESS_FILES], capture_output=True)
     Path(path).write_bytes(diff.stdout)
 
 
@@ -208,11 +217,18 @@ def make_run_one(cfg, binary_info, out, upstream, key, prices, model=None, grade
         if work.exists():
             shutil.rmtree(work)
         shutil.copytree(tmpl / "repo", work, symlinks=True)
+        base = subprocess.run(["git", "-C", str(work), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              check=True).stdout.strip()
+        instruction = (tmpl / "instruction.txt").read_text("utf-8")
         try:
-            rec = agent.run_with_proxy(cfg, arm, binary_info, work, (tmpl / "instruction.txt").read_text("utf-8"),
-                                       rdir, task["id"], upstream=upstream, upstream_key=key, prices=prices,
-                                       repetition=rep, model=model, grade_cmd=grade_cmd)
-            save_patch(work, rdir / "patch.diff")
+            if arm in others.HARNESSES:
+                rec = others.run_with_proxy(arm, cfg, work, instruction, rdir, task["id"], upstream=upstream,
+                                            upstream_key=key, prices=prices, repetition=rep)
+            else:
+                rec = agent.run_with_proxy(cfg, arm, binary_info, work, instruction, rdir, task["id"],
+                                           upstream=upstream, upstream_key=key, prices=prices, repetition=rep,
+                                           model=model, grade_cmd=grade_cmd)
+            save_patch(work, rdir / "patch.diff", base)
         finally:
             for d in ("home/.cache", "home/tmp"):
                 shutil.rmtree(rdir / d, ignore_errors=True)
@@ -227,7 +243,11 @@ def main():
     subs = parser.add_subparsers(dest="command", required=True)
     r = subs.add_parser("run")
     r.add_argument("--source", choices=sorted(task_sets.SOURCES), required=True)
-    r.add_argument("--split", type=Path, help="splits/NAME.json; only its dev tasks run")
+    r.add_argument("--split", type=Path, help="splits/NAME.json; only its --part tasks run")
+    r.add_argument("--part", choices=("dev", "heldout"), default="dev")
+    r.add_argument("--arm", action="append", dest="only_arms", help="run only this arm (repeatable)")
+    r.add_argument("--harness", action="append", default=[], choices=others.HARNESSES,
+                   help="also run this other harness as an arm (repeatable)")
     r.add_argument("--limit", type=int, required=True)
     r.add_argument("--repetitions", type=int, default=1)
     r.add_argument("--arms", type=Path, default=agent.ARMS)
@@ -258,14 +278,22 @@ def main():
             raise PilotError("--cap-total-usd is below the per-run cap")
         info = agent.resolve_binary(args.binary, args.version)[1]
         split = json.loads(args.split.read_text("utf-8")) if args.split else None
-        tasks = pick_tasks(task_sets.read_tasks(args.source), split, args.limit)
+        tasks = pick_tasks(task_sets.read_tasks(args.source), split, args.limit, part=args.part)
         if not tasks:
             raise PilotError("no tasks selected")
-        items = queue(tasks, list(cfg["arms"]), args.repetitions)
+        arms = list(cfg["arms"])
+        if args.only_arms:
+            unknown = sorted(set(args.only_arms) - set(arms) - {"none"})  # "none": other harnesses only
+            if unknown:
+                raise PilotError(f"unknown arm(s) {unknown}")
+            arms = [a for a in arms if a in args.only_arms]
+        arms += [h for h in args.harness if h not in arms]
+        items = queue(tasks, arms, args.repetitions)
         out = args.out.resolve()
         out.mkdir(parents=True, exist_ok=True)
         common.write_json(out / "pilot.json", {"source": args.source, "split": str(args.split) if args.split else None,
-                                               "tasks": [t["id"] for t in tasks], "arms": list(cfg["arms"]),
+                                               "part": args.part,
+                                               "tasks": [t["id"] for t in tasks], "arms": arms,
                                                "repetitions": args.repetitions, "model": cfg["model"],
                                                "cap_total_usd": args.cap_total_usd, "bydlak": info})
         loglock = threading.Lock()
