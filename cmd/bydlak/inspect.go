@@ -46,7 +46,7 @@ func runInspect(cli cliConfig, args []string) error {
 	}
 	prompt := "Inspect the workspace and report findings with file and line references. Only local read-only navigation tools are available."
 	if codeintel.ToolsEnabled(search) {
-		prompt += " To explore code, start with search_code; use grep and find for exact strings."
+		prompt += " To find code, use search_code each time you look for something; use find_symbol for a definition you can name, and grep only to list every occurrence of an exact string."
 	}
 	cfg := piwire.LoadInspectConfig()
 	if cli.model != "" {

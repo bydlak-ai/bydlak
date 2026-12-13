@@ -335,7 +335,7 @@ func TestPromptInfosNameTheTools(t *testing.T) {
 		t.Fatalf("prompt %v, registered %v", names, reg.Names())
 	}
 	g := strings.Join(PromptInfos()[0].Guidelines, "\n")
-	for _, want := range []string{"search_code first", "grep and find for exact strings", "identifiers"} {
+	for _, want := range []string{"search_code every time", "find_symbol", "grep only when", "identifiers"} {
 		if !strings.Contains(g, want) {
 			t.Errorf("guidance lacks %q", want)
 		}

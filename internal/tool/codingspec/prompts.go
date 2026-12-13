@@ -22,8 +22,8 @@ func PromptInfosFor(search bool) []ToolPromptInfo {
 	findSnippet := "Find files by glob pattern (respects .gitignore; skips paths excluded by agent-ignore files like .cursorignore)"
 	grepSnippet := "Search file contents for patterns (respects .gitignore; skips paths excluded by agent-ignore files like .cursorignore)"
 	if search {
-		findSnippet += " — for file names; to explore code, start with search_code"
-		grepSnippet += " — for exact strings and regexes; to explore code, start with search_code"
+		findSnippet += " — for file names; to find code, use search_code"
+		grepSnippet += " — only to list every occurrence of an exact string or regex; to find code, use search_code or find_symbol"
 	}
 	return []ToolPromptInfo{
 		{Name: "ls", Snippet: "List directory contents", Guidelines: []string{
