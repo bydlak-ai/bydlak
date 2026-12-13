@@ -165,3 +165,52 @@ func TestRetryExhaustionEmitsTerminalError(t *testing.T) {
 		t.Fatalf("expected 4 calls (2 per model x 2 models), got %v", got)
 	}
 }
+
+// stallingProvider streams part of an answer and then breaks on its first
+// call, the way a stalled upstream ends in a read timeout; later calls finish.
+type stallingProvider struct {
+	mu    sync.Mutex
+	calls int
+}
+
+func (p *stallingProvider) Name() string                     { return "stalling" }
+func (p *stallingProvider) Capabilities() ports.Capabilities { return ports.Capabilities{Tools: true} }
+
+func (p *stallingProvider) Stream(ctx context.Context, req core.LLMRequest) (<-chan core.LLMChunk, error) {
+	p.mu.Lock()
+	p.calls++
+	first := p.calls == 1
+	p.mu.Unlock()
+	out := make(chan core.LLMChunk, 4)
+	go func() {
+		defer close(out)
+		out <- core.LLMChunk{ContentDelta: "partial"}
+		if first {
+			out <- core.LLMChunk{Done: true, Err: errors.New("stream read: deadline exceeded")}
+			return
+		}
+		out <- core.LLMChunk{Done: true, Usage: &core.Usage{TotalTokens: 1}}
+	}()
+	return out, nil
+}
+
+// A stream that breaks after showing output ends the turn by default, since a
+// live frontend would show the retry's text twice.
+func TestStallAfterOutputEndsTurnByDefault(t *testing.T) {
+	p := &stallingProvider{}
+	tr := runTurn(t, retryEngine(p, engine.Config{Retry: fastRetry(3)}), "s-stall")
+	if lastKind(tr) == "turn_complete" || p.calls != 1 {
+		t.Fatalf("expected one call and no completed turn, got %d calls, kinds %v", p.calls, tr.kinds)
+	}
+}
+
+// With ResendAfterOutput the same stall is re-issued and the turn completes.
+func TestStallAfterOutputIsResentWhenAllowed(t *testing.T) {
+	p := &stallingProvider{}
+	retry := fastRetry(3)
+	retry.ResendAfterOutput = true
+	tr := runTurn(t, retryEngine(p, engine.Config{Retry: retry}), "s-stall-resend")
+	if lastKind(tr) != "turn_complete" || p.calls != 2 {
+		t.Fatalf("expected two calls and a completed turn, got %d calls, kinds %v", p.calls, tr.kinds)
+	}
+}
