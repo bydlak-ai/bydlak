@@ -151,19 +151,20 @@ func Assemble(cfg HostConfig) (*Host, error) {
 		// The top-level chat and every delegated child share the one durable
 		// store, so a sub-agent's transcript replays like any other session
 		// (see Options.Store).
-		Store:          cfg.Store,
-		Clock:          sysClock{},
-		Cwd:            cwd,
-		AgentDir:       agentDir,
-		Model:          cfg.Config.Model,
-		Models:         pi.SeededModelRegistry(),
-		ContextWindow:  cfg.Config.contextWindow(catalog),
-		DistillModel:   cfg.Config.DistillModel,
-		Reasoning:      cfg.Config.Reasoning,
-		CacheRetention: core.CacheShort,
-		FallbackModels: cfg.Config.FallbackModels,
-		RetryAttempts:  cfg.Config.RetryAttempts,
-		ExtraRuntimes:  extraRT,
+		Store:            cfg.Store,
+		Clock:            sysClock{},
+		Cwd:              cwd,
+		AgentDir:         agentDir,
+		Model:            cfg.Config.Model,
+		Models:           pi.SeededModelRegistry(),
+		ContextWindow:    cfg.Config.contextWindow(catalog),
+		DistillModel:     cfg.Config.DistillModel,
+		Reasoning:        cfg.Config.Reasoning,
+		CacheRetention:   core.CacheShort,
+		FallbackModels:   cfg.Config.FallbackModels,
+		RetryAttempts:    cfg.Config.RetryAttempts,
+		RetryAfterOutput: cfg.Config.RetryAfterOutput,
+		ExtraRuntimes:    extraRT,
 	}
 	// Code intelligence starts in the background and never blocks assembly.
 	// Its state now decides, once for the process, whether every session and

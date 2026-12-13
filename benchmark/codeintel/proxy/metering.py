@@ -13,7 +13,8 @@ Usage is normalized to one shape for both providers:
   separate. In a stream, ``message_start`` carries the input side and
   ``message_delta`` the cumulative ``output_tokens`` (a later value replaces
   an earlier one; it is not added).
-- **OpenAI** (Chat Completions): ``prompt_tokens`` includes
+- **OpenAI** (Chat Completions, and the Responses API's equivalent
+  ``input_tokens``/``output_tokens`` shape, streamed in ``response.completed``): ``prompt_tokens`` includes
   ``prompt_tokens_details.cached_tokens``; ``completion_tokens`` includes
   ``completion_tokens_details.reasoning_tokens``. In a stream, usage arrives
   in the last chunk only when the request set
@@ -57,7 +58,17 @@ def from_anthropic(u, into=None):
 
 
 def from_openai(u):
+    """Chat Completions usage, or Responses API usage (``input_tokens``,
+    ``input_tokens_details.cached_tokens``, ``output_tokens``,
+    ``output_tokens_details.reasoning_tokens``)."""
     out = empty()
+    if "prompt_tokens" not in u and "input_tokens" in u:
+        cached = _int((u.get("input_tokens_details") or {}).get("cached_tokens"))
+        out["cache_read_tokens"] = cached
+        out["input_tokens"] = max(_int(u.get("input_tokens")) - cached, 0)
+        out["output_tokens"] = _int(u.get("output_tokens"))
+        out["reasoning_tokens"] = _int((u.get("output_tokens_details") or {}).get("reasoning_tokens"))
+        return out
     cached = _int((u.get("prompt_tokens_details") or {}).get("cached_tokens"))
     out["cache_read_tokens"] = cached
     out["input_tokens"] = max(_int(u.get("prompt_tokens")) - cached, 0)
@@ -111,9 +122,12 @@ class StreamUsage:
             elif kind == "message_delta" and isinstance(data.get("usage"), dict):
                 self.usage = from_anthropic(data["usage"], self.usage)
         else:
-            self.model = data.get("model") or self.model
+            resp = data.get("response") if isinstance(data.get("response"), dict) else {}
+            self.model = data.get("model") or resp.get("model") or self.model
             if isinstance(data.get("usage"), dict):
                 self.usage = from_openai(data["usage"])
+            elif isinstance(resp.get("usage"), dict):  # Responses API: response.completed
+                self.usage = from_openai(resp["usage"])
 
     def feed(self, text):
         for line in text.splitlines():

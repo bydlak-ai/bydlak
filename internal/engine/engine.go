@@ -65,6 +65,11 @@ type RetryPolicy struct {
 	MaxAttempts int           // attempts per model before falling back; >=1
 	BaseBackoff time.Duration // first backoff; doubles each attempt
 	MaxBackoff  time.Duration // ceiling for the exponential backoff
+	// ResendAfterOutput lets a call that failed after streaming some output
+	// be re-issued too. Only for a frontend that does not show deltas live
+	// (a piped one-shot run): there a repeated partial answer harms nothing,
+	// while ending the turn on one stalled stream loses the whole task.
+	ResendAfterOutput bool
 }
 
 // Engine wires the ports together and spawns session actors. It is safe to

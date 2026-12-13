@@ -76,6 +76,10 @@ func runServe(cfg piwire.Config, dbPath string, approve bool) error {
 }
 
 func runOneShot(cfg piwire.Config, dbPath, task, session string, approve, once bool) error {
+	interactive := term.IsTerminal(os.Stderr.Fd())
+	// Nobody watches a piped run's deltas, so a stream that stalls after
+	// some output is re-issued instead of ending the task.
+	cfg.RetryAfterOutput = !interactive
 	host, store, cleanup, err := assemble(cfg, dbPath, approve, true)
 	if err != nil {
 		return err
@@ -85,7 +89,6 @@ func runOneShot(cfg piwire.Config, dbPath, task, session string, approve, once b
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	interactive := term.IsTerminal(os.Stderr.Fd())
 	if !interactive {
 		cfg.WarnIfNoLLM(os.Stderr)
 	}
