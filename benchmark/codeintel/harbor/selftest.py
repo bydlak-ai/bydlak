@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "proxy"))
 import bydlak_agent as agent  # noqa: E402
 import fake_provider  # noqa: E402
 import metering  # noqa: E402
+import pilot  # noqa: E402
 
 FIXTURE = ROOT / "fixtures" / "agent" / "export-tools-assist.jsonl"
 
@@ -47,9 +48,17 @@ FAKE_BYDLAK = textwrap.dedent("""\
     """)
 
 
+
+def anthropic_arms():
+    """The committed arms with the model block the stand-in agent speaks
+    (Anthropic), so the tests don't depend on the pinned provider."""
+    cfg = agent.load_arms()
+    cfg["model"] = dict(cfg["model"], provider="anthropic", model="claude-opus-5-5")
+    return cfg
+
 class ArmConfigTest(unittest.TestCase):
     def setUp(self):
-        self.cfg = agent.load_arms()
+        self.cfg = anthropic_arms()
 
     def test_arm_settings(self):
         self.assertEqual(agent.arm_settings(self.cfg, "engine-off"), {"code_intel": {"enabled": False, "auto_assist": False}})
@@ -148,7 +157,7 @@ class EndToEndTest(unittest.TestCase):
                 fake.chmod(0o755)
                 repo = d / "repo"
                 repo.mkdir()
-                cfg = agent.load_arms()
+                cfg = anthropic_arms()
                 prices = metering.load_prices(ROOT / "proxy" / "fixtures" / "prices-test.json")
                 info = agent.resolve_binary(str(fake), None)[1]
                 rec = agent.run_with_proxy(cfg, "tools-assist", info, repo, "Where is the retry delay?", d / "run",
@@ -176,6 +185,97 @@ class EndToEndTest(unittest.TestCase):
         finally:
             srv.shutdown()
             srv.server_close()
+
+
+class PilotTest(unittest.TestCase):
+    def tasks(self, n):
+        return [{"id": f"src/t{i}"} for i in range(n)]
+
+    def test_queue_runs_rounds_and_shuffles_arms(self):
+        arms = ["engine-off", "tools-only", "tools-assist"]
+        items = pilot.queue(self.tasks(6), arms)
+        self.assertEqual(len(items), 18)
+        for i in range(0, 18, 6):  # each round holds every task once
+            self.assertEqual(len({t["id"] for t, _, _ in items[i:i + 6]}), 6)
+        for t in self.tasks(6):
+            self.assertEqual(sorted(a for x, a, _ in items if x["id"] == t["id"]), sorted(arms))
+        firsts = {a for _, a, _ in items[:6]}
+        self.assertGreater(len(firsts), 1)
+        self.assertEqual(items, pilot.queue(self.tasks(6), arms))
+
+    def test_pick_tasks_keeps_dev_in_seeded_order(self):
+        tasks = self.tasks(20)
+        split = {"dev": [t["id"] for t in tasks[:10]], "heldout": [t["id"] for t in tasks[10:]]}
+        five = pilot.pick_tasks(tasks, split, 5)
+        self.assertEqual(len(five), 5)
+        self.assertTrue(all(t["id"] in split["dev"] for t in five))
+        self.assertEqual(five, pilot.pick_tasks(tasks, split, 8)[:5])
+
+    def test_budget_reserves_the_per_run_cap(self):
+        b = pilot.Budget(total=25, per_run=10)
+        self.assertTrue(b.try_start())
+        self.assertTrue(b.try_start())
+        self.assertFalse(b.try_start())  # 3 x 10 reserved would pass 25
+        b.finish(1.0)
+        self.assertTrue(b.try_start())  # 1 spent + 2 x 10 reserved
+        self.assertFalse(pilot.Budget(total=25, per_run=10, spent=16).try_start())
+
+    def test_pilot_stops_at_the_cap_and_resumes(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = pilot.queue(self.tasks(4), ["a", "b"])
+            ran = []
+
+            def run_one(task, arm, rep, rdir):
+                ran.append((task["id"], arm))
+                Path(rdir).mkdir(parents=True)
+                rec = {"status": "completed", "proxy": {"spent_usd": 4.0, "requests": 1}}
+                (Path(rdir) / "run.json").write_text(json.dumps(rec))
+                return rec
+
+            events = []
+            p = pilot.Pilot({}, items, d, run_one, pilot.Budget(20, 5), 2, events.append)
+            self.assertEqual(p.run(), 3)
+            self.assertLessEqual(len(ran) * 4.0, 20)
+            self.assertTrue(p.capped)
+            first = list(ran)
+            p = pilot.Pilot({}, items, d, run_one, pilot.Budget(100, 5, spent=len(first) * 4.0), 2, events.append)
+            self.assertEqual(p.run(), 0)
+            self.assertEqual(len(ran), len(items))
+            self.assertEqual(sorted(ran), sorted((t["id"], a) for t, a, _ in items))
+
+    def test_pilot_starts_no_run_on_a_full_disk(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = pilot.queue(self.tasks(2), ["a"])
+            ran = []
+
+            def run_one(task, arm, rep, rdir):
+                ran.append(task["id"])
+                Path(rdir).mkdir(parents=True)
+                (Path(rdir) / "run.json").write_text("{}")
+                return {"status": "completed", "proxy": {"spent_usd": 0.0, "requests": 0}}
+
+            free = iter([10, 1, 1])
+            p = pilot.Pilot({}, items, d, run_one, pilot.Budget(10, 1), 1, lambda e: None, min_free_bytes=5,
+                            free_bytes=lambda: next(free))
+            self.assertEqual(p.run(), 4)
+            self.assertEqual(len(ran), 1)
+
+    def test_a_failed_run_is_logged_and_counted(self):
+        with tempfile.TemporaryDirectory() as d:
+            items = pilot.queue(self.tasks(1), ["a"])
+
+            def run_one(task, arm, rep, rdir):
+                (Path(rdir) / "proxy").mkdir(parents=True)
+                (Path(rdir) / "proxy" / "totals.json").write_text(json.dumps({"spent_usd": 2.5}))
+                raise RuntimeError("boom")
+
+            events = []
+            budget = pilot.Budget(10, 5)
+            p = pilot.Pilot({}, items, d, run_one, budget, 1, events.append)
+            self.assertEqual(p.run(), 0)
+            self.assertEqual(budget.spent, 2.5)
+            self.assertEqual([e["event"] for e in events], ["start", "error"])
+            self.assertEqual(pilot.spent_so_far(d), 2.5)
 
 
 if __name__ == "__main__":

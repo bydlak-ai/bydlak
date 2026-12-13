@@ -52,6 +52,9 @@ type Options struct {
 	// provider failure per model before falling back; 0 takes the engine's
 	// default.
 	RetryAttempts int
+	// RetryAfterOutput re-issues a call that failed after part of its answer
+	// streamed; see engine.RetryPolicy.ResendAfterOutput.
+	RetryAfterOutput bool
 	// DistillModel, when set, runs the background distillers — the compaction
 	// Summarizer here and the Mind curator (wired by the host) — on a cheaper,
 	// faster model than the main agent. Distillation is template extraction,
@@ -228,7 +231,7 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 		Reasoning:      o.Reasoning,
 		CacheRetention: o.CacheRetention,
 		FallbackModels: o.FallbackModels,
-		Retry:          engine.RetryPolicy{MaxAttempts: o.RetryAttempts},
+		Retry:          engine.RetryPolicy{MaxAttempts: o.RetryAttempts, ResendAfterOutput: o.RetryAfterOutput},
 		// Slash commands expand at projection, never in the log: every host
 		// (CLI, TUI, serve, web) gets them by construction, and the persisted
 		// transcript keeps exactly what the user typed.

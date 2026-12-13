@@ -67,6 +67,10 @@ type Config struct {
 	// provider failure per model before falling back (BYDLAK_LLM_RETRIES). 0
 	// takes the engine's default.
 	RetryAttempts int
+	// RetryAfterOutput re-issues a provider call that failed after part of
+	// its answer streamed. Set by the piped one-shot run, which shows no
+	// deltas live; interactive frontends keep it off.
+	RetryAfterOutput bool
 	// Vault is the managed-secret store opened from the agent config dir, the
 	// request-time fallback when the key is not exported in the environment.
 	// Nil when no config dir exists or the vault failed to open (env-only).

@@ -101,7 +101,7 @@ func TestSearchToolsInSystemPrompt(t *testing.T) {
 			t.Errorf("indexing on: %s snippet %q does not point to search_code", name, lines[name])
 		}
 	}
-	for _, want := range []string{"call search_code first", "grep and find for exact strings", "identifiers you expect"} {
+	for _, want := range []string{"Use search_code every time", "Use find_symbol", "Use grep only when you need every occurrence", "identifiers you expect"} {
 		if !strings.Contains(cfg.SystemPrompt, want) {
 			t.Errorf("indexing on: guidance lacks %q", want)
 		}

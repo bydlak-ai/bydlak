@@ -70,7 +70,7 @@ func (e *Engine) streamWithRetry(ctx context.Context, c *Conversation, req core.
 			if errors.As(err, &pe) && !pe.Retryable() {
 				return e.failStream(ctx, c, err, canResendPrompt), streamFailed
 			}
-			if emitted || providerTools {
+			if (emitted && !e.cfg.Retry.ResendAfterOutput) || providerTools {
 				return e.failStream(ctx, c, err, canResendPrompt), streamFailed
 			}
 			// Out of attempts for this model: stop retrying and fall back.

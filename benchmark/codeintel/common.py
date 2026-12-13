@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parent
 REPO_ROOT = ROOT.parents[1]
@@ -222,12 +223,24 @@ def download(url, dest, sha256=None):
     return dest
 
 
-def fetch_json(url):
+def fetch_json(url, attempts=5, pause=5.0):
+    """GETs JSON, retrying timeouts, connection errors and 5xx/429 answers
+    with a growing pause; any other HTTP error is raised at once."""
+    import urllib.error
     import urllib.request
 
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        return json.load(resp)
+    for attempt in range(1, attempts + 1):
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                return json.load(resp)
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 and exc.code < 500 or attempt == attempts:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == attempts:
+                raise
+        time.sleep(pause * attempt)
 
 
 def sha256_file(path):
