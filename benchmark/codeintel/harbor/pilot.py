@@ -38,6 +38,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -68,14 +69,21 @@ def pick_tasks(tasks, split=None, limit=None, seed=task_sets.SEED, part="dev"):
 
 
 def queue(tasks, arms, repetitions=1, seed=task_sets.SEED):
-    """(task, arm, repetition) in task-major order; the arm order within a task
-    is shuffled by a seed so no arm always goes first."""
-    out = []
+    """(task, arm, repetition) in rounds: each round runs one arm of every
+    task, so runs of the same task sit a whole round apart and never overlap
+    while there are more tasks than jobs (no run can lean on another run of
+    its task). The arm order of each task is shuffled by a seed so no arm
+    always goes first."""
+    orders = {}
     for t in tasks:
         for r in range(repetitions):
             order = list(arms)
             random.Random(task_sets.order_key(seed, f"{t['id']}/{r}")).shuffle(order)
-            out += [(t, a, r) for a in order]
+            orders[(t["id"], r)] = order
+    out = []
+    for r in range(repetitions):
+        for i in range(len(arms)):
+            out += [(t, orders[(t["id"], r)][i], r) for t in tasks]
     return out
 
 
@@ -194,6 +202,12 @@ def spent_so_far(out):
 
 def make_run_one(cfg, binary_info, out, upstream, key, prices, model=None, grade_cmd=None):
     templates = Path(out) / "checkouts"
+
+    def workroot():
+        root = Path(out) / "work"
+        root.mkdir(exist_ok=True)
+        root.chmod(0o311)  # enter a known folder and make new ones, never list them
+        return root
     tlock = threading.Lock()
     task_locks = {}
 
@@ -213,9 +227,10 @@ def make_run_one(cfg, binary_info, out, upstream, key, prices, model=None, grade
         rdir = Path(rdir)
         if rdir.exists():
             shutil.rmtree(rdir)  # a run that never wrote run.json starts over
-        work = rdir.parent / f"r{rep}.checkout"
-        if work.exists():
-            shutil.rmtree(work)
+        # The checkout and HOME live in a fresh random folder under a root no
+        # agent can list, so no run can find another run's files from its own.
+        box = workroot() / uuid.uuid4().hex
+        work, home = box / "repo", box / "home"
         shutil.copytree(tmpl / "repo", work, symlinks=True)
         base = subprocess.run(["git", "-C", str(work), "rev-parse", "HEAD"], capture_output=True, text=True,
                               check=True).stdout.strip()
@@ -223,16 +238,14 @@ def make_run_one(cfg, binary_info, out, upstream, key, prices, model=None, grade
         try:
             if arm in others.HARNESSES:
                 rec = others.run_with_proxy(arm, cfg, work, instruction, rdir, task["id"], upstream=upstream,
-                                            upstream_key=key, prices=prices, repetition=rep)
+                                            upstream_key=key, prices=prices, repetition=rep, home=home)
             else:
                 rec = agent.run_with_proxy(cfg, arm, binary_info, work, instruction, rdir, task["id"],
                                            upstream=upstream, upstream_key=key, prices=prices, repetition=rep,
-                                           model=model, grade_cmd=grade_cmd)
+                                           model=model, grade_cmd=grade_cmd, home=home)
             save_patch(work, rdir / "patch.diff", base)
         finally:
-            for d in ("home/.cache", "home/tmp"):
-                shutil.rmtree(rdir / d, ignore_errors=True)
-            shutil.rmtree(work, ignore_errors=True)
+            shutil.rmtree(box, ignore_errors=True)
         return rec
 
     return run_one

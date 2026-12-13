@@ -191,15 +191,16 @@ class PilotTest(unittest.TestCase):
     def tasks(self, n):
         return [{"id": f"src/t{i}"} for i in range(n)]
 
-    def test_queue_is_task_major_and_shuffles_arms(self):
+    def test_queue_runs_rounds_and_shuffles_arms(self):
         arms = ["engine-off", "tools-only", "tools-assist"]
         items = pilot.queue(self.tasks(6), arms)
         self.assertEqual(len(items), 18)
-        for i in range(0, 18, 3):
-            group = items[i:i + 3]
-            self.assertEqual(len({t["id"] for t, _, _ in group}), 1)
-            self.assertEqual(sorted(a for _, a, _ in group), sorted(arms))
-        self.assertGreater(len({tuple(a for _, a, _ in items[i:i + 3]) for i in range(0, 18, 3)}), 1)
+        for i in range(0, 18, 6):  # each round holds every task once
+            self.assertEqual(len({t["id"] for t, _, _ in items[i:i + 6]}), 6)
+        for t in self.tasks(6):
+            self.assertEqual(sorted(a for x, a, _ in items if x["id"] == t["id"]), sorted(arms))
+        firsts = {a for _, a, _ in items[:6]}
+        self.assertGreater(len(firsts), 1)
         self.assertEqual(items, pilot.queue(self.tasks(6), arms))
 
     def test_pick_tasks_keeps_dev_in_seeded_order(self):
