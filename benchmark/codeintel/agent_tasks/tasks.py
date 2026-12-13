@@ -26,7 +26,7 @@ order (stable when the dataset grows), optionally per language. Splits use
 once before any tuning. Fetch records the dataset revision it read.
 
     tasks.py fetch SOURCE [--max-rows N]
-    tasks.py load SOURCE [--limit N] [--language L ...] [--seed S]
+    tasks.py load SOURCE [--limit N] [--language L ...] [--seed S] [--with-image]
     tasks.py split SOURCE [SOURCE ...] --name NAME      # writes splits/NAME.json (once)
     tasks.py verify-split splits/NAME.json              # exit 1 when a loaded task set changed
     tasks.py prepare --source SOURCE --task ID --dest DIR   # checkout at base commit + instruction.txt
@@ -62,7 +62,7 @@ SOURCES = {
 # Row fields kept in the cache (large fields such as patches and test logs are dropped).
 KEEP = ("instance_id", "repo", "org", "number", "base_commit", "base", "problem_statement", "resolved_issues",
         "requirements", "interface", "repo_language", "language", "created_at", "gold_context", "gold_contexts",
-        "context", "source", "original_inst_id")
+        "context", "source", "original_inst_id", "docker_image", "image_name")
 GOLD_FIELDS = ("gold_context", "gold_contexts", "context")
 
 
@@ -132,6 +132,9 @@ def normalize(source, row):
             "repo_url": f"https://github.com/{repo}.git", "base_commit": base, "instruction": instruction,
             "language": row.get("language") or row.get("repo_language") or "",
             "grader": {"kind": "swe-harness", "dataset": SOURCES[source]["dataset"], "instance_id": iid}}
+    image = row.get("docker_image") or row.get("image_name")
+    if image:
+        task["grader"]["image"] = image
     for f in GOLD_FIELDS:
         if row.get(f) is not None and source == "contextbench":
             task["gold_context"] = row[f]
@@ -160,10 +163,12 @@ def order_key(seed, task_id):
     return hashlib.sha256(f"{seed}\0{task_id}".encode()).hexdigest()
 
 
-def subset(tasks, limit=None, languages=None, seed=SEED):
+def subset(tasks, limit=None, languages=None, seed=SEED, with_image=False):
     """The first ``limit`` tasks in seeded hash order (per language when
-    ``languages`` is given), returned sorted by id."""
-    pool = [t for t in tasks if not languages or t.get("language") in languages]
+    ``languages`` is given; only tasks whose grader names a prebuilt image
+    when ``with_image``), returned sorted by id."""
+    pool = [t for t in tasks if (not languages or t.get("language") in languages)
+            and (not with_image or t["grader"].get("image"))]
     pool.sort(key=lambda t: order_key(seed, t["id"]))
     if limit is None:
         chosen = pool
@@ -217,6 +222,7 @@ def main():
     lo.add_argument("--limit", type=int)
     lo.add_argument("--language", action="append")
     lo.add_argument("--seed", default=SEED)
+    lo.add_argument("--with-image", action="store_true", help="only tasks with a prebuilt grading image")
     sp = subs.add_parser("split")
     sp.add_argument("sources", nargs="+", choices=sorted(SOURCES))
     sp.add_argument("--name", required=True)
@@ -233,7 +239,7 @@ def main():
             raw = fetch(args.source, max_rows=args.max_rows)
             print(json.dumps({"fetched": args.source, "raw": str(raw)}))
         elif args.command == "load":
-            tasks = subset(load(args.source), args.limit, args.language, args.seed)
+            tasks = subset(load(args.source), args.limit, args.language, args.seed, args.with_image)
             print(json.dumps({"loaded": args.source, "tasks": len(tasks), "out": str(save(args.source, tasks))}))
         elif args.command == "split":
             out = splitter.HERE / f"{args.name}.json"
