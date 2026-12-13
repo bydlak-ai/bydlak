@@ -111,10 +111,10 @@ def summarize_opencode(stdout):
     return {"steps": steps, "tool_calls": calls, "format": "opencode-json"}
 
 
-def run_task(harness, cfg, repo, instruction, out, base_url, token, task_id, repetition=0):
+def run_task(harness, cfg, repo, instruction, out, base_url, token, task_id, repetition=0, home=None):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    home = out / "home"
+    home = Path(home or out / "home")
     (home / "tmp").mkdir(parents=True, exist_ok=True)
     m = cfg["model"]
     model, reasoning = m["model"], m.get("reasoning") or "medium"
@@ -157,7 +157,7 @@ def run_task(harness, cfg, repo, instruction, out, base_url, token, task_id, rep
 
 
 def run_with_proxy(harness, cfg, repo, instruction, out, task_id, upstream=None, upstream_key=None, prices=None,
-                   repetition=0):
+                   repetition=0, home=None):
     out = Path(out)
     m = cfg["model"]
     prices = prices or metering.load_prices(ROOT / "proxy" / "prices.json")
@@ -165,7 +165,7 @@ def run_with_proxy(harness, cfg, repo, instruction, out, task_id, upstream=None,
     srv = meter_proxy.start(m["provider"], prices, m["spend_cap_usd"], out / "proxy", token, upstream=upstream,
                             upstream_key=upstream_key)
     try:
-        record = run_task(harness, cfg, repo, instruction, out, srv.url, token, task_id, repetition)
+        record = run_task(harness, cfg, repo, instruction, out, srv.url, token, task_id, repetition, home)
     finally:
         srv.shutdown()
         srv.server_close()
