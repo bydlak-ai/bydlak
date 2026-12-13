@@ -86,8 +86,21 @@ def runs_by_group(runs):
     return groups
 
 
+# With a prebuilt image the harness drops the task's install command, trusting
+# the image's own install. In many SWE-rebench images that install points at
+# /<repo> while the code sits in /testbed, so the package cannot be imported
+# and even the dataset's own fix fails. Keeping the install command reinstalls
+# it from /testbed before the tests run.
+KEEP_INSTALL = (
+    "import runpy, swebench.harness.test_spec.test_spec as t; "
+    "keep = t._make_remote_eval_compatible; "
+    "t._make_remote_eval_compatible = lambda script, install: keep(script, None); "
+    "runpy.run_module('swebench.harness.run_evaluation', run_name='__main__')"
+)
+
+
 def harness_cmd(harness, dataset, preds, run_id, workers, report_dir):
-    return [str(Path(harness) / ".venv" / "bin" / "python"), "-m", "swebench.harness.run_evaluation",
+    return [str(Path(harness) / ".venv" / "bin" / "python"), "-c", KEEP_INSTALL,
             "--dataset_name", str(dataset), "--split", "test", "--predictions_path", str(preds),
             "--max_workers", str(workers), "--run_id", run_id, "--namespace", NAMESPACE,
             "--timeout", "1800", "--report_dir", str(report_dir), "--cache_level", "instance"]
