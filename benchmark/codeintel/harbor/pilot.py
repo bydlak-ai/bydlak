@@ -114,6 +114,9 @@ def run_dir(out, task, arm, rep):
 # Files a harness keeps for itself in the checkout (Aider's tag cache and
 # history), never part of the agent's change.
 HARNESS_FILES = (".aider*", ".aider*/**")
+# Build output an agent leaves behind while testing; it is never part of a fix,
+# and a container that already has it refuses the whole patch.
+BUILD_FILES = ("**/__pycache__/**", "**/*.pyc", "**/*.egg-info/**", "**/.coverage", "**/.pytest_cache/**")
 
 
 def save_patch(repo, path, base="HEAD"):
@@ -121,7 +124,7 @@ def save_patch(repo, path, base="HEAD"):
     commits the agent made, when ``base`` is the commit the run started at)."""
     subprocess.run(["git", "-C", str(repo), "add", "-A", "-N"], check=False, capture_output=True)
     diff = subprocess.run(["git", "-C", str(repo), "diff", "--binary", base, "--", "."]
-                          + [f":(exclude,glob){g}" for g in HARNESS_FILES], capture_output=True)
+                          + [f":(exclude,glob){g}" for g in HARNESS_FILES + BUILD_FILES], capture_output=True)
     Path(path).write_bytes(diff.stdout)
 
 

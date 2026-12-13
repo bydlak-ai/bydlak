@@ -13,6 +13,7 @@ import sys
 import tarfile
 import tempfile
 import textwrap
+import subprocess
 import unittest
 
 sys.dont_write_bytecode = True
@@ -202,6 +203,25 @@ class PilotTest(unittest.TestCase):
         firsts = {a for _, a, _ in items[:6]}
         self.assertGreater(len(firsts), 1)
         self.assertEqual(items, pilot.queue(self.tasks(6), arms))
+
+    def test_save_patch_leaves_out_harness_and_build_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            (repo / "pkg").mkdir(parents=True)
+            git = lambda *a: subprocess.run(["git", "-C", str(repo), *a], check=True, capture_output=True)
+            git("init", "-q")
+            (repo / "pkg" / "mod.py").write_text("x = 1\n")
+            git("add", "-A")
+            git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+            (repo / "pkg" / "mod.py").write_text("x = 2\n")
+            for junk in ("pkg/__pycache__/mod.cpython-312.pyc", "pkg.egg-info/PKG-INFO", ".coverage",
+                         ".pytest_cache/v/x", ".aider.tags.cache.v4/cache.db"):
+                (repo / junk).parent.mkdir(parents=True, exist_ok=True)
+                (repo / junk).write_bytes(b"\x00junk")
+            out = Path(tmp) / "patch.diff"
+            pilot.save_patch(repo, out)
+            files = [l.split(" b/", 1)[1] for l in out.read_text().splitlines() if l.startswith("diff --git ")]
+            self.assertEqual(files, ["pkg/mod.py"])
 
     def test_pick_tasks_keeps_dev_in_seeded_order(self):
         tasks = self.tasks(20)
