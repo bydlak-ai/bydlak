@@ -26,7 +26,8 @@ import (
 // Config tunes the engine. Defaults are applied by New.
 type Config struct {
 	// CodingProfile selects a narrower prompt and schema list; an empty prompt keeps the full profile.
-	CodingProfile func(string, []core.ToolSchema) (string, []core.ToolSchema)
+	CodingProfile   func(string, []core.ToolSchema) (string, []core.ToolSchema)
+	InitialEvidence func(context.Context, core.SessionID, string) string
 	// ProjectTools may shorten redundant tool results without changing the event log.
 	ProjectTools       func([]core.Message) []core.Message
 	CompletionEvidence func(context.Context) *core.CheckEvidence
@@ -1175,6 +1176,11 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 			reqMsgs = append(reqMsgs, contextMsgs...)
 		}
 
+		if iter == 0 && compact && e.cfg.InitialEvidence != nil {
+			if evidence := e.cfg.InitialEvidence(ctx, c.id, userText); evidence != "" {
+				reqMsgs = append(reqMsgs[:len(reqMsgs):len(reqMsgs)], core.Message{Role: core.RoleUser, Content: evidence})
+			}
+		}
 		if e.cfg.ProjectTools != nil {
 			reqMsgs = e.cfg.ProjectTools(reqMsgs)
 		}
