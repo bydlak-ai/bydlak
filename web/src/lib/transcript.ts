@@ -146,6 +146,7 @@ export interface PendingQuestions {
 /** A bash command that outlived its wait and continues as a kernel job. */
 export interface BackgroundJob {
   id: string;
+  replayed?: boolean;
   command: string;
 }
 
@@ -244,7 +245,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       };
       for (const it of action.items) {
         if (it.kind === "tool" && it.result) {
-          s = trackBackground(s, it.call, it.result);
+          s = trackBackground(s, it.call, it.result, true);
         }
       }
       return s;
@@ -654,6 +655,7 @@ function trackBackground(
   state: ChatState,
   call: ToolCall,
   result: ToolResult,
+  replayed = false,
 ): ChatState {
   let { jobs, scheduled } = state;
 
@@ -668,7 +670,7 @@ function trackBackground(
     if (m) {
       const a = objArgs(call);
       const command = typeof a.command === "string" ? a.command : "";
-      jobs = [...jobs.filter((j) => j.id !== m[1]), { id: m[1], command }];
+      jobs = [...jobs.filter((j) => j.id !== m[1]), { id: m[1], command, replayed }];
     }
   }
 
@@ -908,6 +910,9 @@ export function replayToItems(events: ReplayEvent[]): TranscriptItem[] {
 
   for (const ev of events) {
     switch (ev.type) {
+      case "notice":
+        items.push({ kind: "notice", id: id++, text: ev.text });
+        break;
       case "user":
         items.push({ kind: "user", id: id++, text: ev.text, parts: ev.parts, seq: ev.seq });
         break;

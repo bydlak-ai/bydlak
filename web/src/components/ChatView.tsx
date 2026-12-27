@@ -748,7 +748,7 @@ const Item = memo(function Item({
     case "notice":
       if (thread) {
         return (
-          <div className="chat-notice">
+          <div className="chat-notice" role={item.turn ? undefined : "status"}>
             {!item.turn && <Bell size={12} aria-hidden="true" />}
             <span>{item.text}</span>
           </div>

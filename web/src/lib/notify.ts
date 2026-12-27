@@ -13,7 +13,7 @@ let audioCtx: AudioContext | null = null;
 function chime(): void {
   audioCtx ??= new AudioContext();
   const ctx = audioCtx;
-  if (ctx.state === "suspended") void ctx.resume();
+  if (ctx.state === "suspended") void ctx.resume().catch(() => {});
   const notes: [freq: number, at: number][] = [
     [880, 0],
     [1318.5, 0.1],
@@ -31,6 +31,27 @@ function chime(): void {
     osc.start(t);
     osc.stop(t + 0.4);
   }
+}
+
+// Unlock audio during a gesture, before a hidden tab needs to play it.
+function unlockAudio() {
+  if (!getSettings().backgroundSound || !("AudioContext" in window)) return;
+  try {
+    audioCtx ??= new AudioContext();
+    void audioCtx.resume().then(() => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    }).catch(() => {});
+  } catch { /* Audio may be unavailable. */ }
+}
+window.addEventListener("pointerdown", unlockAudio);
+window.addEventListener("keydown", unlockAudio);
+
+export function notifyBackground(body: string): void {
+  if (getSettings().backgroundSound) {
+    try { chime(); } catch { /* The chat notice remains available. */ }
+  }
+  desktopNotification("Bydlak", body);
 }
 
 /** Ask for notification permission; resolves true if granted. */
@@ -118,12 +139,16 @@ export function notifyRunComplete(title: string | null, finalText?: string): voi
     chimePerSetting();
   }
 
+  desktopNotification(title || "Agent", "Finished responding");
+}
+
+function desktopNotification(title: string, body: string) {
   if (
-    settings.systemNotifications &&
+    getSettings().systemNotifications &&
     !document.hasFocus() &&
     "Notification" in window &&
     Notification.permission === "granted"
   ) {
-    new Notification(title || "Agent", { body: "Finished responding" });
+    try { new Notification(title, { body }); } catch { /* Unsupported on some mobile browsers. */ }
   }
 }

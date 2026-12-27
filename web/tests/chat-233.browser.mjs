@@ -86,6 +86,7 @@ try {
   const build = spawnSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', output], { cwd: web, encoding: 'utf8', timeout: 120000 });
   if (build.status !== 0) throw new Error(`Vite build failed: ${build.error ?? ''}\n${build.stdout ?? ''}\n${build.stderr ?? ''}`);
   fixture = await chatFixture(output, ({ pathname, json }) => {
+    if (pathname === '/api/jobs/j42/tail') { json({ status: 'exited', exit_code: 0, data: '', offset: 0 }); return true; }
     if (pathname === '/api/settings') { json(settings); return true; }
     if (pathname === '/api/commands') { json({ commands: [{ name: 'fixture', description: 'Fixture command' }] }); return true; }
     return false;
@@ -363,6 +364,15 @@ try {
   assert.deepEqual(fixture.errors, []);
   assert.deepEqual(exceptions, []);
 
+  phase = 'background completion without desktop permission';
+  await evaluate(`window.notes = 0; const startNote = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function(...args) { window.notes++; return startNote.apply(this, args); };
+    Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`);
+  fixture.background(slash, 'j42');
+  await wait('last job reported while hidden', text('Background work finished'));
+  assert.equal(await evaluate('window.notes'), 2);
+  await evaluate('delete document.hidden; document.dispatchEvent(new Event("visibilitychange"))');
+  observe('Last background job produced a chat message and a two-note chime while hidden');
   phase = 'focus mode';
   settings.focus = true;
   await evaluate(`localStorage.setItem('bydlak.motion', JSON.stringify({ focus: true, juice: 'wild' }))`);
@@ -383,6 +393,11 @@ try {
   await delay(400);
   assert.equal(await evaluate('motionProbe.fills'), 0, 'Focus draws no drift, sparks or burst');
   assert.equal(await evaluate(`document.querySelector('#${focused} .chat-composer').getAnimations().length`), 0);
+  await evaluate(`window.notes = 0; const startNote = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function(...args) { window.notes++; return startNote.apply(this, args); }`);
+  fixture.notice(quiet, 'Checks passed overnight');
+  await wait('scheduled report visible', text('Checks passed overnight'));
+  assert.equal(await evaluate('window.notes'), 2);
   observe('Focus mode: no drift, working sparks or completion burst; the live dot holds still');
   assert.deepEqual(fixture.errors, []);
   assert.deepEqual(exceptions, []);

@@ -89,6 +89,7 @@ export async function chatFixture(root, handleApi = () => false) {
           case '/api/models': return json({ models: [model], current: model.id });
           case '/api/commands': return json({ commands: [] });
           case '/api/activity': return json({ standing: [], runs: [] });
+          case '/api/index': return json({ status: 'disabled' });
           case '/api/evidence': return json({ status: 'not checked' });
           case '/api/sessions': return json({ sessions: [...sessions.values()].filter((s) => s.title).map(({ id, title, updated_at }) => ({ id, title, updated_at })) });
         }
@@ -162,6 +163,13 @@ export async function chatFixture(root, handleApi = () => false) {
   return {
     origin: `http://127.0.0.1:${server.address().port}`, sessions, frames, requests, errors,
     subscribers: (s) => [...peers].filter((peer) => peer.session === s).length,
+    notice(s, text) {
+      for (const peer of peers) if (peer.session === s) peer.send({ type: 'notice', session: s.id, text });
+    },
+    background(s, id) {
+      emit(s, 'tool_started', { call: { ID: id, Name: 'bash', Args: { command: 'check' } } });
+      emit(s, 'tool_finished', { result: { CallID: id, Content: `Running in the background as job ${id} (pid 42)` } });
+    },
     delta(s, text) { s.text += text; emit(s, 'message_delta', { text }); },
     finish(s) {
       if (!s.active || !s.approved) throw new Error('Fixture turn is not running after approval');

@@ -95,6 +95,36 @@ func (s *Store) NotifyFrom(ctx context.Context, text, session, source string) er
 	return nil
 }
 
+type DeliveredNotice struct {
+	Text        string
+	DeliveredAt time.Time
+}
+
+// DeliveredNotices restores chat history without claiming or re-alerting pending messages.
+func (s *Store) DeliveredNotices(ctx context.Context, via, principal, session string) ([]DeliveredNotice, error) {
+	if outbox.IsBroadcast(session) {
+		return nil, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT message, delivered_at FROM outbox
+ WHERE session_id = ? AND principal IN (?, '') AND delivered_via = ? AND delivered_at > 0
+ ORDER BY delivered_at, id`, session, principal, via)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var notices []DeliveredNotice
+	for rows.Next() {
+		var m DeliveredNotice
+		var at int64
+		if err := rows.Scan(&m.Text, &at); err != nil {
+			return nil, err
+		}
+		m.DeliveredAt = time.Unix(0, at)
+		notices = append(notices, m)
+	}
+	return notices, rows.Err()
+}
+
 // ClaimOutboxFor is the addressed claim: it takes the principal's messages —
 // never another principal's — and only those that belong to a session this
 // door holds open:

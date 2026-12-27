@@ -502,6 +502,12 @@ html[data-focus] .chat-king-stamp { display: none; }
 }
 
 .chat-notice svg { flex: none; translate: 0 1px; }
+.chat-notice[role="status"] {
+  color: var(--text);
+  border-inline-start: 2px solid var(--accent);
+  padding: 6px 12px;
+  background: var(--card);
+}
 
 /* Work list: a turn's tool steps folded into one line, rows on a rule. */
 .chat-work { display: flex; flex-direction: column; min-width: 0; }

@@ -14,6 +14,7 @@ export interface Settings {
   systemNotifications: boolean;
   /** Play a short chime when an agent finishes responding. */
   completionSound: boolean;
+  backgroundSound: boolean;
   /** Read the agent's final reply aloud when it finishes responding. */
   speakResponses: boolean;
   lanternGlow: boolean;
@@ -25,6 +26,7 @@ export interface Settings {
 const DEFAULTS: Settings = {
   systemNotifications: false,
   completionSound: false,
+  backgroundSound: true,
   speakResponses: false,
   lanternGlow: true,
   displayHeadings: true,
