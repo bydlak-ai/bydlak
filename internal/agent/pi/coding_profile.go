@@ -39,7 +39,7 @@ func codingProfile(opts PromptOptions) func(string, []core.ToolSchema) (string, 
 		var names []string
 		for _, s := range all {
 			switch s.Name {
-			case "ls", "find", "grep", "read", "edit", "write", "bash", "search_code", "find_symbol", "outline", "await":
+			case "ls", "find", "grep", "read", "edit", "write", "bash", "search_code", "find_symbol", "outline", "await", "ask":
 				subset = append(subset, s)
 				names = append(names, s.Name)
 			}
@@ -48,6 +48,7 @@ func codingProfile(opts PromptOptions) func(string, []core.ToolSchema) (string, 
 		b.WriteString("You are a coding agent. Inspect the existing code, make the smallest requested change, and verify it locally. Respect project instructions and permissions. Do not publish or perform unrequested destructive actions. Report what you changed and tested.\nAvailable tools: ")
 		b.WriteString(strings.Join(append(names, engine.ActivateTools), ", "))
 		b.WriteString(". Call activate_tools for skills, specialized workflows, or any missing capability.\n")
+		b.WriteString(approvalRule + "\n")
 		appendPromptContext(&b, opts, false, opts.Cwd, opts.Now)
 		return b.String(), subset
 	}
