@@ -127,7 +127,7 @@ func assemble(cfg piwire.Config, dbPath string, approve, quiet bool) (*piwire.Ho
 	}
 	host, err := piwire.Assemble(piwire.HostConfig{
 		Config:             cfg,
-		CompletionEvidence: completionCapture(os.Getenv("BYDLAK_COMPLETION_CHECK")),
+		CompletionEvidence: completionCapture(os.Getenv("BYDLAK_COMPLETION_CHECK"), os.Getenv("BYDLAK_COMPLETION_TRUSTED_ROOT")),
 		Store:              store,
 		Observer:           obs.NewSlogObserver(logger),
 		Approve:            approve,

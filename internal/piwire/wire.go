@@ -39,7 +39,7 @@ import (
 // transcripts persist and replay like any session; only memory (Mind) stays
 // the self's.
 type HostConfig struct {
-	CompletionEvidence func(context.Context, string) *core.CheckEvidence
+	CompletionEvidence func(context.Context, string, core.CompletionScope) *core.CheckEvidence
 	Config             Config
 	Store              ports.SessionStore
 	Observer           ports.Observer

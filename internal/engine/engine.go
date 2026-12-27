@@ -12,6 +12,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sync"
@@ -30,7 +31,7 @@ type Config struct {
 	InitialEvidence func(context.Context, core.SessionID, string) string
 	// ProjectTools may shorten redundant tool results without changing the event log.
 	ProjectTools       func([]core.Message) []core.Message
-	CompletionEvidence func(context.Context) *core.CheckEvidence
+	CompletionEvidence func(context.Context, core.CompletionScope) *core.CheckEvidence
 	Model              string
 	SystemPrompt       string
 	MaxIterations      int
@@ -1133,11 +1134,20 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 
 	policy := e.contextPolicy(ctx, model)
 	fixedTokens := estimateTokens(contextMsgs) + estimateToolTokens(tools)
+	scope := core.CompletionScope{AllowCommand: func(command string) bool {
+		for _, schema := range tools {
+			if schema.Name == "bash" {
+				args, _ := json.Marshal(map[string]string{"command": command})
+				return e.decideApproval(withApprover(ctx, c, mission.root != 0), core.ToolCall{Name: "bash", Args: args}).Decision == ports.ApprovalAllow
+			}
+		}
+		return false
+	}}
 	complete := func(response string, reason core.StopReason) {
 		c.emit(ctx, contextEstimate(model, fixedTokens+estimateTokens(msgs)))
 		result := core.TurnComplete{FinalResponse: response, StopReason: reason, Usage: turnUsage}
 		if reason == core.StopAnswered && e.cfg.CompletionEvidence != nil {
-			result.Check = e.cfg.CompletionEvidence(ctx)
+			result.Check = e.cfg.CompletionEvidence(ctx, scope)
 		}
 		c.emit(ctx, result)
 	}
@@ -1312,6 +1322,14 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 			dr = e.dispatchScheduled(dctx, c, sr.toolCalls)
 		} else {
 			dr = e.dispatchSequential(dctx, c, sr.toolCalls)
+		}
+		for _, call := range sr.toolCalls {
+			if dr.successes[call.ID] && (call.Name == "write" || call.Name == "edit") && len(scope.Paths) < 33 {
+				var a struct{ Path string }
+				if json.Unmarshal(call.Args, &a) == nil {
+					scope.Paths = append(scope.Paths, a.Path)
+				}
+			}
 		}
 		msgs = append(msgs, dr.msgs...)
 		if dr.stop {

@@ -12,27 +12,88 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
 type checkEvidence = core.CheckEvidence
 
-func completionCapture(command string) func(context.Context, string) *core.CheckEvidence {
+var packagePath = regexp.MustCompile(`^[A-Za-z0-9_./-]+$`)
+
+func targetedGoCheck(root string, paths []string) []string {
+	if len(paths) == 0 || len(paths) > 32 {
+		return nil
+	}
+	if info, err := os.Lstat(filepath.Join(root, "go.mod")); err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	var packages []string
+	for _, path := range paths {
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(root, path)
+		}
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil || resolved != filepath.Clean(path) {
+			return nil
+		}
+		rel, err := filepath.Rel(root, resolved)
+		if err != nil || !filepath.IsLocal(rel) || filepath.Ext(rel) != ".go" || !packagePath.MatchString(rel) {
+			return nil
+		}
+		pkg := filepath.Dir(rel)
+		if pkg != "." {
+			pkg = "./" + pkg
+		}
+		if strings.Contains(pkg, "...") {
+			return nil
+		}
+		packages = append(packages, pkg)
+	}
+	slices.Sort(packages)
+	return append([]string{"go", "test", "-count=1", "-timeout=60s"}, slices.Compact(packages)...)
+}
+
+func completionCapture(command, trustedRoot string) func(context.Context, string, core.CompletionScope) *core.CheckEvidence {
 	var argv []string
 	invalid := command != "" && (json.Unmarshal([]byte(command), &argv) != nil || len(argv) == 0 || argv[0] == "")
-	return func(ctx context.Context, dir string) *core.CheckEvidence {
+	return func(ctx context.Context, dir string, scope core.CompletionScope) *core.CheckEvidence {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
 		var r checkEvidence
 		switch {
 		case invalid:
 			r = blockedEvidence(errors.New("BYDLAK_COMPLETION_CHECK must be a non-empty JSON argument array"))
-		case len(argv) == 0:
+		case len(argv) == 0 && (trustedRoot == "" || len(scope.Paths) == 0):
 			r = readCheckEvidence(ctx, dir)
 		default:
-			var err error
-			r, err = recordCheckEvidence(ctx, dir, argv, io.Discard)
+			root, err := evidenceGit(ctx, dir, "rev-parse", "--show-toplevel")
+			canonical := strings.TrimSuffix(string(root), "\n")
+			cwd, e := filepath.EvalSymlinks(dir)
+			trusted, te := filepath.EvalSymlinks(trustedRoot)
+			if err != nil || e != nil || te != nil || !filepath.IsAbs(trustedRoot) || trusted != canonical || cwd != canonical {
+				r = blockedEvidence(errors.New("automatic checks require the explicitly trusted Git root"))
+				break
+			}
+			args := argv
+			if len(args) == 0 {
+				args = targetedGoCheck(canonical, scope.Paths)
+				if len(args) == 0 {
+					r = readCheckEvidence(ctx, dir)
+					break
+				}
+			}
+			quoted := make([]string, len(args))
+			for i, a := range args {
+				quoted[i] = "'" + strings.ReplaceAll(a, "'", "'\\''") + "'"
+			}
+			if scope.AllowCommand == nil || !scope.AllowCommand(strings.Join(quoted, " ")) {
+				r = blockedEvidence(errors.New("command not allowed unattended"))
+				break
+			}
+			r, err = recordCheckEvidence(ctx, dir, args, io.Discard)
 			if err != nil {
 				r = blockedEvidence(err)
 			}
@@ -162,11 +223,18 @@ func recordCheckEvidence(ctx context.Context, dir string, argv []string, log io.
 	}
 	r = checkEvidence{Tree: s.tree, Command: argv}
 	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGKILL) }
 	c.WaitDelay = time.Second
 	c.Dir = s.root
 	c.Stdout = log
 	c.Stderr = log
 	e = c.Run()
+	if ctx.Err() != nil {
+		r.Status = "blocked"
+		r.Reason = ctx.Err().Error()
+		return r, nil
+	}
 	var exit *exec.ExitError
 	switch {
 	case e == nil:
