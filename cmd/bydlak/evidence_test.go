@@ -71,6 +71,12 @@ func TestEvidenceTerminalAndJSON(t *testing.T) {
 	check("not checked")
 }
 
+type checkTools struct{ fake.Tools }
+
+func (checkTools) Schemas() []core.ToolSchema {
+	return append(fake.Tools{}.Schemas(), core.ToolSchema{Name: "bash"})
+}
+
 func TestAnsweredTurnCapturesCheck(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", t.TempDir())
@@ -82,8 +88,8 @@ func TestAnsweredTurnCapturesCheck(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	capture := completionCapture(`["test","-f","source"]`)
-	eng := engine.New(fake.Provider{}, fake.Tools{}, fake.NewStore(), fake.NewClock(), engine.Config{CompletionEvidence: func(ctx context.Context) *core.CheckEvidence { return capture(ctx, dir) }})
+	capture := completionCapture(`["test","-f","source"]`, dir)
+	eng := engine.New(fake.Provider{}, checkTools{}, fake.NewStore(), fake.NewClock(), engine.Config{CompletionEvidence: func(ctx context.Context, s core.CompletionScope) *core.CheckEvidence { return capture(ctx, dir, s) }})
 	conv, err := eng.StartSession(ctx, "fixture")
 	if err != nil {
 		t.Fatal(err)

@@ -127,6 +127,12 @@ type CheckEvidence struct {
 	Reason  string   `json:"reason,omitempty"`
 }
 
+// CompletionScope describes this turn's successful file edits and command authority.
+type CompletionScope struct {
+	Paths        []string
+	AllowCommand func(string) bool
+}
+
 type TurnComplete struct {
 	Check         *CheckEvidence `json:"check,omitempty"`
 	FinalResponse string         `json:"final_response"`
