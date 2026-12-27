@@ -100,6 +100,17 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
           ),
         },
         {
+          title: "Background sound",
+          description: "Chime for background reports and when the last running job finishes, even without desktop permission",
+          control: (
+            <Toggle
+              label="Background sound"
+              on={settings.backgroundSound}
+              onChange={(on) => setSetting("backgroundSound", on)}
+            />
+          ),
+        },
+        {
           title: "Completion sound",
           description: settings.speakResponses
             ? "Play a sound when an agent finishes responding · Replaced by spoken responses"

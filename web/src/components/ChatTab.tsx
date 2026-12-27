@@ -50,7 +50,7 @@ import {
 } from "@/lib/api";
 import { liveContext, replayContext, type ProjectedContext } from "@/lib/contextLabel";
 import { acceptedChatSend, cancelChatMotion, completionBurst, holdSparks } from "@/lib/chatMotion";
-import { notifyRunComplete } from "@/lib/notify";
+import { notifyBackground, notifyRunComplete } from "@/lib/notify";
 import {
   blobBase64,
   cancelRecording,
@@ -289,6 +289,9 @@ export function ChatTab({
   // The chat's scheduled runs (plan node firings, from the gateway), for the
   // background bar's rows; clicking one opens it in a run tab beside us.
   const [runs, setRuns] = useState<ChildRun[]>([]);
+  const observedJobs = useRef(new Set<string>());
+  const knownRuns = useRef<Set<string> | null>(null);
+  const batch = useRef({ pending: false, failed: false, reportAt: 0 });
   const [boundSession, setBoundSession] = useState<string | null>(resumeId);
   // A restored tab can be bound to a session that never got a prompt (the
   // seam binds an id on connect). Its replay comes back empty, and it is
@@ -525,7 +528,13 @@ export function ChatTab({
         const rebound = gap && id === previous;
         gap = false;
         sessionRef.current = id;
-        if (previous && previous !== id) setContext(({ model }) => ({ model }));
+        if (previous && previous !== id) {
+          setContext(({ model }) => ({ model }));
+          setRuns([]);
+          observedJobs.current.clear();
+          knownRuns.current = null;
+          batch.current = { pending: false, failed: false, reportAt: 0 };
+        }
         setBoundSession(id);
         // Seed the parent's branch anchors on first bind / rebind.
         reconcileAnchors();
@@ -629,8 +638,10 @@ export function ChatTab({
         // connection; only the focused tab renders those (with a split two
         // tabs are visible, exactly one is focused), so the user sees them
         // exactly once.
-        if (session === sessionRef.current || focusedRef.current) {
+        if (session ? session === sessionRef.current : focusedRef.current) {
           dispatch({ type: "notice", text });
+          if (session) batch.current.reportAt = Date.now();
+          notifyBackground("New background report");
         }
       },
       onError: (msg) => {
@@ -790,18 +801,29 @@ export function ChatTab({
 
   // Poll this chat's scheduled runs (plan-node agent firings) so they appear
   // as openable tabs. Scoped server-side: only runs whose node THIS chat
-  // created come back, so nothing leaks across conversations. Pauses while
-  // the window is hidden; the visibility flip re-runs it immediately.
+  // created come back. Keep watching after switching away from this chat.
   const docVisible = useDocumentVisible();
   useEffect(() => {
-    if (!active || !docVisible || !boundSession) return;
+    if (!boundSession) return;
     let stop = false;
+    let polling = false;
     const tick = () => {
+      if (polling) return;
+      polling = true;
       fetchChildren(boundSession)
         .then((kids) => {
-          if (!stop) setRuns(kids);
+          if (stop) return;
+          // A short run can start and finish between two polls. The first
+          // snapshot is history, not a reason to chime on page load.
+          const previous = knownRuns.current;
+          if (previous && kids.some((run) => !run.active && !previous.has(run.id))) {
+            batch.current.pending = true;
+          }
+          knownRuns.current = new Set(kids.map((run) => run.id));
+          setRuns(kids);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { polling = false; });
     };
     tick();
     const id = window.setInterval(tick, RUNS_POLL_MS);
@@ -809,25 +831,28 @@ export function ChatTab({
       stop = true;
       window.clearInterval(id);
     };
-  }, [active, docVisible, boundSession]);
+  }, [boundSession]);
 
   // The background bar's jobs list is folded from the transcript, which only
   // learns of a job's end if some LATER tool result happens to mention it —
   // a turn that ends with the job still running would pin "1 background
   // terminal" forever. Poll the live status of each listed job and drop the
   // ones that exited, so the bar agrees with the cards (and reality).
-  const jobIDs = useMemo(
-    () => chat.jobs.map((j) => j.id).join(","),
-    [chat.jobs],
-  );
   useEffect(() => {
-    if (!active || !docVisible || !jobIDs) return;
+    if (!chat.jobs.length) return;
     let stop = false;
     const tick = () => {
-      for (const id of jobIDs.split(",")) {
-        fetchJobTail(id, 0)
+      for (const { id, replayed } of chat.jobs) {
+        fetchJobTail(id, -1)
           .then((t) => {
-            if (!stop && t.status !== "running") {
+            if (stop) return;
+            if (t.status === "running") {
+              observedJobs.current.add(id);
+            } else {
+              if (observedJobs.current.delete(id) || !replayed) {
+                batch.current.pending = true;
+                batch.current.failed ||= t.status === "killed" || t.exit_code !== 0;
+              }
               dispatch({ type: "job-removed", id });
             }
           })
@@ -845,7 +870,23 @@ export function ChatTab({
       stop = true;
       window.clearInterval(timer);
     };
-  }, [active, docVisible, jobIDs]);
+  }, [chat.jobs, boundSession]);
+
+  useEffect(() => {
+    const runningChild = runs.some((run) => run.active);
+    if (runningChild) batch.current.pending = true;
+    if (runningChild || chat.jobs.length || !batch.current.pending) return;
+    // Give a scheduled worker's own report one outbox poll to arrive.
+    const timer = window.setTimeout(() => {
+      const { failed, reportAt } = batch.current;
+      batch.current = { pending: false, failed: false, reportAt: 0 };
+      if (!failed && Date.now() - reportAt < RUNS_POLL_MS + 2500) return;
+      const text = failed ? "Background work finished. Some jobs failed or were stopped." : "Background work finished.";
+      dispatch({ type: "notice", text });
+      notifyBackground(text);
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [runs, chat.jobs.length, boundSession]);
 
   const connected = connState === "open";
   // Usable = socket open AND a session bound; while re-binding the seam is

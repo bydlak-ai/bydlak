@@ -936,9 +936,20 @@ func (s *Server) sessionReplay(ctx context.Context, id core.SessionID) (map[stri
 			}
 		}
 	}
-	out := make([]replayJSON, 0, len(events))
+	notices, err := s.Store.DeliveredNotices(ctx, viaWeb, core.PrincipalLocal, string(id))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]replayJSON, 0, len(events)+len(notices))
+	appendNotices := func(until time.Time) {
+		for len(notices) > 0 && (until.IsZero() || notices[0].DeliveredAt.Before(until)) {
+			out = append(out, replayJSON{Type: "notice", Seq: -1, Text: notices[0].Text})
+			notices = notices[1:]
+		}
+	}
 	states := replayTurnStates(events, s.Engine.OwnsRun)
 	for i, ev := range events {
+		appendNotices(ev.CreatedAt)
 		switch p := ev.Payload.(type) {
 		case core.MessagePayload:
 			m := p.Message
@@ -990,6 +1001,7 @@ func (s *Server) sessionReplay(ctx context.Context, id core.SessionID) (map[stri
 			out = append(out, row)
 		}
 	}
+	appendNotices(time.Time{})
 	return map[string]any{"events": out, "session": meta}, nil
 }
 

@@ -32,6 +32,7 @@ export async function fetchHost(): Promise<HostInfo | null> {
 }
 
 export type ReplayEvent =
+  | { type: "notice"; seq: number; text: string }
   | { type: "user"; seq: number; text: string; parts?: ContentBlock[] }
   | {
       type: "assistant";

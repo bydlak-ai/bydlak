@@ -10,6 +10,38 @@ import (
 	"github.com/michalbe/bydlak/internal/sqlite"
 )
 
+func TestReplayDeliveredWebNotices(t *testing.T) {
+	st, err := sqlite.Open(filepath.Join(t.TempDir(), "store.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = st.Close() }()
+	ctx := context.Background()
+	for _, id := range []string{"mine", "other"} {
+		if err := st.CreateSession(ctx, core.Session{ID: core.SessionID(id)}); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.Notify(ctx, id, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := st.ClaimOutboxFor(ctx, viaWeb, core.PrincipalLocal, []string{"mine", "other"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Notify(ctx, "pending", "mine"); err != nil {
+		t.Fatal(err)
+	}
+	s := Server{Store: st}
+	out, err := s.sessionReplay(ctx, "mine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := out["events"].([]replayJSON)
+	if len(rows) != 1 || rows[0].Type != "notice" || rows[0].Text != "mine" {
+		t.Fatalf("unexpected replay: %+v", rows)
+	}
+}
+
 // sessionReplay must emit a chat_note row (this is a Go type switch, NOT
 // exhaustive-linted, so a missing case fails silently as "no chat history").
 // The chat note must NOT appear as an agent-transcript row.
