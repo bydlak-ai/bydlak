@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/michalbe/bydlak/internal/agent"
 	"github.com/michalbe/bydlak/internal/codeintel"
@@ -214,19 +215,21 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 			Enabled: o.AutoAssist,
 		})
 	}
-	prompt := BuildSystemPrompt(PromptOptions{
+	promptOpts := PromptOptions{
+		Now:          time.Now(),
 		Cwd:          root,
 		Tools:        infos,
 		ContextFiles: loadContextFiles(root),
 		Skills:       skills,
-	})
+	}
 	maxIter := o.MaxIterations
 	if maxIter == 0 {
 		maxIter = 50
 	}
 	cfg := engine.Config{
 		Model:          o.Model,
-		SystemPrompt:   prompt,
+		SystemPrompt:   BuildSystemPrompt(promptOpts),
+		CodingProfile:  codingProfile(promptOpts),
 		MaxIterations:  maxIter,
 		Reasoning:      o.Reasoning,
 		CacheRetention: o.CacheRetention,
@@ -385,6 +388,7 @@ func NewAgent(o Options, newID func() core.SessionID) (*agent.BydlakAgent, error
 				childCfg.Model = m
 			}
 		}
+		childCfg.CodingProfile = nil
 		if len(g.Tools) > 0 {
 			known := map[string]bool{}
 			for _, s := range childReg.Schemas() {

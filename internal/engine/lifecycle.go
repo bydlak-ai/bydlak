@@ -100,6 +100,9 @@ func appendRecoveredConversation(dst, history []core.Message) []core.Message {
 }
 
 func (e *Engine) dispatchCall(ctx context.Context, c *Conversation, call core.ToolCall) core.ToolResult {
+	if call.Name == ActivateTools && ctx.Value(activationKey{}) == true {
+		return core.ToolResult{CallID: call.ID, Content: "Full toolset activated."}
+	}
 	if call.Name == "await" {
 		defer waitState(ctx, c, core.TurnWaitingJob)()
 	}
