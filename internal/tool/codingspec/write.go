@@ -79,6 +79,9 @@ func writeSpec(root string, ledger *readLedger, cp *checkpointer) tool.Spec {
 				msg += "\n\nNote: this write is not covered by safe undo."
 			}
 			details := writeDetails{Overwrite: overwrite}
+			if len(existing)+len(after) <= 128<<10 {
+				details.ImpactSymbol = changedGoFunction(a.Path, string(existing), a.Content)
+			}
 			if overwrite {
 				details.Diff = overwriteDiff(existing, a.Content)
 			}
@@ -91,8 +94,9 @@ func writeSpec(root string, ledger *readLedger, cp *checkpointer) tool.Spec {
 }
 
 type writeDetails struct {
-	Overwrite bool   `json:"overwrite"`
-	Diff      string `json:"diff,omitempty"`
+	Overwrite    bool   `json:"overwrite"`
+	ImpactSymbol string `json:"impactSymbol,omitempty"`
+	Diff         string `json:"diff,omitempty"`
 }
 
 const maxOverwriteDiffBytes = 64 * 1024

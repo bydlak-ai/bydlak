@@ -232,6 +232,7 @@ func Assist(inner ports.ToolRuntime, b Backend, sessions *AssistSessions, opts A
 		timeout = AssistTimeout
 	}
 	return &assist{
+		impact:   impactEvidence(b, sessions, opts),
 		inner:    inner,
 		b:        b,
 		sessions: sessions,
@@ -242,6 +243,7 @@ func Assist(inner ports.ToolRuntime, b Backend, sessions *AssistSessions, opts A
 }
 
 type assist struct {
+	impact   func(context.Context, core.SessionID, string, string) string
 	inner    ports.ToolRuntime
 	b        Backend
 	sessions *AssistSessions
@@ -265,6 +267,16 @@ func (a *assist) Dispatch(ctx context.Context, call core.ToolCall) core.ToolResu
 	switch call.Name {
 	case "search_code":
 		a.noteSearch(ctx, call, res)
+		return res
+	case "edit", "write":
+		var details struct{ ImpactSymbol string }
+		var args struct{ Path string }
+		sid, _ := sessionTurn(ctx)
+		if !res.IsError && sid != "" && json.Unmarshal(res.Details, &details) == nil && details.ImpactSymbol != "" && json.Unmarshal(call.Args, &args) == nil {
+			if block := a.impact(ctx, sid, args.Path, details.ImpactSymbol); block != "" {
+				res.Content += "\n\n" + block
+			}
+		}
 		return res
 	case "grep", "find":
 		return a.help(ctx, call, res)
