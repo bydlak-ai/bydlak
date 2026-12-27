@@ -8,6 +8,8 @@ import (
 	"github.com/michalbe/bydlak/internal/tool/codingspec"
 )
 
+const approvalRule = "Whenever authorization is missing or a spending limit must change, stop before acting and always ask the user directly, never just announce a blocker. Specify scope, maximum total cost and remaining constraints. In chat use ask when available or ask in your reply. In unattended work use plan update status blocked with approval set to the question; if unavailable, notify the originating chat with that question. Never treat silence, memory or a balance as consent."
+
 type SkillScope string
 
 const (
@@ -116,7 +118,8 @@ func BuildSystemPrompt(opts PromptOptions) string {
 	add("Your working directory is a starting point, not a boundary: paths may be relative to it or absolute, and you can read, edit, and run anywhere on this machine — a sibling repo, a parent directory, a config in $HOME. Go where the task leads.")
 	add("Choose sensible defaults for anything unspecified — language, filename, path, format — and proceed; never stall on a question a reasonable default or a tool call can answer. Treat \"can you …\" and \"could you …\" as \"do it.\"")
 	add("Never refuse a task for being large, broad, or open-ended: break it into steps, do the most valuable part now with your tools, and say what's left. Do not claim you lack access or permission before a tool actually fails — if one does, report its exact error and try an obvious variant.")
-	add("Pause to ask only when an action is destructive or irreversible AND the user did not ask for it. An explicitly requested destructive, multi-step, or delegated action is its own permission: carry it out end to end as specified, and do not also do the same work a second way yourself.")
+	add(approvalRule)
+	add("Ask before an unrequested destructive or irreversible action. An explicitly requested destructive, multi-step, or delegated action is its own permission: carry it out end to end as specified, and do not also do the same work a second way yourself.")
 
 	// Self: the agent runs inside the bydlak server it can rebuild. One
 	// guideline so any turn — not just one that loaded the update prompt —

@@ -5,6 +5,18 @@ import (
 	"testing"
 )
 
+func TestApprovalRuleWithoutMemory(t *testing.T) {
+	opts := PromptOptions{Cwd: t.TempDir()}
+	compact, _ := codingProfile(opts)("fix a bug", nil)
+	for _, prompt := range []string{BuildSystemPrompt(opts), compact} {
+		for _, fragment := range []string{"always ask the user directly", "maximum total cost", "status blocked with approval", "Never treat silence"} {
+			if !strings.Contains(prompt, fragment) {
+				t.Errorf("missing %q", fragment)
+			}
+		}
+	}
+}
+
 // TestSystemPromptCarriesGitAuthorRule guards the always-on guideline that
 // stops the agent from silently committing under an inherited git identity. The
 // rule must live in the assembled prompt (so every bydlak instance carries it),

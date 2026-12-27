@@ -57,7 +57,9 @@ type Do struct {
 
 // Args are the arguments to the plan tool.
 type Args struct {
-	Op string `json:"op" desc:"add, update, or show."`
+	Op        string `json:"op" desc:"add, update, or show."`
+	Approval  string `json:"approval,omitempty" desc:"Required when blocking for user authorization: direct approval question with action and applicable cost ceiling. Queued to the originating chat automatically; do not notify separately."`
+	Technical bool   `json:"technical,omitempty" desc:"Only for a blocked technical fault requiring no user authorization. Never use for a missing approval."`
 	// add
 	Parent int64     `json:"parent,omitempty" desc:"add: parent node id. 0 starts a new plan — the first node becomes the mission root, the rest its children."`
 	Nodes  []NewNode `json:"nodes,omitempty" desc:"add: nodes to append, in execution order."`
@@ -81,6 +83,12 @@ func RegisterTool(reg *tool.Registry, store Store) error {
 		false,
 		func(ctx context.Context, a Args) (string, error) {
 			now := time.Now()
+			if a.Technical && (a.Op != "update" || Status(a.Status) != StatusBlocked || a.Approval != "") {
+				return "", fmt.Errorf("plan: technical is only for a non-approval blocker")
+			}
+			if a.Approval != "" && (a.Op != "update" || Status(a.Status) != StatusBlocked || strings.TrimSpace(a.Approval) == "") {
+				return "", fmt.Errorf("plan: approval requires a question and update status blocked")
+			}
 			switch a.Op {
 			case "add":
 				return addOp(ctx, store, a, now)
@@ -247,6 +255,15 @@ func updateOp(ctx context.Context, store Store, a Args, now time.Time) (string, 
 	}
 	if (to == StatusDone || to == StatusFailed || to == StatusBlocked) && outcome == "" {
 		return "", fmt.Errorf("plan update: node %d: %s needs an outcome — say what happened or what is needed", n.ID, to)
+	}
+	if to == StatusBlocked && !a.Technical && a.Approval == "" {
+		return "", fmt.Errorf("plan: ask the user now: include approval with a direct question and any spending ceiling, or set technical:true only for a fault needing no authorization")
+	}
+	if question := strings.TrimSpace(a.Approval); question != "" {
+		if err := store.RequestPlanApproval(ctx, n, sid, outcome, question); err != nil {
+			return "", err
+		}
+		return result(ctx, store, now, fmt.Sprintf("#%d blocked. Approval question queued for its originating chat. Wait for explicit approval.", n.ID))
 	}
 	owner := n.Owner
 	if to == StatusActive {

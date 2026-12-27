@@ -165,6 +165,8 @@ type Store interface {
 	AddPlanNodes(ctx context.Context, parent NodeID, nodes []Node, par []bool) ([]NodeID, error)
 	// PlanNode fetches one node.
 	PlanNode(ctx context.Context, id NodeID) (Node, error)
+	// RequestPlanApproval blocks a node and queues its question in one transaction.
+	RequestPlanApproval(ctx context.Context, node Node, session, outcome, question string) error
 	// SetPlanNodeStatus persists only a node's lifecycle columns — status,
 	// outcome, owner. The trigger columns (after, next_due, wake) are owned
 	// exclusively by DisarmPlanNode, so a lifecycle write can never resurrect
