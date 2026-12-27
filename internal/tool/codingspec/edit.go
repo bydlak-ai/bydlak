@@ -25,6 +25,7 @@ type editDetails struct {
 	ReplacedBlocks   int    `json:"replacedBlocks"`
 	FirstChangedLine int    `json:"firstChangedLine"`
 	Diff             string `json:"diff,omitempty"`
+	ImpactSymbol     string `json:"impactSymbol,omitempty"`
 }
 
 // editSnippetContext is the unchanged lines shown around each updated region.
@@ -101,6 +102,7 @@ func editSpec(root string, ledger *readLedger, cp *checkpointer) tool.Spec {
 				first = ranges[0].start
 			}
 			details, _ := json.Marshal(editDetails{
+				ImpactSymbol:     changedGoFunction(a.Path, normalized, newContent),
 				ReplacedBlocks:   len(applied),
 				FirstChangedLine: first,
 				Diff:             generateDiffString(normalized, newContent, 3),
