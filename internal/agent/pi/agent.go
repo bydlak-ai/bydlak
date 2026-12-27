@@ -206,14 +206,11 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 	if len(extras.Schemas()) > 0 {
 		rt = tool.Multi(reg, extras)
 	}
+	assistOpts := codeintel.AssistOptions{Root: root, Check: codingspec.AgentIgnoreCheck(root), Enabled: o.AutoAssist}
 	if ci != nil {
 		// Automatic help wraps the whole toolset: it sees search_code calls
 		// (their queries and hits) as well as grep and find.
-		rt = codeintel.Assist(rt, ci, o.assist, codeintel.AssistOptions{
-			Root:    root,
-			Check:   codingspec.AgentIgnoreCheck(root),
-			Enabled: o.AutoAssist,
-		})
+		rt = codeintel.Assist(rt, ci, o.assist, assistOpts)
 	}
 	promptOpts := PromptOptions{
 		Now:          time.Now(),
@@ -241,6 +238,13 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 		ExpandUser: TemplateExpander(root, o.AgentDir),
 	}
 	if ci != nil {
+		lookup := codeintel.InitialEvidence(ci, o.assist, assistOpts)
+		cfg.InitialEvidence = func(ctx context.Context, id core.SessionID, text string) string {
+			if !wantsEvidence(text) {
+				return ""
+			}
+			return lookup(ctx, id, text)
+		}
 		cfg.ProjectTools = codeintel.SearchContext
 	}
 	return cfg, rt, nil

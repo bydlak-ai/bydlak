@@ -8,6 +8,7 @@ import (
 	"github.com/michalbe/bydlak/internal/sqlite"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -25,7 +26,7 @@ func TestAdaptiveToolRequests(t *testing.T) {
 		if scheduled {
 			p.frames = frames[3:]
 		}
-		e := engine.New(p, fake.Tools{}, st, fake.NewClock(), engine.Config{Model: "fixture", SystemPrompt: "full", CodingProfile: func(string, []core.ToolSchema) (string, []core.ToolSchema) { return "small", nil }})
+		e := engine.New(p, fake.Tools{}, st, fake.NewClock(), engine.Config{Model: "fixture", SystemPrompt: "full", InitialEvidence: func(context.Context, core.SessionID, string) string { return "evidence fixture" }, CodingProfile: func(string, []core.ToolSchema) (string, []core.ToolSchema) { return "small", nil }})
 		var opts []engine.SessionOption
 		if scheduled {
 			opts = append(opts, engine.WithOrigin(core.OriginScheduler))
@@ -45,6 +46,17 @@ func TestAdaptiveToolRequests(t *testing.T) {
 			t.Fatalf("requests %d", len(p.requests))
 		}
 		for i, r := range p.requests {
+			seen := 0
+			for _, msg := range r.Messages {
+				seen += strings.Count(msg.Content, "evidence fixture")
+			}
+			wantEvidence := 0
+			if !scheduled && i == 0 {
+				wantEvidence = 1
+			}
+			if seen != wantEvidence {
+				t.Fatalf("scheduled=%t request %d evidence=%d", scheduled, i, seen)
+			}
 			full := scheduled || i >= 2
 			want := "small"
 			if full {

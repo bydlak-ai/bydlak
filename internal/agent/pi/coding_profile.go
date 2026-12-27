@@ -3,9 +3,18 @@ package pi
 import (
 	"github.com/michalbe/bydlak/internal/core"
 	"github.com/michalbe/bydlak/internal/engine"
+	"regexp"
 	"strings"
 	"unicode"
 )
+
+var evidenceAction = regexp.MustCompile(`^(?:please\s+)?(?:fix|debug|refactor|implement|modify|trace|locate|rename|update|find|explain)\b`)
+var evidenceTarget = regexp.MustCompile(`\b(?:parser|compiler|codebase|repository|unit tests?|source code|[a-z0-9_/-]+\.(?:go|rs|py|tsx?|jsx?|java|cpp))\b`)
+
+func wantsEvidence(text string) bool {
+	text = strings.ToLower(strings.TrimSpace(text))
+	return !strings.Contains(text, "no initial evidence") && evidenceAction.MatchString(text) && evidenceTarget.MatchString(text)
+}
 
 func routineCoding(text string) bool {
 	text = strings.ToLower(strings.TrimSpace(text))

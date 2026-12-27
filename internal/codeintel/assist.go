@@ -200,8 +200,6 @@ func (a *AssistSessions) pick(id core.SessionID, hits []assistHit, max int) []as
 			continue
 		}
 		out = append(out, h)
-	}
-	for _, h := range out {
 		s.shown[h.key] = true
 	}
 	return out

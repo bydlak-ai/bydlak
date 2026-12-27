@@ -14,6 +14,8 @@ This protects against agent writes, not disclosure: reads can follow symlinks or
 
 Inside a git repository, Bydlak indexes the code in the background and gives the agent `search_code`, `outline` and `find_symbol`. The index is built on your machine by an engine shipped inside the binary and stored in your user cache. `bydlak search <query>` searches from the terminal, `bydlak index status` shows the index state, and `bydlak mcp` serves the same search to other coding agents over MCP. Agent-ignore files such as `.agentignore` and `.cursorignore` keep paths out of the index and out of Bydlak's own tools, but not out of shell commands. See [Code intelligence](docs/code-intelligence.md) for settings, ignore files, MCP setup and building with the engine.
 
+With automatic help enabled, a direct request such as `Fix the parser` can include up to three relevant code excerpts in the model's first request. Bydlak waits at most 350 ms for a ready index and skips snippets it cannot verify against the workspace. Add `no initial evidence` to skip this lookup for one turn, or set `code_intel.auto_assist` to `false` to disable automatic help.
+
 ## Install and update
 
 Download the archive for your platform from [GitHub Releases](https://github.com/michalbe/bydlak/releases), verify it against the release's `checksums.txt`, and extract `bydlak` into a directory on your `PATH`. Run `bydlak update` to install the latest stable release. A running instance switches binaries at an idle turn boundary.
