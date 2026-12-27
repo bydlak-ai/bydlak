@@ -237,6 +237,9 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 		// transcript keeps exactly what the user typed.
 		ExpandUser: TemplateExpander(root, o.AgentDir),
 	}
+	if ci != nil {
+		cfg.ProjectTools = codeintel.SearchContext
+	}
 	return cfg, rt, nil
 }
 
