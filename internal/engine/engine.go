@@ -25,6 +25,8 @@ import (
 
 // Config tunes the engine. Defaults are applied by New.
 type Config struct {
+	// ProjectTools may shorten redundant tool results without changing the event log.
+	ProjectTools       func([]core.Message) []core.Message
 	CompletionEvidence func(context.Context) *core.CheckEvidence
 	Model              string
 	SystemPrompt       string
@@ -1161,6 +1163,9 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 			reqMsgs = append(reqMsgs, contextMsgs...)
 		}
 
+		if e.cfg.ProjectTools != nil {
+			reqMsgs = e.cfg.ProjectTools(reqMsgs)
+		}
 		req := core.LLMRequest{
 			Model:          model,
 			Messages:       reqMsgs,
