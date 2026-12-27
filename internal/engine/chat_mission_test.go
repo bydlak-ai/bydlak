@@ -51,7 +51,9 @@ func TestChatMissionContinuesAfterFinalAnswer(t *testing.T) {
 				p.frames[1] = []core.LLMChunk{{Done: true, ContentDelta: "I will do it later."}}
 			}
 			tool := &missionTestTool{store: st, node: ids[2]}
-			e := engine.New(p, tool, st, fake.NewClock(), engine.Config{Model: "fixture", ChatMission: func(ctx context.Context, id core.SessionID, root int64) (string, string, error) {
+			e := engine.New(p, tool, st, fake.NewClock(), engine.Config{Model: "fixture", SystemPrompt: "full", CodingProfile: func(string, []core.ToolSchema) (string, []core.ToolSchema) {
+				return "compact", nil
+			}, ChatMission: func(ctx context.Context, id core.SessionID, root int64) (string, string, error) {
 				return plan.ChatContinuation(ctx, st, string(id), plan.NodeID(root))
 			}})
 			c, err := e.StartSession(ctx, sid)
@@ -66,6 +68,13 @@ func TestChatMissionContinuesAfterFinalAnswer(t *testing.T) {
 			done, err := engine.Drive(ctx, c, nil)
 			cancel()
 			<-c.Done()
+			if tc.admitted {
+				for _, req := range p.requests {
+					if req.Messages[0].Content != "full" || len(req.Tools) != 1 || req.Tools[0].Name != "complete_step" {
+						t.Fatalf("mission profile changed: %v", req.Tools)
+					}
+				}
+			}
 			if tc.stall {
 				if err == nil || !strings.Contains(err.Error(), "still has unfinished work") || len(p.requests) != tc.wantCalls {
 					t.Fatalf("expected bounded stall, got requests=%d error=%v", len(p.requests), err)

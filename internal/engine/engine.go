@@ -25,6 +25,8 @@ import (
 
 // Config tunes the engine. Defaults are applied by New.
 type Config struct {
+	// CodingProfile selects a narrower prompt and schema list; an empty prompt keeps the full profile.
+	CodingProfile func(string, []core.ToolSchema) (string, []core.ToolSchema)
 	// ProjectTools may shorten redundant tool results without changing the event log.
 	ProjectTools       func([]core.Message) []core.Message
 	CompletionEvidence func(context.Context) *core.CheckEvidence
@@ -1101,10 +1103,17 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 	// the per-response usage events from the log.
 	var turnUsage core.Usage
 
-	// Snapshot the toolset once per turn: it's fixed for the turn's duration,
-	// and a byte-identical Tools block across iterations keeps the provider's
-	// prompt-cache prefix stable (a changing tools block invalidates it).
-	tools := e.tools.Schemas()
+	// Keep the schema block stable unless the model explicitly activates the full set.
+	fullTools := e.tools.Schemas()
+	tools := fullTools
+	prompt := e.cfg.SystemPrompt
+	compact := false
+	if e.cfg.CodingProfile != nil && c.canStartMission && mission.root == 0 && !hasActivationCollision(fullTools) {
+		if small, subset := e.cfg.CodingProfile(userText, fullTools); small != "" && prompt != "" {
+			prompt, tools, compact = small, append(subset[:len(subset):len(subset)], activationSchema()), true
+			msgs[0].Content = prompt
+		}
+	}
 
 	// Resolve the model once per turn: c.model is only mutated while the
 	// session is idle, so it is stable for the turn's duration.
@@ -1114,7 +1123,7 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 	// differs from the last logged one, so the log alone reconstructs exactly
 	// what the model saw — replay and trajectory export must not depend on the
 	// current binary's prompt templates or tool registry, which evolve.
-	turnCfg := core.ConfigPayload{Model: model, SystemPrompt: e.cfg.SystemPrompt, Tools: tools, WebSearch: c.webSearch, WebFetch: c.webFetch, ImageGen: c.imageGen}
+	turnCfg := core.ConfigPayload{Model: model, SystemPrompt: prompt, Tools: tools, WebSearch: c.webSearch, WebFetch: c.webFetch, ImageGen: c.imageGen}
 	if prev, ok := core.LatestConfig(events); !ok || !configEqual(prev, turnCfg) {
 		if !e.append(ctx, c, core.NewConfigEvent(c.id, turnCfg, e.clock.Now())) {
 			return true
@@ -1148,6 +1157,9 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 			return true
 		} else if did {
 			msgs = newMsgs
+			if compact {
+				msgs[0].Content = prompt
+			}
 			projectedTokens = fixedTokens + estimateTokens(msgs)
 		}
 		c.emit(ctx, contextEstimate(model, projectedTokens))
@@ -1287,6 +1299,9 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		canResendPrompt = false
 		var dr dispatchResult
 		dctx := withApprover(ctx, c, mission.root != 0)
+		if compact {
+			dctx = context.WithValue(dctx, activationKey{}, true)
+		}
 		if e.canSchedule(dctx, sr.toolCalls) {
 			dr = e.dispatchScheduled(dctx, c, sr.toolCalls)
 		} else {
@@ -1304,6 +1319,22 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 		}
 		if ctx.Err() != nil {
 			return false
+		}
+		if compact {
+			for _, call := range sr.toolCalls {
+				if call.Name != ActivateTools || !dr.successes[call.ID] {
+					continue
+				}
+				compact, prompt, tools = false, e.cfg.SystemPrompt, fullTools
+				msgs = append([]core.Message(nil), msgs...)
+				msgs[0].Content = prompt
+				turnCfg.SystemPrompt, turnCfg.Tools = prompt, tools
+				if !e.append(ctx, c, core.NewConfigEvent(c.id, turnCfg, e.clock.Now())) {
+					return true
+				}
+				fixedTokens = estimateTokens(contextMsgs) + estimateToolTokens(tools)
+				break
+			}
 		}
 		windows.record(sr.toolCalls, dr.successes)
 		if iter+1 == windows.limit {

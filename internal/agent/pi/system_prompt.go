@@ -153,6 +153,11 @@ func BuildSystemPrompt(opts PromptOptions) string {
 		fmt.Fprintf(&b, "- %s\n", g)
 	}
 
+	appendPromptContext(&b, opts, names["read"], cwd, now)
+	return b.String()
+}
+
+func appendPromptContext(b *strings.Builder, opts PromptOptions, read bool, cwd string, now time.Time) {
 	// 5. Appended text.
 	if opts.Append != "" {
 		b.WriteString("\n")
@@ -164,21 +169,19 @@ func BuildSystemPrompt(opts PromptOptions) string {
 	if len(opts.ContextFiles) > 0 {
 		b.WriteString("\n<project_context>\n\nProject-specific instructions and guidelines:\n\n")
 		for _, f := range opts.ContextFiles {
-			fmt.Fprintf(&b, "<project_instructions path=%q>\n%s\n</project_instructions>\n\n", f.Path, f.Content)
+			fmt.Fprintf(b, "<project_instructions path=%q>\n%s\n</project_instructions>\n\n", f.Path, f.Content)
 		}
 		b.WriteString("</project_context>\n")
 	}
 
 	// 7. Skills index (only when the read tool is available, matching pi).
-	if names["read"] {
+	if read {
 		b.WriteString(formatSkillsForPrompt(opts.Skills))
 	}
 
 	// 8. Date and cwd, last.
-	fmt.Fprintf(&b, "\nCurrent date: %s", now.Format("2006-01-02"))
-	fmt.Fprintf(&b, "\nCurrent working directory: %s", cwd)
-
-	return b.String()
+	fmt.Fprintf(b, "\nCurrent date: %s", now.Format("2006-01-02"))
+	fmt.Fprintf(b, "\nCurrent working directory: %s", cwd)
 }
 
 // formatSkillsForPrompt renders the <available_skills> XML index, excluding
