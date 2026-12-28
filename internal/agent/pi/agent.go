@@ -236,7 +236,7 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 		// (CLI, TUI, serve, web) gets them by construction, and the persisted
 		// transcript keeps exactly what the user typed.
 		ExpandUser:    TemplateExpander(root, o.AgentDir),
-		PromptContext: promptContext(root, skills),
+		PromptContext: promptContext(root, o.AgentDir, skills),
 	}
 	if ci != nil {
 		lookup := codeintel.InitialEvidence(ci, o.assist, assistOpts)
