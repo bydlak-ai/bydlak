@@ -30,14 +30,10 @@ func TestManagedSkillPromptOverridesWithoutReplacingFiles(t *testing.T) {
 	})}
 	skills := opts.skillsForRoot(root)
 	wantScopes := map[string]SkillScope{"demo": SkillLocal, "loose": SkillLocal, "hidden": SkillGlobal, "empty-frontmatter": SkillGlobal}
-	if len(skills) != len(wantScopes) {
-		t.Fatalf("got %d skills, want %d", len(skills), len(wantScopes))
-	}
-	for _, skill := range skills {
-		if skill.Scope != wantScopes[skill.Name] {
-			t.Errorf("skill %q scope = %q, want %q", skill.Name, skill.Scope, wantScopes[skill.Name])
+	for name, scope := range wantScopes {
+		if got := skillNamed(t, skills, name).Scope; got != scope {
+			t.Errorf("skill %q scope = %q, want %q", name, got, scope)
 		}
-		delete(wantScopes, skill.Name)
 	}
 	cfg, _, err := opts.buildForRoot(root, skills)
 	if err != nil {

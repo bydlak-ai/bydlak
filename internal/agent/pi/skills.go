@@ -19,8 +19,7 @@ import (
 
 const projectSkillsDir = ".bydlak/skills"
 
-// LoadSkills discovers skills from the user scope then the project scope,
-// de-duplicated by name (first wins).
+// LoadSkills discovers user, project, then bundled skills (first name wins).
 func LoadSkills(cwd, agentDir string) []Skill {
 	var out []Skill
 	seen := map[string]bool{}
@@ -38,6 +37,7 @@ func LoadSkills(cwd, agentDir string) []Skill {
 		add(loadSkillsFromDir(filepath.Join(agentDir, "skills"), true), SkillGlobal)
 	}
 	add(loadSkillsFromDir(filepath.Join(cwd, projectSkillsDir), true), SkillLocal)
+	add(loadBundledSkills(), SkillGlobal)
 	return out
 }
 

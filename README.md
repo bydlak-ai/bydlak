@@ -16,6 +16,10 @@ Inside a git repository, Bydlak indexes the code in the background and gives the
 
 With automatic help enabled, a direct request such as `Fix the parser` can include up to three relevant code excerpts in the model's first request. Bydlak waits at most 350 ms for a ready index and skips snippets it cannot verify against the workspace. Add `no initial evidence` to skip this lookup for one turn, or set `code_intel.auto_assist` to `false` to disable automatic help.
 
+## Compound Engineering skills
+
+Bydlak includes [Compound Engineering skills](docs/compound-engineering.md) by default in every project. Try asking it to use `ce-plan` or `ce-code-review`. Existing user, project, and managed skills override bundled skills of the same name.
+
 ## Install and update
 
 Download the archive for your platform from [GitHub Releases](https://github.com/michalbe/bydlak/releases), verify it against the release's `checksums.txt`, and extract `bydlak` into a directory on your `PATH`. Run `bydlak update` to install the latest stable release. A running instance switches binaries at an idle turn boundary.
