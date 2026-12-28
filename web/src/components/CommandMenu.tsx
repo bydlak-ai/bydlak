@@ -65,11 +65,12 @@ export function CommandMenu({
               }}
               className="cmd-row group"
             >
-              <span className="cmd-name">/{c.name}</span>
+              <span className="cmd-name" title={c.name}>{c.kind === "file" || c.kind === "folder" ? "@" : "/"}{c.name}</span>
               <span className="cmd-desc" title={[c.description, c.argument_hint && `Usage: /${c.name} ${c.argument_hint}`].filter(Boolean).join("\n")}>
                 {c.description ?? ""}
               </span>
               <span className="cmd-meta">
+                {c.kind ? <span className="cmd-scope">{c.kind}</span> : <>
                 {!c.path && <span className="cmd-scope">built-in</span>}
                 <button
                   type="button"
@@ -84,6 +85,7 @@ export function CommandMenu({
                 >
                   <Pencil size={12} />
                 </button>
+                </>}
               </span>
             </div>
           ))}

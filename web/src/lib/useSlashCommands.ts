@@ -1,47 +1,52 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { KeyboardEvent } from "react";
 
-import { fetchCommands, type SlashCommand } from "@/lib/api";
+import { fetchCommands, fetchFile, type SlashCommand } from "@/lib/api";
+import { fetchSkills, skillSummary } from "@/lib/skills";
 
-/**
- * The composer's slash-command menu, as one self-contained interaction:
- * detects when the composer is "typing a command" (its whole content is
- * `/name` — slash then a partial name, no whitespace yet), fetches the host's
- * command list on menu open, filters by prefix, and owns the keyboard
- * protocol (↑/↓ move, Tab/Enter accept, Esc dismisses until the text changes
- * shape). Expansion happens server-side at projection; this is discovery and
- * completion only.
- *
- * The menu is also where commands are made: every row carries an edit pencil,
- * and a typed name matching nothing gets a trailing "create" row — both open
- * the template file in a prompt-editor panel (openPrompt) and clear the
- * composer, since the action moved to the panel.
- */
+async function choices(source: string): Promise<SlashCommand[]> {
+  if (source.startsWith("@")) {
+    const dir = source.slice(1);
+    const { entries } = await fetchFile(dir || ".");
+    return (entries ?? []).filter(e => !/["\r\n]/.test(e.name) && e.name !== ".git").map(e => ({
+      name: dir + e.name + (e.dir ? "/" : ""),
+      kind: e.dir ? "folder" : "file",
+      description: e.dir ? "Browse folder" : "Add file to context",
+    }));
+  }
+  const [skills, templates] = await Promise.all([
+    fetchSkills().catch(() => []),
+    source === "start" ? fetchCommands().catch(() => []) : [],
+  ]);
+  return [...templates, ...skills.filter(s => !templates.some(t => t.name.toLowerCase() === s.name.toLowerCase())).map(s => ({
+    name: s.name, kind: "skill" as const, description: skillSummary(s),
+  }))];
+}
+
 export function useSlashCommands(
   text: string,
-  setText: (s: string) => void,
+  caret: number,
+  setText: (s: string, position: number) => void,
   focus: () => void,
   openPrompt: (name: string, path?: string) => void,
 ) {
   const [commands, setCommands] = useState<SlashCommand[]>([]);
   const [highlight, setHighlight] = useState(0);
   const [dismissed, setDismissed] = useState(false);
-
-  const query = useMemo(() => {
-    const m = /^\/(\S*)$/.exec(text);
-    return m ? m[1] : null;
-  }, [text]);
-  const active = query !== null;
-
-  // Re-fetch on each menu open (not per keystroke) so a freshly added prompt
-  // file shows up without a reload.
+  const token = /(?:^|[\s([])(@"[^"\n]*|@[^\s"`<>]*|\/[\w.-]*)$/.exec(text.slice(0, caret))?.[1];
+  const start = caret - (token?.length ?? 0);
+  const file = token?.startsWith("@");
+  const query = token ? token.slice(1).replace(/^"/, "") : null;
+  const dir = query?.slice(0, query.lastIndexOf("/") + 1) ?? "";
+  const source = !token ? "" : file ? (dir.startsWith("/") || dir.split("/").includes("..") ? "" : "@" + dir) : start ? "inline" : "start";
+  const active = !!source;
   useEffect(() => {
-    if (!active) {
-      setDismissed(false);
-      return;
-    }
-    fetchCommands().then(setCommands).catch(() => {});
-  }, [active]);
+    let stale = false;
+    setCommands([]);
+    setDismissed(false);
+    if (source) choices(source).then(rows => { if (!stale) setCommands(rows); }).catch(() => {});
+    return () => { stale = true; };
+  }, [source]);
 
   const matches = useMemo(() => {
     if (query === null) return [];
@@ -49,20 +54,20 @@ export function useSlashCommands(
     // Prefix matches first; from two letters on, also names that contain the
     // query ("/view" finds /review), as the slash list spec asks.
     const prefix = commands.filter((c) => c.name.toLowerCase().startsWith(q));
-    if (q.length < 2) return prefix;
+    if (file || q.length < 2) return prefix;
     return [...prefix, ...commands.filter((c) => !prefix.includes(c) && c.name.toLowerCase().includes(q))];
-  }, [commands, query]);
+  }, [commands, query, file]);
 
   // A typed name matching no command exactly can become one: the menu offers
   // a trailing "create /name" row (valid names only — a name is a filename).
   const createName = useMemo(() => {
-    if (!query || !/^[\w-]+$/.test(query)) return undefined;
+    if (source !== "start" || !query || !/^[\w-]+$/.test(query)) return undefined;
     const q = query.toLowerCase();
     // Only when nothing matches: while real commands are listed, a "create
     // /r" row on every keystroke is noise.
     if (matches.length > 0) return undefined;
     return commands.some((c) => c.name.toLowerCase() === q) ? undefined : query;
-  }, [matches, query]);
+  }, [matches, query, source]);
   const rowCount = matches.length + (createName ? 1 : 0);
 
   useEffect(() => setHighlight(0), [query]);
@@ -74,35 +79,23 @@ export function useSlashCommands(
 
   const open = active && !dismissed && rowCount > 0;
 
-  // Accept a command: the name lands in the composer with a trailing space so
-  // the user types args and sends.
-  const pick = useCallback(
-    (c: SlashCommand) => {
-      setText(`/${c.name} `);
-      focus();
-    },
-    [setText, focus],
-  );
+  const replace = useCallback((value: string, folder = false) => {
+    const tail = text.slice(caret);
+    const rest = token?.startsWith('@"') ? tail.replace(/^[^"\n]*"/, "") : tail;
+    const before = text.slice(0, start) + value;
+    const space = value && !folder && !/^[\s,;!?.)]/.test(rest) ? " " : "";
+    setText(before + space + rest, before.length + space.length + (!folder && rest.startsWith(" ") ? 1 : 0));
+  }, [caret, file, setText, start, text, token]);
 
-  // Open a command's template in the editor panel; the composer empties —
-  // the action moved to the panel, there is nothing left to send.
-  const pickEdit = useCallback(
-    (c: SlashCommand) => {
-      openPrompt(c.name, c.path);
-      setText("");
-    },
-    [openPrompt, setText],
-  );
-
-  // Create: same panel, but the file doesn't exist yet — the editor opens
-  // seeded and saves it into existence.
-  const pickCreate = useCallback(
-    (name: string) => {
-      openPrompt(name);
-      setText("");
-    },
-    [openPrompt, setText],
-  );
+  const pick = (c: SlashCommand) => {
+    const folder = c.kind === "folder";
+    const quoted = /[\s,;!?`<>()[\]]|[.:]$/.test(c.name);
+    const path = quoted ? `"${c.name}${folder ? "" : '"'}` : c.name;
+    replace(file ? `@${path}` : `/${c.name}`, folder);
+    focus();
+  };
+  const pickEdit = (c: SlashCommand) => { openPrompt(c.name, c.path); replace(""); };
+  const pickCreate = (name: string) => { openPrompt(name); replace(""); };
 
   /**
    * The menu's slice of the composer's keydown. Returns true when the key was
@@ -134,7 +127,7 @@ export function useSlashCommands(
         return true;
       }
       const c = matches[highlight];
-      if (c && c.name.toLowerCase() !== query?.toLowerCase()) {
+      if (c && (e.key === "Tab" || token?.startsWith('@"') || c.kind === "folder" || c.name !== query)) {
         e.preventDefault();
         pick(c);
         return true;
