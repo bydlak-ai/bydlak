@@ -121,6 +121,7 @@ try {
   const { product } = await command('Browser.getVersion');
   console.log(`${product} (headless), fixture at ${fixture.origin}`);
   await command('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    localStorage.setItem('bydlak.settings', JSON.stringify({ completionSound: true }));
     const request = window.requestAnimationFrame.bind(window);
     const ctx = CanvasRenderingContext2D.prototype;
     const clear = ctx.clearRect, fill = ctx.fill, send = WebSocket.prototype.send;
@@ -380,14 +381,20 @@ try {
   assert.deepEqual(exceptions, []);
 
   phase = 'background completion without desktop permission';
-  await evaluate(`window.notes = 0; const startNote = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function(...args) { window.notes++; return startNote.apply(this, args); };
+  await evaluate(`window.clips = []; const startClip = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function(at, offset, duration) {
+      window.clips.push({ offset, duration, available: this.buffer.duration });
+      return startClip.call(this, at, offset, duration);
+    };
     Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`);
   fixture.background(slash, 'j42');
   await wait('last job reported while hidden', text('Background work finished'));
-  assert.equal(await evaluate('window.notes'), 2);
+  await wait('background sound started', 'window.clips.length === 1');
+  const [clip] = await evaluate('window.clips');
+  assert.equal(clip.duration, 1.2);
+  assert.ok(clip.offset >= 0 && clip.offset + clip.duration <= clip.available);
   await evaluate('delete document.hidden; document.dispatchEvent(new Event("visibilitychange"))');
-  observe('Last background job produced a chat message and a two-note chime while hidden');
+  observe('Last background job produced a chat message and a żubr excerpt while hidden');
   phase = 'focus mode';
   settings.focus = true;
   await evaluate(`localStorage.setItem('bydlak.motion', JSON.stringify({ focus: true, juice: 'wild' }))`);
@@ -417,11 +424,12 @@ try {
   await delay(400);
   assert.equal(await evaluate('motionProbe.fills'), 0, 'Focus draws no drift, sparks or burst');
   assert.equal(await evaluate(`document.querySelector('#${focused} .chat-composer').getAnimations().length`), 0);
-  await evaluate(`window.notes = 0; const startNote = OscillatorNode.prototype.start;
-    OscillatorNode.prototype.start = function(...args) { window.notes++; return startNote.apply(this, args); }`);
+  await evaluate(`window.clips = []; const startClip = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function(...args) { window.clips.push(args[2]); return startClip.apply(this, args); }`);
   fixture.notice(quiet, 'Checks passed overnight');
   await wait('scheduled report visible', text('Checks passed overnight'));
-  assert.equal(await evaluate('window.notes'), 2);
+  await wait('report sound started', 'window.clips.length === 1');
+  assert.deepEqual(await evaluate('window.clips'), [1.2]);
   observe('Focus mode: no drift, working sparks or completion burst; the live dot holds still');
   assert.deepEqual(fixture.errors, []);
   assert.deepEqual(exceptions, []);

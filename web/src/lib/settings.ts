@@ -12,9 +12,8 @@ const STORAGE_KEY = "bydlak.settings";
 export interface Settings {
   /** Fire a system notification when an agent finishes while unfocused. */
   systemNotifications: boolean;
-  /** Play a short chime when an agent finishes responding. */
+  /** Play a sound for chat completions and background notices. */
   completionSound: boolean;
-  backgroundSound: boolean;
   /** Read the agent's final reply aloud when it finishes responding. */
   speakResponses: boolean;
   lanternGlow: boolean;
@@ -26,7 +25,6 @@ export interface Settings {
 const DEFAULTS: Settings = {
   systemNotifications: false,
   completionSound: false,
-  backgroundSound: true,
   speakResponses: false,
   lanternGlow: true,
   displayHeadings: true,
@@ -40,8 +38,9 @@ function load(): Settings {
     if (!raw) return DEFAULTS;
     const saved = JSON.parse(raw) as Partial<Settings> | null;
     return {
-      ...DEFAULTS,
-      ...saved,
+      systemNotifications: saved?.systemNotifications === true,
+      completionSound: saved?.completionSound === true,
+      speakResponses: saved?.speakResponses === true,
       lanternGlow: saved?.lanternGlow !== false,
       displayHeadings: saved?.displayHeadings !== false,
       density: saved?.density === "compact" ? "compact" : "comfortable",

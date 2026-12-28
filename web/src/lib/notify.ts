@@ -1,56 +1,57 @@
 import { fetchSpeech } from "./api";
 import { getSettings } from "./settings";
 
-/* ------------------------------------------------------------------ */
-/* Completion effects — what happens when an agent finishes a turn,     */
-/* gated by the user's settings. The sound is a two-note WebAudio       */
-/* chime (no asset to load); the notification only fires while the      */
-/* window is unfocused — if you're watching the chat, you saw it end.   */
-/* ------------------------------------------------------------------ */
-
+const CLIP_SECONDS = 1.2;
+const CLIP_VOLUME = 0.35;
 let audioCtx: AudioContext | null = null;
+let recording: Promise<AudioBuffer> | undefined;
 
-function chime(): void {
-  audioCtx ??= new AudioContext();
-  const ctx = audioCtx;
-  if (ctx.state === "suspended") void ctx.resume().catch(() => {});
-  const notes: [freq: number, at: number][] = [
-    [880, 0],
-    [1318.5, 0.1],
-  ];
-  for (const [freq, at] of notes) {
-    const t = ctx.currentTime + at;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(0.08, t + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.4);
-  }
+function loadRecording(ctx: AudioContext): Promise<AudioBuffer> {
+  return recording ??= fetch("/sounds/zubr.mp3").then(async (response) => {
+    if (!response.ok) throw new Error("Completion sound unavailable");
+    return ctx.decodeAudioData(await response.arrayBuffer());
+  }).catch((error) => {
+    recording = undefined;
+    throw error;
+  });
 }
 
-// Unlock audio during a gesture, before a hidden tab needs to play it.
-function unlockAudio() {
-  if (!getSettings().backgroundSound || !("AudioContext" in window)) return;
+async function playCompletionSound(): Promise<void> {
+  if (!getSettings().completionSound) return;
   try {
-    audioCtx ??= new AudioContext();
-    void audioCtx.resume().then(() => {
-      window.removeEventListener("pointerdown", unlockAudio);
-      window.removeEventListener("keydown", unlockAudio);
-    }).catch(() => {});
+    const ctx = audioCtx ??= new AudioContext();
+    if (ctx.state !== "running") await ctx.resume();
+    const buffer = await loadRecording(ctx);
+    if (!getSettings().completionSound || buffer.duration < CLIP_SECONDS) return;
+
+    const offset = Math.random() * (buffer.duration - CLIP_SECONDS);
+    const start = ctx.currentTime;
+    const end = start + CLIP_SECONDS;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(CLIP_VOLUME, start + 0.12);
+    gain.gain.setValueAtTime(CLIP_VOLUME, end - 0.2);
+    gain.gain.linearRampToValueAtTime(0, end);
+    source.connect(gain).connect(ctx.destination);
+    source.start(start, offset, CLIP_SECONDS);
+  } catch { /* Desktop notifications still work without audio. */ }
+}
+
+// Unlock on a gesture, including the click that enables completion sounds.
+function unlockAudio() {
+  if (!getSettings().completionSound || !("AudioContext" in window)) return;
+  try {
+    const ctx = audioCtx ??= new AudioContext();
+    if (ctx.state !== "running") void ctx.resume().catch(() => {});
   } catch { /* Audio may be unavailable. */ }
 }
-window.addEventListener("pointerdown", unlockAudio);
+window.addEventListener("click", unlockAudio);
 window.addEventListener("keydown", unlockAudio);
 
 export function notifyBackground(body: string): void {
-  if (getSettings().backgroundSound) {
-    try { chime(); } catch { /* The chat notice remains available. */ }
-  }
+  void playCompletionSound();
   desktopNotification("Bydlak", body);
 }
 
@@ -114,29 +115,17 @@ async function speak(text: string): Promise<boolean> {
 }
 
 /**
- * An agent finished responding: speak / chime / notify, per the settings.
- * `finalText` is the reply's markdown; when spoken responses are on and it
- * has prose, the voice replaces the chime (one completion sound, not two).
- * TTS being unavailable (no audio endpoints, network) falls back to the
- * chime path so completion is never silent for a user who asked for sound.
+ * Spoken prose replaces the completion sound for this turn. If speech
+ * fails to play, fall back to the completion sound when enabled.
  */
 export function notifyRunComplete(title: string | null, finalText?: string): void {
   const settings = getSettings();
   const utterance = settings.speakResponses ? speakableText(finalText ?? "") : "";
 
-  const chimePerSetting = () => {
-    if (!settings.completionSound) return;
-    try {
-      chime();
-    } catch {
-      // No audio device / autoplay policy — nothing to do.
-    }
-  };
-
   if (utterance) {
-    speak(utterance).catch(chimePerSetting);
+    void speak(utterance).catch(playCompletionSound);
   } else {
-    chimePerSetting();
+    void playCompletionSound();
   }
 
   desktopNotification(title || "Agent", "Finished responding");

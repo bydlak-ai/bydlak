@@ -39,7 +39,7 @@ function command(method, params = {}) {
   });
 }
 async function evaluate(expression) {
-  const response = await command('Runtime.evaluate', { expression, returnByValue: true });
+  const response = await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
   if (response.exceptionDetails) throw new Error(response.exceptionDetails.exception?.description ?? response.exceptionDetails.text);
   return response.result.value;
 }
@@ -107,12 +107,19 @@ try {
   assert.deepEqual(writes, [{ focus: true, juice: 'wild', default_model: 'fixture/chat' }]);
   assert.equal(await evaluate(`${root}.dataset.juice`), 'off');
   assert.equal(await evaluate(`(() => { const dot = document.createElement('span'); dot.className = 'ember'; dot.style.animation = 'pulse 1s infinite'; document.body.append(dot); const name = getComputedStyle(dot).animationName; dot.remove(); return name; })()`), 'none');
-  await click(setting('Completion sound'));
-  await click(setting('Spoken responses'));
-  await wait('sound replaced', `${setting('Completion sound')}.getAttribute('aria-disabled') === 'true' && document.body.innerText.includes('Replaced by spoken responses')`);
+  assert.equal(await evaluate(`Boolean(${setting('Background sound')})`), false);
   await click(setting('Completion sound'));
   await click(setting('Spoken responses'));
   assert.equal(await evaluate(`${setting('Completion sound')}.getAttribute('aria-checked')`), 'true');
+  await click(setting('Completion sound'));
+  assert.equal(await evaluate(`${setting('Completion sound')}.getAttribute('aria-checked')`), 'false');
+  assert.equal(await evaluate(`${setting('Spoken responses')}.getAttribute('aria-checked')`), 'true');
+  const duration = await evaluate(`(async () => {
+    const audio = new OfflineAudioContext(1, 44100, 44100);
+    const response = await fetch('/sounds/zubr.mp3');
+    return (await audio.decodeAudioData(await response.arrayBuffer())).duration;
+  })()`);
+  assert.ok(duration > 6.8 && duration < 6.9);
   console.log('PASS General: persisted Focus, independent juice, notification controls');
 
   await click(el('.settings-appearance-link'));
@@ -169,6 +176,7 @@ try {
   await search('density');
   await wait('narrow search finds Display rows', `${button('compact', '.settings-segments button')}?.getAttribute('aria-pressed') === 'true' && !document.querySelector('.theme-card')`);
   await view('General');
+  await wait('narrow completion switch', `${setting('Completion sound')}?.getAttribute('aria-checked') === 'false'`);
   await search('no-such-setting');
   await wait('empty search', `${el('.settings-empty')}?.getClientRects().length > 0`);
   await view('Providers');
