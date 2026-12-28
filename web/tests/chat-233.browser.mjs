@@ -88,6 +88,8 @@ try {
   fixture = await chatFixture(output, ({ pathname, json }) => {
     if (pathname === '/api/jobs/j42/tail') { json({ status: 'exited', exit_code: 0, data: '', offset: 0 }); return true; }
     if (pathname === '/api/settings') { json(settings); return true; }
+    if (pathname === '/api/skills') { json({ skills: [{ name: 'ce-review', description: 'Review code.', scope: 'global' }] }); return true; }
+    if (pathname === '/api/file') { json({ entries: [{ name: 'my file.go' }] }); return true; }
     if (pathname === '/api/commands') { json({ commands: [{ name: 'fixture', description: 'Fixture command' }] }); return true; }
     return false;
   });
@@ -216,6 +218,19 @@ try {
   assert.ok(await evaluate(`document.getElementById('${left}').getBoundingClientRect().right <= document.getElementById('${right}').getBoundingClientRect().left + 1`));
   observe('New session and Split pane right activated by Tab/Enter; left draft survived, right composer focused');
 
+  phase = 'inline completions';
+  await input('Please  check');
+  await evaluate('document.activeElement.setSelectionRange(7, 7)');
+  await input('/ce-r');
+  await wait('inline skill', `document.querySelector('#${right} .cmd-name')?.textContent === '/ce-review'`);
+  await key('Tab');
+  await wait('skill picked', `document.activeElement.value === 'Please /ce-review check'`);
+  await evaluate('document.activeElement.setSelectionRange(17,17)');
+  await input(' @my');
+  await wait('inline file', `document.querySelector('#${right} .cmd-name')?.textContent === '@my file.go'`);
+  await key('Tab');
+  await wait('draft preserved', `document.activeElement.value === 'Please /ce-review @"my file.go" check'`);
+  await evaluate('document.activeElement.select()');
   phase = 'send and approval';
   await input(prompt);
   assert.equal(await evaluate('document.activeElement.value'), prompt);
@@ -380,14 +395,23 @@ try {
   await command('Page.navigate', { url: fixture.origin });
   await wait('new-session screen in Focus', `document.documentElement.dataset.juice === 'off' && [...document.querySelectorAll('${panels} h1')].some(h => h.textContent === 'What’s the job?')`);
   const focused = await focusedComposer();
-  await input('Focus turn');
+  const longPrompt = 'Focus turn ' + 'with details '.repeat(80) + 'end';
+  await input(longPrompt);
   await key('Enter');
   await wait('Focus approval shown', text('Fixture requests approval'));
   await key('y');
-  const quiet = await until('Focus turn approved', () => [...fixture.sessions.values()].find((s) => s.title === 'Focus turn' && s.approved));
+  const quiet = await until('Focus turn approved', () => [...fixture.sessions.values()].find((s) => s.title === longPrompt && s.approved));
   await wait('Focus turn working', `!!document.querySelector('#${focused} .chat-composer-working-dot')`);
   assert.deepEqual(await evaluate(`(() => { const dot = document.querySelector('#${focused} .chat-composer-working-dot'); const ring = getComputedStyle(dot, '::after'); return [dot.classList.contains('ember'), ring.display, getComputedStyle(dot).animationName]; })()`),
     [true, 'none', 'none'], 'Focus keeps a steady live dot');
+  const toggle = `document.querySelector('#${focused} button[aria-label="Expand prompt"]')`;
+  await wait('long prompt folded', `${toggle}?.getAttribute('aria-expanded') === 'false'`);
+  assert.ok(await evaluate(`${toggle}.getBoundingClientRect().height <= 26`));
+  await evaluate(`${toggle}.click()`);
+  const collapse = `document.querySelector('#${focused} button[aria-label="Collapse prompt"]')`;
+  await wait('explicit expand', `${collapse}?.getAttribute('aria-expanded') === 'true'`);
+  await evaluate(`${collapse}.click()`);
+  await wait('fold again', `!!${toggle}`);
   fixture.finish(quiet);
   await wait('Focus answered', `document.querySelector('#${focused} .chat-turn-end')?.innerText.includes('Answered')`);
   await delay(400);
