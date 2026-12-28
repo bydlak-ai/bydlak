@@ -15,7 +15,7 @@ import (
 var mention = regexp.MustCompile(`(?:^|[\s(\[])((?:/[^\s]+)|@(?:"[^"\r\n]+"|[^\s"` + "`" + `<>]+))`)
 
 // Resolve only the current turn. Never re-open paths from replayed history.
-func promptContext(root string, skills []Skill) func(string) string {
+func promptContext(root, agentDir string, skills []Skill) func(string) string {
 	byName := map[string]Skill{}
 	for _, skill := range skills {
 		byName[strings.ToLower(skill.Name)] = skill
@@ -23,7 +23,7 @@ func promptContext(root string, skills []Skill) func(string) string {
 	return func(text string) string {
 		var out strings.Builder
 		seen := map[string]bool{}
-		for _, m := range mention.FindAllStringSubmatch(text, 64) {
+		for i, m := range mention.FindAllStringSubmatch(text, 64) {
 			token := strings.TrimRight(m[1], ".,:;!?)]")
 			if len(token) < 2 || len(token) > 4096 || seen[token] {
 				continue
@@ -32,6 +32,10 @@ func promptContext(root string, skills []Skill) func(string) string {
 			name := token[1:]
 			if token[0] == '/' {
 				if skill, ok := byName[strings.ToLower(name)]; ok {
+					if i == 0 && strings.HasPrefix(text, token) && TemplateExpander(root, agentDir)(text) != text {
+						delete(seen, token)
+						continue
+					}
 					if skill.CachedInstructions != "" {
 						fmt.Fprintf(&out, "Use skill /%s:\n%s\n", skill.Name, skill.CachedInstructions)
 					} else {
@@ -60,6 +64,7 @@ func promptContext(root string, skills []Skill) func(string) string {
 }
 
 func referenceText(root, name string) (string, error) {
+	name = filepath.Clean(name)
 	abs := filepath.Join(root, name)
 	if err := codingspec.AgentIgnoreCheck(root)(name, abs); err != nil {
 		return "", err
