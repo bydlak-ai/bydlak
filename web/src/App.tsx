@@ -1128,13 +1128,13 @@ export default function App({ workspace }: { workspace: Workspace }) {
             ) : tab.kind === "activity" ? (
               <ProjectView
                 active={visible}
-                onUseSkill={(name) => newTab(undefined, tab.pane, `${name} `)}
+                onUseSkill={(name) => newTab(undefined, tab.pane, `/${name} `)}
                 mentionSkill={mentionTarget && {
                   title: mentionTarget.title || "New session",
                   insert: (name) => {
                     const draft = chatDrafts.current.get(mentionTarget.key);
                     if (!draft) return;
-                    draft.insertSkill(name);
+                    draft.insertSkill(`/${name}`);
                     activateTab(mentionTarget.key);
                   },
                 }}

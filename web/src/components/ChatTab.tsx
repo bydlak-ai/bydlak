@@ -1180,7 +1180,12 @@ export function ChatTab({
   const openPrompt = useCallback((name: string, path?: string) => {
     handleRef.current.onOpenSurface?.(promptSurface(name, path));
   }, []);
-  const slash = useSlashCommands(text, setText, focusComposer, openPrompt);
+  const [caret, setCaret] = useState(0);
+  const slash = useSlashCommands(text, caret, (value, position) => {
+    draftCaret.current = position;
+    setCaret(position);
+    setText(value);
+  }, focusComposer, openPrompt);
 
   // Sends overlap only through the spool await; the guard keeps a double
   // Enter from spooling (and sending) the same attachments twice.
@@ -1606,7 +1611,7 @@ export function ChatTab({
       ? "Add more optional details"
       : chat.turnActive
         ? "queue a follow-up (enter) · stop (esc)"
-        : "Plan, build, ask anything";
+        : "Ask anything · @ files · / skills";
 
   const fresh = (!resumeId || replayEmpty) && chat.items.length === 0;
   const firstPrompt = useMemo(() => chat.items.find((item) => item.kind === "user"), [chat.items]);
@@ -1820,7 +1825,8 @@ export function ChatTab({
             <textarea
               ref={taRef}
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); }}
+              onSelect={(e) => setCaret(e.currentTarget.selectionStart === e.currentTarget.selectionEnd ? e.currentTarget.selectionStart : 0)}
               onKeyDown={onKeyDown}
               onPaste={onPaste}
               rows={1}

@@ -121,6 +121,7 @@ export function resetModelsCache(): void {
 
 /** One slash command (a prompt template) the composer's popup offers. */
 export interface SlashCommand {
+  kind?: "skill" | "file" | "folder";
   name: string;
   description?: string;
   argument_hint?: string;
