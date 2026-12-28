@@ -13,7 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -26,15 +25,19 @@ jobs:
         run: |
           scripts/refresh-compound-engineering.sh
           go test ./internal/agent/pi -run TestBundledSkills -count=1
-      - name: Open or update the refresh PR
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8
-        with:
-          branch: automation/compound-engineering-skills
-          delete-branch: true
-          add-paths: internal/agent/pi/_bundled/compound-engineering
-          commit-message: Refresh bundled Compound Engineering skills
-          title: Refresh bundled Compound Engineering skills
-          body: |
-            Refreshes the bundled skills, support files, and license from EveryInc/compound-engineering-plugin.
-            The upstream commit is recorded in `internal/agent/pi/_bundled/compound-engineering/REVISION`.
-            Review upstream instructions and scripts before merging. The refresh job ran the bundled skill tests.
+      - name: Publish a review branch for each new revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bundle=internal/agent/pi/_bundled/compound-engineering
+          git add -f -- "$bundle"
+          if git diff --cached --quiet; then exit 0; fi
+          revision=$(<"$bundle/REVISION")
+          [[ $revision =~ ^[0-9a-f]{40}$ ]]
+          branch="automation/compound-engineering-$revision"
+          gh auth setup-git
+          if [[ -z $(git ls-remote origin "refs/heads/$branch") ]]; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Refresh Compound Engineering to $revision"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          echo "[Review the updated skills and open a PR]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...$branch?expand=1)" >> "$GITHUB_STEP_SUMMARY"
