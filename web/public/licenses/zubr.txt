@@ -1,0 +1,10 @@
+Bydlak completion sound (sounds/zubr.mp3)
+
+“Two.european.bison.grunting.ogg” by LokYYs
+Source: https://commons.wikimedia.org/wiki/File:Two.european.bison.grunting.ogg
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Converted from Ogg Vorbis to MP3. Bydlak plays a random 1.2-second
+excerpt with fades at playback time. The recording is licensed separately
+from Bydlak's MIT-licensed code.

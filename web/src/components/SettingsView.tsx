@@ -100,26 +100,12 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
           ),
         },
         {
-          title: "Background sound",
-          description: "Chime for background reports and when the last running job finishes, even without desktop permission",
-          control: (
-            <Toggle
-              label="Background sound"
-              on={settings.backgroundSound}
-              onChange={(on) => setSetting("backgroundSound", on)}
-            />
-          ),
-        },
-        {
           title: "Completion sound",
-          description: settings.speakResponses
-            ? "Play a sound when an agent finishes responding · Replaced by spoken responses"
-            : "Play a sound when an agent finishes responding",
+          description: "Play a żubr sound for finished replies, background reports, and when background work finishes",
           control: (
             <Toggle
               label="Completion sound"
               on={settings.completionSound}
-              disabled={settings.speakResponses}
               onChange={(on) => setSetting("completionSound", on)}
             />
           ),
@@ -127,7 +113,7 @@ export function SettingsView({ initialPage }: { initialPage?: SettingsPage }) {
         {
           title: "Spoken responses",
           description:
-            "Read the agent's reply aloud when it finishes (replaces the completion sound)",
+            "Read the agent's reply aloud instead of playing its completion sound. Background sounds are unaffected.",
           control: (
             <Toggle
               label="Spoken responses"
