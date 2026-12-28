@@ -28,6 +28,7 @@ import (
 type Config struct {
 	// CodingProfile selects a narrower prompt and schema list; an empty prompt keeps the full profile.
 	CodingProfile   func(string, []core.ToolSchema) (string, []core.ToolSchema)
+	PromptContext   func(string) string
 	InitialEvidence func(context.Context, core.SessionID, string) string
 	// ProjectTools may shorten redundant tool results without changing the event log.
 	ProjectTools       func([]core.Message) []core.Message
@@ -1098,7 +1099,13 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 
 	// Keep injected context out of the cacheable conversation prefix. An
 	// explicit mission handoff refreshes the suffix after recording it.
-	contextMsgs := e.projectContext(events)
+	var references []core.Message
+	if e.cfg.PromptContext != nil {
+		if content := e.cfg.PromptContext(userText); content != "" {
+			references = []core.Message{{Role: core.RoleUser, Content: content}}
+		}
+	}
+	contextMsgs := append(e.projectContext(events), references...)
 
 	// turnUsage aggregates token accounting across every LLM call in this turn,
 	// so TurnComplete can report the turn's cost without the frontend re-reading
@@ -1294,7 +1301,7 @@ func (e *Engine) runTurn(ctx context.Context, c *Conversation, userText string, 
 						return true
 					}
 					events = append(events, *event)
-					contextMsgs = e.projectContext(events)
+					contextMsgs = append(e.projectContext(events), references...)
 					fixedTokens = estimateTokens(contextMsgs) + estimateToolTokens(tools)
 					canResendPrompt = false
 					continue
