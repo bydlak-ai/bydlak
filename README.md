@@ -18,7 +18,9 @@ With automatic help enabled, a direct request such as `Fix the parser` can inclu
 
 ## Compound Engineering skills
 
-Bydlak includes [Compound Engineering skills](docs/compound-engineering.md) by default in every project. Try asking it to use `ce-plan` or `ce-code-review`. Existing user, project, and managed skills override bundled skills of the same name.
+Bydlak includes [Compound Engineering skills](docs/compound-engineering.md) by default in every project. Type `/` anywhere after a space to choose a skill, for example `Please /ce-code-review this diff`. Prompt templates still run at the start of the message. Existing user, project, and managed skills override bundled skills of the same name.
+
+Type `@` to browse the workspace. Use the arrow keys and Tab to descend into folders or add files, or type `Compare @main.go with @"old version.go"`. Bydlak includes text from those files for this turn only (up to 16 KiB per file, about 64 KiB total). Agent-ignore rules apply. Long prompts fold to a one-line preview; click to expand or collapse.
 
 ## Install and update
 
