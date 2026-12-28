@@ -113,7 +113,12 @@ jobs:
         working-directory: engine
         run: |
           cargo about generate --locked --fail about.hbs >"$RUNNER_TEMP/engine-notices.md"
-          cat ../THIRD_PARTY_NOTICES.md "$RUNNER_TEMP/engine-notices.md" >"$RUNNER_TEMP/THIRD_PARTY_NOTICES.md"
+          {
+            cat ../THIRD_PARTY_NOTICES.md
+            printf '\n## Compound Engineering license text\n\n'
+            cat ../internal/agent/pi/_bundled/compound-engineering/LICENSE
+            cat "$RUNNER_TEMP/engine-notices.md"
+          } >"$RUNNER_TEMP/THIRD_PARTY_NOTICES.md"
 
       - uses: actions/upload-artifact@v4
         with:
