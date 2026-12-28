@@ -235,7 +235,8 @@ func (o Options) buildForRoot(root string, skills []Skill) (engine.Config, ports
 		// Slash commands expand at projection, never in the log: every host
 		// (CLI, TUI, serve, web) gets them by construction, and the persisted
 		// transcript keeps exactly what the user typed.
-		ExpandUser: TemplateExpander(root, o.AgentDir),
+		ExpandUser:    TemplateExpander(root, o.AgentDir),
+		PromptContext: promptContext(root, skills),
 	}
 	if ci != nil {
 		lookup := codeintel.InitialEvidence(ci, o.assist, assistOpts)
