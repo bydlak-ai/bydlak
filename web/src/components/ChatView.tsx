@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AppWindow,
   Bell,
@@ -912,62 +912,40 @@ function AttachmentChips({
  * resubmits the edited text (Cursor's edit-a-previous-turn). Works mid-turn
  * too: the fork cancels the in-flight turn, like Cursor's checkpoint restore.
  */
-/**
- * A prompt's text, clamped so a wall of text can't dominate the viewport. The
- * user card is sticky — it pins to the top while its turn streams beneath it —
- * so a very long prompt would otherwise paper over the agent's work below.
- * Past the height cap we clamp with a fade and a "Show more" toggle; short
- * prompts render untouched (no measuring artifact, no toggle).
- */
 function CollapsiblePromptBody({ body }: { body: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [overflows, setOverflows] = useState(false);
   const [expanded, setExpanded] = useState(false);
-
-  // Re-measure on text change (an inline edit can grow or shrink the prompt).
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setOverflows(el.scrollHeight > PROMPT_COLLAPSED_MAX_PX + 8);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const measure = () => {
+      if (el.clientWidth) setOverflows(el.scrollHeight > 2.1 * parseFloat(getComputedStyle(el).lineHeight));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [body]);
 
-  const clamped = overflows && !expanded;
+  const folded = overflows && !expanded;
   return (
-    <div className="space-y-1">
-      <div className="relative">
-        <div
-          ref={ref}
-          className="overflow-hidden whitespace-pre-wrap break-words"
-          style={clamped ? { maxHeight: PROMPT_COLLAPSED_MAX_PX } : undefined}
-        >
-          {body}
-        </div>
-        {clamped && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-card to-transparent" />
-        )}
+    <div className="relative min-w-0">
+      <div ref={ref} className="whitespace-pre-wrap break-words leading-6"
+        style={folded ? { maxHeight: "1lh", overflow: "hidden", visibility: "hidden" } : undefined}>
+        {body}
       </div>
       {overflows && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setExpanded((v) => !v);
-          }}
-          className="flex cursor-pointer items-center gap-1 text-[12px] text-muted transition-colors hover:text-text"
-        >
-          {expanded ? "Show less" : "Show more"}
-          <ChevronDown
-            size={12}
-            className={`text-faint transition-transform ${expanded ? "rotate-180" : ""}`}
-          />
+        <button type="button" aria-expanded={expanded}
+          aria-label={expanded ? "Collapse prompt" : "Expand prompt"}
+          onClick={() => setExpanded(!expanded)}
+          className={expanded ? "flex items-center gap-1 text-xs text-muted" : "absolute inset-0 flex w-full items-center gap-2 text-left"}>
+          {expanded ? "Show less" : <span className="min-w-0 flex-1 truncate">{body.trim()}</span>}
+          <ChevronDown size={14} className={`shrink-0 text-muted ${expanded ? "rotate-180" : ""}`} />
         </button>
       )}
     </div>
   );
 }
-
-/** Height cap for a collapsed prompt card, in px (~10 lines of prose). */
-const PROMPT_COLLAPSED_MAX_PX = 220;
 
 /**
  * Wraps a message's prose so the user can highlight any span and open an
@@ -1069,7 +1047,7 @@ function BranchableText({
   };
 
   return (
-    <div className="relative" ref={ref} onMouseUp={branchable ? onMouseUp : undefined}>
+    <div className="relative min-w-0" ref={ref} onMouseUp={branchable ? onMouseUp : undefined}>
       {children}
       {sel && (
         <div
@@ -1182,7 +1160,7 @@ function UserItem({
       onResolveBranch={onResolveBranch}
       onDiscardBranch={onDiscardBranch}
     >
-      <CollapsiblePromptBody body={body} />
+      <CollapsiblePromptBody key={body} body={body} />
     </BranchableText>
   );
   if (thread) {
