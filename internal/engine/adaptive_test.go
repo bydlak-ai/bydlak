@@ -20,7 +20,11 @@ func TestAdaptiveToolRequests(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer st.Close()
+		defer func() {
+			if err := st.Close(); err != nil {
+				t.Error(err)
+			}
+		}()
 		frames := [][]core.LLMChunk{{{Done: true, ToolCalls: []core.ToolCall{{ID: "1", Name: "ls"}}}}, {{Done: true, ToolCalls: []core.ToolCall{{ID: "2", Name: engine.ActivateTools}}}}, {{Done: true, ToolCalls: []core.ToolCall{{ID: "3", Name: "ls"}}}}, {{Done: true, ContentDelta: "done"}}}
 		p := &lifecycleStream{frames: frames}
 		if scheduled {

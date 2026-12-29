@@ -111,7 +111,7 @@ func (s *Store) DeliveredNotices(ctx context.Context, via, principal, session st
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var notices []DeliveredNotice
 	for rows.Next() {
 		var m DeliveredNotice

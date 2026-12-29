@@ -73,7 +73,7 @@ func referenceText(root, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer dir.Close()
+	defer func() { _ = dir.Close() }()
 	info, err := dir.Stat(name)
 	if err != nil {
 		return "", err
@@ -85,7 +85,7 @@ func referenceText(root, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	const limit = 16 << 10
 	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
