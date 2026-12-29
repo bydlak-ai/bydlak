@@ -40,7 +40,7 @@ Build the engine in Rust and run it as a **child process of Bydlak, shipped insi
 - CI gains a Rust toolchain and four cross-compiled engine targets. A release fails if any target's engine is missing.
 - The binary grows by the compressed engine (measured about 2 MB for twelve grammars) plus the model weights (about 16 MB).
 - Engine crashes and memory spikes are contained to the child process.
-- Bydlak must carry license notices for the engine's dependencies and every bundled grammar and model in the distributed output; the [distribution audit](../distribution-audit.md) already flags missing third-party notices.
+- Bydlak must carry license notices for the engine's dependencies and every bundled grammar and model in the distributed output.
 - Windows is not supported by this design: extracted helper executables are a known antivirus problem there.
 - Revisit if a pure-Go parser reaches near-native speed with maintained grammars, which would allow returning to one process.
 - Moves to Accepted when an engine skeleton is embedded, extracted, started, restarted after a crash and shut down cleanly on macOS and Linux release builds.
@@ -60,5 +60,5 @@ Where the build differs from the text above:
 - **Restarts.** Backoff starts at 1 second and doubles to 30 seconds. Five crashes within five minutes put the engine in the failed state until the developer restarts it from the web UI or restarts Bydlak. The engine runs in its own process group, which is killed after a shutdown request and a short grace period.
 - **One engine per workspace per Bydlak process**, shared by every session and delegated child. Several processes on one workspace (a web host plus `bydlak search` or `bydlak mcp`) share the cache through a writer lock: the first engine writes it, the others run read-only.
 - **Builds without the engine.** Untagged builds compile a stub, so `go build ./...` and `go install` need no Rust toolchain. Such a binary reports code intelligence as off, "built without engine".
-- **Notices.** The release workflow generates the engine's Rust crate notices with `cargo about` and ships them, with `THIRD_PARTY_NOTICES.md`, in each release tarball. A crate with a licence outside the accepted list fails the release.
+- **Notices.** The release workflow generates the engine's Rust crate notices with `cargo about` and appends them to `LICENSE` in each release tarball. A crate with a licence outside the accepted list fails the release.
 - **Network.** CI fails if a networking crate enters the engine's dependency tree, and on Linux runs the engine in a network namespace under `strace` and fails on any network system call.

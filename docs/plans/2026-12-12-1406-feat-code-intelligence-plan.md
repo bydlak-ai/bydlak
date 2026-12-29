@@ -408,7 +408,7 @@ Independent evidence says the realistic gain is efficiency: fewer tokens, turns 
   - **Keys:** real provider keys live only in the proxy, and harnesses get placeholder keys.
   - **Publishing:** before publication, raw trajectories and grader output are scanned for provider-key prefixes and the run token, and a hit blocks the publish.
   - Governs R33.
-- KTD25. **Licence notices are generated and shipped with each release.** `cargo about` generates the engine's notices for its crates and grammars. Model notices are added by hand. `THIRD_PARTY_NOTICES.md` goes into every release tarball, which closes the gap flagged in `docs/distribution-audit.md` for this feature's dependencies.
+- KTD25. **Licence notices are generated and shipped with each release.** `cargo about` generates the engine's notices for its crates and grammars. Model notices are added by hand. `LICENSE` goes into every release tarball.
 
 ### High-Level Technical Design
 
@@ -599,7 +599,7 @@ U15's engine and retrieval reports can start as soon as U9 lands. Agent-level ru
 | U11 | Automatic help for grep and find | `internal/codeintel/assist.go` | U10 |
 | U12 | CLI: search, index, mcp | `cmd/bydlak/codeintel.go`, `cli.go` | U10 |
 | U13 | Web UI: status, search panel, transcript | `internal/gateway`, `web/src` | U10 |
-| U14 | User docs, ADR updates, notices | `docs/`, `README.md`, `THIRD_PARTY_NOTICES.md` | U12, U13 |
+| U14 | User docs, ADR updates, notices | `docs/`, `README.md`, `LICENSE` | U12, U13 |
 | U15 | Engine and retrieval evaluation | `engine/crates/bench`, `benchmark/codeintel/` | U9 |
 | U16 | Agent-in-loop evaluation | `benchmark/codeintel/{harbor,proxy,reports}` | U11, U12, U15 |
 
@@ -1032,7 +1032,7 @@ U15's engine and retrieval reports can start as soon as U9 lands. Agent-level ru
 
 **Files:**
 - Create: `docs/code-intelligence.md`
-- Modify: `README.md` (short section with a link), `docs/01-architecture.md` (the engine as the declared subprocess exception), `docs/adr/0042-code-intelligence-engine-child-process.md` (status Accepted once U4's condition holds), `docs/adr/0043-agent-ignore-files-confine-bydlak-tools.md` (status), `docs/distribution-audit.md`, `THIRD_PARTY_NOTICES.md`, `CONTRIBUTING` or `docs/10-testing.md` (building with the engine)
+- Modify: `README.md` (short section with a link), `docs/01-architecture.md` (the engine as the declared subprocess exception), `docs/adr/0042-code-intelligence-engine-child-process.md` (status Accepted once U4's condition holds), `docs/adr/0043-agent-ignore-files-confine-bydlak-tools.md` (status), `LICENSE`, `CONTRIBUTING` or `docs/10-testing.md` (building with the engine)
 
 **Approach:** `docs/code-intelligence.md` covers:
 - The ignore-file table: blocking versus index-only.
@@ -1136,5 +1136,5 @@ U15's engine and retrieval reports can start as soon as U9 lands. Agent-level ru
 - A tagged release built by the workflow runs with indexing on by default on macOS and Linux and installs nothing else. This repo is indexed and searchable from the agent, the UI, the CLI and `bydlak mcp`.
 - An untagged `go install` still builds and runs with the search tools absent.
 - The engine-performance and retrieval reports exist for that release and are reproducible from their documented commands. The agent-level reports exist once the maintainer has authorized the runs.
-- `THIRD_PARTY_NOTICES.md` lists every bundled grammar, crate and model with its licence.
+- `LICENSE` lists every bundled grammar, crate and model with its licence.
 - No abandoned-attempt code, dead feature flags or experimental scorers remain beyond the two lexical scorers kept on purpose (KTD17).

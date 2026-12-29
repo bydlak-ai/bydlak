@@ -2,7 +2,7 @@
 //!
 //! Ported from Semble v0.9.1 (`semble/search.py` and the query
 //! classification in `semble/ranking/boosting.py`), Copyright (c) 2026
-//! Thomas van Dongen, MIT licence; see THIRD_PARTY_NOTICES.md.
+//! Thomas van Dongen, MIT licence; see LICENSE.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;

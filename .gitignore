@@ -60,3 +60,5 @@ __pycache__/
 /internal/codeintel/blob/
 # Code-intelligence evaluation downloads, corpora and runs (never committed)
 /benchmark/codeintel/.cache/
+
+/.private-publication/

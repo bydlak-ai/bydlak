@@ -1,6 +1,6 @@
 # cargo-about configuration for the engine's licence notices (KTD25). The
 # release workflow runs `cargo about generate --locked --fail about.hbs` here
-# and appends the output to THIRD_PARTY_NOTICES.md in each tarball. A crate
+# and appends the output to LICENSE in each tarball. A crate
 # whose licence is not accepted below fails the release.
 accepted = [
     "MIT",
