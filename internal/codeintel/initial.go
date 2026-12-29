@@ -125,7 +125,7 @@ func currentSnippet(path string, start int, lines []string) bool {
 	if err != nil {
 		return false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := bufio.NewScanner(io.LimitReader(f, 1<<20))
 	for n := 1; n < start; n++ {
 		if !s.Scan() {

@@ -239,7 +239,7 @@ func oneShot(ctx context.Context, eng *engine.Engine, store *sqlite.Store, cfg p
 	if followUps {
 		return runTUISession(ctx, conv, tui, string(conv.ID()), deliver, announceStanding, task)
 	}
-	in := startStdinReader()
+	in := startStdinReader(os.Stdin)
 	if task == "" {
 		first, err := readFollowUp(ctx, r, in, deliver)
 		if err != nil || first == "" {
@@ -327,10 +327,10 @@ type stdinReader struct {
 	errs  chan error
 }
 
-func startStdinReader() *stdinReader {
+func startStdinReader(src io.Reader) *stdinReader {
 	in := &stdinReader{lines: make(chan string), errs: make(chan error, 1)}
 	go func() {
-		br := bufio.NewReader(os.Stdin)
+		br := bufio.NewReader(src)
 		for {
 			line, err := br.ReadString('\n')
 			if err != nil {
