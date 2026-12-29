@@ -3,7 +3,7 @@
 //!
 //! Ported rule by rule from Semble v0.9.1 (`semble/ranking/boosting.py` and
 //! `semble/ranking/penalties.py`), Copyright (c) 2026 Thomas van Dongen, MIT
-//! licence; see THIRD_PARTY_NOTICES.md. Each rule keeps Semble's constants
+//! licence; see LICENSE. Each rule keeps Semble's constants
 //! and names, and has its own test below. Python's lookbehind
 //! `(?<=\s)` becomes a consumed `\s`, which matches the same chunks.
 

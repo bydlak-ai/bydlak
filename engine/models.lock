@@ -1,7 +1,7 @@
 # Model weights embedded in bydlak-engine (KTD3). Never committed: run
 # scripts/fetch-models.sh, which downloads exactly these files at these pinned
 # Hugging Face revisions into engine/models/<dir>/ and checks each sha256.
-# Both models are MIT-licensed by Minish (see THIRD_PARTY_NOTICES.md).
+# Both models are MIT-licensed by Minish (see LICENSE).
 #
 # dir                  repo                           revision                                  file               sha256
 blink-code-16M-int8    minishlab/blink-code-16M-int8  fab6ed20c9564d7c2b285cabcb977b21544bcd2c  config.json        829feadfefd9a20c0b23995cbc0d946b49c9b52f055580576d9f305facc55280

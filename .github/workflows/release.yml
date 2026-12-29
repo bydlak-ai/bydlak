@@ -114,16 +114,16 @@ jobs:
         run: |
           cargo about generate --locked --fail about.hbs >"$RUNNER_TEMP/engine-notices.md"
           {
-            cat ../THIRD_PARTY_NOTICES.md
+            cat ../LICENSE
             printf '\n## Compound Engineering license text\n\n'
             cat ../internal/agent/pi/_bundled/compound-engineering/LICENSE
             cat "$RUNNER_TEMP/engine-notices.md"
-          } >"$RUNNER_TEMP/THIRD_PARTY_NOTICES.md"
+          } >"$RUNNER_TEMP/LICENSE"
 
       - uses: actions/upload-artifact@v4
         with:
           name: notices
-          path: ${{ runner.temp }}/THIRD_PARTY_NOTICES.md
+          path: ${{ runner.temp }}/LICENSE
           if-no-files-found: error
           retention-days: 7
 
@@ -187,8 +187,8 @@ jobs:
             (cd "$GITHUB_WORKSPACE" && CGO_ENABLED=0 go build -trimpath -tags codeintel \
               -ldflags "-s -w -X main.releaseVersion=${VERSION}" \
               -o "$RUNNER_TEMP/build/${name}/bydlak" ./cmd/bydlak)
-            cp notices/THIRD_PARTY_NOTICES.md "build/${name}/"
-            tar -C "build/${name}" -czf "dist-release/${name}.tar.gz" bydlak THIRD_PARTY_NOTICES.md
+            cp notices/LICENSE "build/${name}/"
+            tar -C "build/${name}" -czf "dist-release/${name}.tar.gz" bydlak LICENSE
           done
           (cd dist-release && sha256sum *.tar.gz >checksums.txt)
           ls -l dist-release

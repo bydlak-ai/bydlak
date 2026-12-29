@@ -5,7 +5,7 @@
 //!
 //! `split_identifier` and `enrich` are ported from Semble v0.9.1
 //! (`semble/tokens.py`, `semble/index/sparse.py`), Copyright (c) 2026 Thomas van Dongen,
-//! MIT licence; see THIRD_PARTY_NOTICES.md.
+//! MIT licence; see LICENSE.
 
 pub mod bm25;
 pub mod shimmer;
