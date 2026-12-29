@@ -57,7 +57,10 @@ func compactHits(text string, seen map[string]string) string {
 			break
 		}
 		j := i + 1
-		for j < end && !(lines[j-1] == "" && strings.HasPrefix(lines[j], strconv.Itoa(rank+1)+". ") && searchTitle.MatchString(lines[j])) {
+		for j < end {
+			if lines[j-1] == "" && strings.HasPrefix(lines[j], strconv.Itoa(rank+1)+". ") && searchTitle.MatchString(lines[j]) {
+				break
+			}
 			j++
 		}
 		body := trimTrailingBlank(lines[i+1 : j])
