@@ -19,6 +19,7 @@ const before = 'Stream before close';
 const after = 'Received while closed; received after reopening; finished while closed.';
 let fixture, chrome, cdp, chromeLog = '', phase = 'build';
 const settings = { focus: false, juice: 'wild' };
+const historyRuns = [];
 const pending = new Map(), exceptions = [];
 let id = 0;
 
@@ -88,6 +89,7 @@ try {
   fixture = await chatFixture(output, ({ pathname, json }) => {
     if (pathname === '/api/jobs/j42/tail') { json({ status: 'exited', exit_code: 0, data: '', offset: 0 }); return true; }
     if (pathname === '/api/settings') { json(settings); return true; }
+    if (pathname === '/api/activity') { json({ standing: [], runs: historyRuns }); return true; }
     if (pathname === '/api/skills') { json({ skills: [{ name: 'ce-review', description: 'Review code.', scope: 'global' }] }); return true; }
     if (pathname === '/api/file') { json({ entries: [{ name: 'my file.go' }] }); return true; }
     if (pathname === '/api/commands') { json({ commands: [{ name: 'fixture', description: 'Fixture command' }] }); return true; }
@@ -431,6 +433,35 @@ try {
   await wait('report sound started', 'window.clips.length === 1');
   assert.deepEqual(await evaluate('window.clips'), [1.2]);
   observe('Focus mode: no drift, working sparks or completion burst; the live dot holds still');
+
+  phase = 'sidebar history';
+  for (const [id, title, daysAgo] of [
+    ['history-live', 'Long-running chat', 14], ['history-week', 'Earlier this week', 3], ['history-old', 'Archived planning', 15],
+  ]) {
+    fixture.sessions.set(id, { id, title, updated_at: Date.now() - daysAgo * 86400000 });
+  }
+  historyRuns.push({ kind: 'delegate', id: 'history-child', chat: 'history-live', active: true, updated_at: Date.now() });
+  const historyButton = query('.shell-history');
+  const groups = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].map(h => h.textContent).join(', ')`;
+  const labels = "'Live, Today, This week, Older'";
+  await wait('sidebar shows all four groups', `${groups('.shell-session-group h3')} === ${labels}`);
+  assert.ok(await evaluate(`!!document.querySelector('.shell-session[title="Archived planning"]')`));
+  assert.equal(await evaluate(`${historyButton}.textContent.trim()`), 'All sessions');
+  await tabTo('.shell-history');
+  await key('Enter');
+  await wait('history shows the same four groups', `${groups(`${panels} h3`)} === ${labels}`);
+  await wait('history explains why the older owner is Live', `${text('Long-running chat')} && ${text('1 live sub-agent')} && ${text('Archived planning')}`);
+  for (const [label, title] of [['Live', 'Long-running chat'], ['This week', 'Earlier this week'], ['Older', 'Archived planning']]) {
+    for (const selector of ['.shell-session-group h3', `${panels} h3`]) {
+      assert.ok(await evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(h => h.textContent === ${JSON.stringify(label)}).parentElement.innerText.includes(${JSON.stringify(title)})`));
+    }
+  }
+  await command('Emulation.setDeviceMetricsOverride', { width: 640, height: 800, deviceScaleFactor: 1, mobile: false });
+  await evaluate(`${query('button[aria-label="Show sessions"]')}.click()`);
+  assert.equal(await evaluate(`${query('#shell-sessions')}.hidden`), false);
+  await evaluate(`${historyButton}.click()`);
+  await wait('history visible and mobile drawer closed', `${query('#shell-sessions')}.hidden && ${groups(`${panels} h3`)} === ${labels}`);
+  observe('Sidebar and history share four ordered session groups on desktop and mobile');
   assert.deepEqual(fixture.errors, []);
   assert.deepEqual(exceptions, []);
 } catch (error) {
