@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
-	"github.com/michalbe/bydlak/internal/obs"
-	"github.com/michalbe/bydlak/internal/tool"
-	"github.com/michalbe/bydlak/internal/tool/jsonschema"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool/jsonschema"
 )
 
 // Router resolves a BackendRef to the Agent that runs it. It is the single

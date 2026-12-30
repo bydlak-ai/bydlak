@@ -16,10 +16,10 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
-	"github.com/michalbe/bydlak/internal/tool"
-	"github.com/michalbe/bydlak/internal/tool/jsonschema"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool/jsonschema"
 )
 
 // Option is one selectable answer to a question.

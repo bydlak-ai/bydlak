@@ -25,11 +25,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/modelcatalog"
-	"github.com/michalbe/bydlak/internal/obs"
-	"github.com/michalbe/bydlak/internal/tool"
-	"github.com/michalbe/bydlak/internal/tool/jsonschema"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/modelcatalog"
+	"github.com/bydlak-ai/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool/jsonschema"
 )
 
 // Catalog fetches the provider's live model listing. Nil when the provider

@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // Compaction ported from pi's coding-agent (compaction.ts, utils.ts). The policy

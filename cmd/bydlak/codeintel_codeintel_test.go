@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/codeintel"
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/piwire"
-	"github.com/michalbe/bydlak/internal/tool/coding"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/piwire"
+	"github.com/bydlak-ai/bydlak/internal/tool/coding"
 )
 
 // realFixture is fixtureRepo with a little more code, indexed by the real

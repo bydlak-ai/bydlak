@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 func TestProviderErrorRetryable(t *testing.T) {

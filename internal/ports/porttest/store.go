@@ -22,8 +22,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // RunSessionStoreContract asserts the behavioral contract every SessionStore

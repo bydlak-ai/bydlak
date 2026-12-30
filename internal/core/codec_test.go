@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // TestPayloadCodecRoundTrip is the golden the review asked for: every payload

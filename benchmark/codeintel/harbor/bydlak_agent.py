@@ -160,7 +160,7 @@ def _fetch(url):
         return resp.read()
 
 
-def install_release(version, cache, repo="michalbe/bydlak", fetch=_fetch, asset=None):
+def install_release(version, cache, repo="bydlak-ai/bydlak", fetch=_fetch, asset=None):
     """Downloads release ``version``, checks it against the release's
     checksums.txt and returns the extracted binary (cached per version)."""
     if not version.startswith("v") or "unpinned" in version:

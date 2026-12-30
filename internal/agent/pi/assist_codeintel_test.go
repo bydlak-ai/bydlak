@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/codeintel"
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/obs"
 )
 
 // U11 verification: against the real engine indexing this repository, an

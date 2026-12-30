@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/engine"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // DefaultBashWaitSec is how long bash blocks for completion before the command

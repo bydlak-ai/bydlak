@@ -4,8 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/provider/internal/providerkit"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/provider/internal/providerkit"
 )
 
 // Wire types: the JSON shapes of Anthropic's Messages API. Only the fields the

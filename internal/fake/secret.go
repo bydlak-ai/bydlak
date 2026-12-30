@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // MapSecretProvider is a deterministic in-memory provider for tests. It also

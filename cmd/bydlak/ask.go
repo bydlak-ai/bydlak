@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // This file is the terminal half of the ask tool (core.QuestionRequest): the

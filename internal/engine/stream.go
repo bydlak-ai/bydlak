@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // streamOutcome tells runTurn how a (retried) provider call resolved, so the

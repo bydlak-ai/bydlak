@@ -9,7 +9,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // ErrSessionNotFound is the sentinel a SessionStore.Get returns when no session

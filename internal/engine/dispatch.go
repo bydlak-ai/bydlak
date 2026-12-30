@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // withToolDetails binds this call to a tool details side-channel (ToolDetails)

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/michalbe/bydlak/internal/tool/codingspec"
+	"github.com/bydlak-ai/bydlak/internal/tool/codingspec"
 )
 
 var mention = regexp.MustCompile(`(?:^|[\s(\[])((?:/[^\s]+)|@(?:"[^"\r\n]+"|[^\s"` + "`" + `<>]+))`)

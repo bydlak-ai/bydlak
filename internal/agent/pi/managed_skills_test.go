@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/managedskills"
+	"github.com/bydlak-ai/bydlak/internal/managedskills"
 )
 
 func TestManagedSkillPromptOverridesWithoutReplacingFiles(t *testing.T) {

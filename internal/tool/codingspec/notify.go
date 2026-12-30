@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // ChangeNotifier hears about workspace changes the coding tools make, so the

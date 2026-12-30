@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/managedskills"
+	"github.com/bydlak-ai/bydlak/internal/managedskills"
 )
 
 // ManagedSkillsSnapshot freezes managed revisions for the life of one host.

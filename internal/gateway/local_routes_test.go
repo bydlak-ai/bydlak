@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/sqlite"
+	"github.com/bydlak-ai/bydlak/internal/sqlite"
 )
 
 func TestLocalRoutes(t *testing.T) {

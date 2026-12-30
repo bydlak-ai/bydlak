@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // InitialEvidence returns a best-effort lookup sharing the automatic-help session ledger.

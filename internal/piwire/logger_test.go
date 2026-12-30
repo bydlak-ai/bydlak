@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/obs"
 )
 
 func TestConsoleLogLevel(t *testing.T) {

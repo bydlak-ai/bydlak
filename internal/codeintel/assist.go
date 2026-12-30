@@ -10,9 +10,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/obs"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // Automatic help limits (KTD14).

@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 func impactEvidence(b Backend, sessions *AssistSessions, opts AssistOptions) func(context.Context, core.SessionID, string, string) string {

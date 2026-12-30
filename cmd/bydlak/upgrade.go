@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-const bydlakModule = "github.com/michalbe/bydlak"
+const bydlakModule = "github.com/bydlak-ai/bydlak"
 
 // update always uses the latest stable release. upgrade additionally supports
 // building the current checkout or installing an operator-supplied binary.

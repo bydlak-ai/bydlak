@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 	"os"
 	"path/filepath"
 	"strings"

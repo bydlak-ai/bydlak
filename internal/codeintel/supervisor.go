@@ -14,8 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/mcp"
-	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/mcp"
+	"github.com/bydlak-ai/bydlak/internal/settings"
 )
 
 // ProtocolVersion is the bydlak/hello protocol this Bydlak speaks. An engine

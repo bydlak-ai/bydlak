@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/codeintel"
-	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/settings"
 )
 
 func TestStartCodeIntelHonoursSettings(t *testing.T) {

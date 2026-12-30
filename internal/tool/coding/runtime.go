@@ -5,13 +5,13 @@
 // split is what avoids a generator/consumer bootstrap cycle.
 package coding
 
-//go:generate go run github.com/michalbe/bydlak/cmd/gen-tool-schemas -specs coding -out schemas_gen.go -pkg coding
+//go:generate go run github.com/bydlak-ai/bydlak/cmd/gen-tool-schemas -specs coding -out schemas_gen.go -pkg coding
 
 import (
 	"fmt"
 
-	"github.com/michalbe/bydlak/internal/tool"
-	"github.com/michalbe/bydlak/internal/tool/codingspec"
+	"github.com/bydlak-ai/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool/codingspec"
 )
 
 // NewRuntime builds a tool.Registry with pi's coding tools, their file

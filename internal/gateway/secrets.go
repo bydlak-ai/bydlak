@@ -11,7 +11,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/michalbe/bydlak/internal/secret"
+	"github.com/bydlak-ai/bydlak/internal/secret"
 )
 
 // SecretStore is the gateway's view of the managed-secret vault: list metadata,

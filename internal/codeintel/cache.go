@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/settings"
 )
 
 // writerLockFile is the engine's writer lock inside a workspace cache

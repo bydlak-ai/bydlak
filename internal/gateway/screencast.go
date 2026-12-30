@@ -13,7 +13,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/michalbe/bydlak/internal/browser"
+	"github.com/bydlak-ai/bydlak/internal/browser"
 )
 
 // workspaceBrowser is the workspace's shared Browser — the same instance every

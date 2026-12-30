@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/compaction"
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/compaction"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 func turnEvent(turn, seq int64) core.Event {

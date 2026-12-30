@@ -14,10 +14,10 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/term"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
-	"github.com/michalbe/bydlak/internal/theme"
-	"github.com/michalbe/bydlak/internal/transcript"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/theme"
+	"github.com/bydlak-ai/bydlak/internal/transcript"
 )
 
 // tuiRenderer is the raw-mode interactive front-end. The terminal is split in

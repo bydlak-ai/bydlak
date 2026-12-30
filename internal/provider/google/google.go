@@ -19,9 +19,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
-	"github.com/michalbe/bydlak/internal/provider/internal/providerkit"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/provider/internal/providerkit"
 )
 
 const defaultBaseURL = "https://generativelanguage.googleapis.com"

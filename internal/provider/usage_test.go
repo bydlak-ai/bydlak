@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
-	"github.com/michalbe/bydlak/internal/provider/anthropic"
-	"github.com/michalbe/bydlak/internal/provider/google"
-	"github.com/michalbe/bydlak/internal/provider/openai"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/provider/anthropic"
+	"github.com/bydlak-ai/bydlak/internal/provider/google"
+	"github.com/bydlak-ai/bydlak/internal/provider/openai"
 )
 
 func TestStreamUsageProvenance(t *testing.T) {

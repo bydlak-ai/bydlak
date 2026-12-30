@@ -134,7 +134,7 @@ class InstallTest(unittest.TestCase):
             b = agent.install_release("v1.2.3", d, fetch=fetch(good), asset=asset)
             self.assertEqual(b.read_bytes(), data)
             self.assertTrue(os.access(b, os.X_OK))
-            self.assertEqual(urls[0], "https://github.com/michalbe/bydlak/releases/download/v1.2.3/checksums.txt")
+            self.assertEqual(urls[0], "https://github.com/bydlak-ai/bydlak/releases/download/v1.2.3/checksums.txt")
             with self.assertRaises(agent.AdapterError):
                 agent.install_release("v1.2.4", d, fetch=fetch(b"0" * 64 + f"  {asset}\n".encode()), asset=asset)
             with self.assertRaises(agent.AdapterError):

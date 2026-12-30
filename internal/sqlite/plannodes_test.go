@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/plan"
-	"github.com/michalbe/bydlak/internal/sqlite"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/sqlite"
 )
 
 // These tests pin the store's concurrency primitives: the compare-and-claim

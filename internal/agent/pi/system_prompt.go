@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/tool/codingspec"
+	"github.com/bydlak-ai/bydlak/internal/tool/codingspec"
 )
 
 const approvalRule = "Whenever authorization is missing or a spending limit must change, stop before acting and always ask the user directly, never just announce a blocker. Specify scope, maximum total cost and remaining constraints. In chat use ask when available or ask in your reply. In unattended work use plan update status blocked with approval set to the question; if unavailable, notify the originating chat with that question. Never treat silence, memory or a balance as consent."

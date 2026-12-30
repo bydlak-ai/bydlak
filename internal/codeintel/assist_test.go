@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
-	fakes "github.com/michalbe/bydlak/internal/fake"
-	"github.com/michalbe/bydlak/internal/obs"
-	"github.com/michalbe/bydlak/internal/ports"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
+	fakes "github.com/bydlak-ai/bydlak/internal/fake"
+	"github.com/bydlak-ai/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // grepStub stands in for the coding toolset's grep and find: each answers

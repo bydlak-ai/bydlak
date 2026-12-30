@@ -11,7 +11,7 @@ import (
 )
 
 // IssueURL is where users report a failed code index.
-const IssueURL = "https://github.com/michalbe/bydlak/issues/new"
+const IssueURL = "https://github.com/bydlak-ai/bydlak/issues/new"
 
 // IssueHint asks the user to report a failure, with its report attached.
 const IssueHint = "Please open an issue at " + IssueURL + " and paste the report below. " +

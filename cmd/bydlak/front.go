@@ -6,8 +6,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/plan"
-	"github.com/michalbe/bydlak/internal/sqlite"
+	"github.com/bydlak-ai/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/sqlite"
 )
 
 // The front door (the arriving moment) and the handoff (the leaving moment).

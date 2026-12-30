@@ -13,15 +13,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/fake"
-	"github.com/michalbe/bydlak/internal/modelcatalog"
-	"github.com/michalbe/bydlak/internal/ports"
-	"github.com/michalbe/bydlak/internal/provider/anthropic"
-	"github.com/michalbe/bydlak/internal/provider/google"
-	"github.com/michalbe/bydlak/internal/provider/openai"
-	"github.com/michalbe/bydlak/internal/secret"
-	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/fake"
+	"github.com/bydlak-ai/bydlak/internal/modelcatalog"
+	"github.com/bydlak-ai/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/provider/anthropic"
+	"github.com/bydlak-ai/bydlak/internal/provider/google"
+	"github.com/bydlak-ai/bydlak/internal/provider/openai"
+	"github.com/bydlak-ai/bydlak/internal/secret"
+	"github.com/bydlak-ai/bydlak/internal/settings"
 )
 
 // OpenRouterBase is the OpenRouter endpoint the onboarding path defaults to —
@@ -477,5 +477,5 @@ func (c Config) WarnIfNoLLM(w io.Writer) {
 	if c.HasLLM {
 		return
 	}
-	_, _ = fmt.Fprintf(w, "bydlak: no API key configured — set OPENROUTER_API_KEY (or see https://github.com/michalbe/bydlak)\n")
+	_, _ = fmt.Fprintf(w, "bydlak: no API key configured — set OPENROUTER_API_KEY (or see https://github.com/bydlak-ai/bydlak)\n")
 }

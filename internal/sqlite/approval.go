@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/outbox"
-	"github.com/michalbe/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/outbox"
+	"github.com/bydlak-ai/bydlak/internal/plan"
 )
 
 // Approval requests must reach the original conversation or fail closed. Unlike

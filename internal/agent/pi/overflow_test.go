@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/agent/pi"
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
-	"github.com/michalbe/bydlak/internal/fake"
-	"github.com/michalbe/bydlak/internal/mind"
-	"github.com/michalbe/bydlak/internal/ports"
-	"github.com/michalbe/bydlak/internal/sqlite"
+	"github.com/bydlak-ai/bydlak/internal/agent/pi"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/fake"
+	"github.com/bydlak-ai/bydlak/internal/mind"
+	"github.com/bydlak-ai/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/sqlite"
 )
 
 // This is the overflow proof for the unified memory/compaction system: one

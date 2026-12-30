@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/settings"
 )
 
 // The test binary doubles as a fake engine: with fakeModeEnv set it reads its

@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/agent/pi"
-	"github.com/michalbe/bydlak/internal/managedskills"
-	"github.com/michalbe/bydlak/internal/outbox"
+	"github.com/bydlak-ai/bydlak/internal/agent/pi"
+	"github.com/bydlak-ai/bydlak/internal/managedskills"
+	"github.com/bydlak-ai/bydlak/internal/outbox"
 )
 
 func startupSkills(cwd, agentDir string, sessionStore any, logger *slog.Logger) func(string) []pi.Skill {

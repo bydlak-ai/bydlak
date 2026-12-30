@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"sync"
 
-	"github.com/michalbe/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/obs"
 )
 
 // readLedger remembers, per file, which line ranges read has already shown the

@@ -9,7 +9,7 @@
     {"name": "grpc", "url": "https://github.com/grpc/grpc.git", "commit": "a66f308f0be41af5a918cf8af24d31d46b2c12ef", "branch": "master", "language": "cpp", "slices": [], "split": "per-task"},
     {"name": "aspnetcore", "url": "https://github.com/dotnet/aspnetcore.git", "commit": "c2c8d7615cf097b5d4debcb4f63c4321aa2ed9ab", "branch": "main", "language": "csharp", "slices": ["csharp"], "split": "per-task"},
     {"name": "kubernetes", "url": "https://github.com/kubernetes/kubernetes.git", "commit": "b63bb470f728d1215ebf2aa9c11c91ca3cdcd210", "branch": "master", "language": "go", "slices": [], "split": "per-task"},
-    {"name": "bydlak", "url": "https://github.com/michalbe/arbos.git", "commit": "35bcdf90181afe9effc880b598dcd5002ef25ff4", "branch": "feat/code-intelligence", "language": "go", "slices": ["bydlak"], "split": "per-task", "local": "."},
+    {"name": "bydlak", "url": "https://github.com/bydlak-ai/bydlak.git", "commit": "c94c9a60fcf631cf919d5e9d24a25ad63c50ff2f", "branch": "main", "language": "go", "slices": ["bydlak"], "split": "per-task", "local": "."},
     {"name": "rust-analyzer", "url": "https://github.com/rust-lang/rust-analyzer.git", "commit": "271bcc0ad9d89541511fbd9288e8a613b53bafc5", "branch": "master", "language": "rust", "slices": [], "split": "per-task"},
     {"name": "terraform-provider-aws", "url": "https://github.com/hashicorp/terraform-provider-aws.git", "commit": "8c8a7847a9933478479cd990325d6cf55f8ad6f7", "branch": "main", "language": "hcl", "slices": ["config"], "split": "per-task"}
   ]

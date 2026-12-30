@@ -1,8 +1,13 @@
 # Getting started
 
-Download the archive for your platform from [GitHub Releases](https://github.com/michalbe/bydlak/releases), verify it against the release's `checksums.txt`, and extract `bydlak` into a directory on your `PATH`. Run `bydlak update` to install the latest stable release. A running instance switches binaries at an idle turn boundary.
+Download the archive for your platform from [GitHub Releases](https://github.com/bydlak-ai/bydlak/releases), verify it against the release's `checksums.txt`, and extract `bydlak` into a directory on your `PATH`.
 
-To build from source, use the Go version in `go.mod` and the Node version in `web/.nvmrc`, then run `make install`. With `cargo` on your `PATH`, `make install` also builds the code intelligence engine; without it, Bydlak installs with code search off. `bydlak upgrade` in the Bydlak source checkout is the developer rebuild path; `bydlak update` always uses a published release.
+- `bydlak update` installs the latest stable release from GitHub, even inside a Bydlak source checkout.
+- `bydlak upgrade` rebuilds from the current checkout if you run it in the Bydlak source tree. Elsewhere it acts like `update`. Use `bydlak upgrade --from <path-or-url>` to install a specific prebuilt binary instead.
+
+Neither command pushes or publishes anything. A running instance switches binaries when it next becomes idle.
+
+To build from source, use the Go version in `go.mod` and the Node version in `web/.nvmrc`, then run `make install`. With `cargo` on your `PATH`, `make install` also builds the code intelligence engine; without it, Bydlak installs with code search off.
 
 Run `bydlak` in your project, open the printed URL and configure a model endpoint in Settings. No Bydlak account is required. See [Security](security.md) before opening an unfamiliar checkout.
 

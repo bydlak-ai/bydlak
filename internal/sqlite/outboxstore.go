@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/outbox"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/outbox"
 )
 
 // This file is the storage half of the agent's voice (the "outbox"):

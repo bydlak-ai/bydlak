@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/agent"
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/agent"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/plan"
 )
 
 type wakeAgentFunc func(context.Context, agent.Task, func(core.Envelope)) (agent.Result, error)

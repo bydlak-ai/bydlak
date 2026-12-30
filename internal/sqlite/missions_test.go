@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/plan"
 )
 
 func TestMissionStoreReopenAndFence(t *testing.T) {

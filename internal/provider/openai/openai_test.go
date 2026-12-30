@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/fake"
-	"github.com/michalbe/bydlak/internal/ports"
-	"github.com/michalbe/bydlak/internal/ports/porttest"
-	"github.com/michalbe/bydlak/internal/provider/openai"
-	"github.com/michalbe/bydlak/internal/secret"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/fake"
+	"github.com/bydlak-ai/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/ports/porttest"
+	"github.com/bydlak-ai/bydlak/internal/provider/openai"
+	"github.com/bydlak-ai/bydlak/internal/secret"
 )
 
 // sseServer returns an httptest server that streams the given SSE lines and

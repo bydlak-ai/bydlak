@@ -12,7 +12,7 @@ package extension
 import (
 	"encoding/json"
 
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // API is what an Extension uses to register capabilities.

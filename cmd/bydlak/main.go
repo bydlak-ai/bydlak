@@ -15,15 +15,15 @@ import (
 
 	"github.com/charmbracelet/x/term"
 
-	"github.com/michalbe/bydlak/internal/control"
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
-	"github.com/michalbe/bydlak/internal/envfile"
-	"github.com/michalbe/bydlak/internal/obs"
-	"github.com/michalbe/bydlak/internal/outbox"
-	"github.com/michalbe/bydlak/internal/piwire"
-	"github.com/michalbe/bydlak/internal/plan"
-	"github.com/michalbe/bydlak/internal/sqlite"
+	"github.com/bydlak-ai/bydlak/internal/control"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/envfile"
+	"github.com/bydlak-ai/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/outbox"
+	"github.com/bydlak-ai/bydlak/internal/piwire"
+	"github.com/bydlak-ai/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/sqlite"
 )
 
 func main() {

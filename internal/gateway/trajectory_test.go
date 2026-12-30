@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // sampleTrajectory builds a tiny two-message session for rendering tests.

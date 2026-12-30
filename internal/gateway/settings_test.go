@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/settings"
 )
 
 func TestHostMotionSettings(t *testing.T) {

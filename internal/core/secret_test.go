@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 func TestSecretValueNeverLeaksViaStringOrJSON(t *testing.T) {

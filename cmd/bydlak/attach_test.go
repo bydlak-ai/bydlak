@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // pngMagic is the 8-byte PNG signature http.DetectContentType keys on.

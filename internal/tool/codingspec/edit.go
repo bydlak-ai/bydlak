@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // EditArgs are the arguments to edit.

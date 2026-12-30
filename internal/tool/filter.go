@@ -3,8 +3,8 @@ package tool
 import (
 	"context"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // Filter returns a ToolRuntime that exposes and dispatches only the named tools,

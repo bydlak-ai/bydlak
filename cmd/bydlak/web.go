@@ -19,17 +19,17 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/michalbe/bydlak/internal/agent/pi"
-	"github.com/michalbe/bydlak/internal/codeintel"
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
-	"github.com/michalbe/bydlak/internal/gateway"
-	"github.com/michalbe/bydlak/internal/piwire"
-	"github.com/michalbe/bydlak/internal/plan"
-	"github.com/michalbe/bydlak/internal/secret"
-	"github.com/michalbe/bydlak/internal/settings"
-	"github.com/michalbe/bydlak/internal/tool/codingspec"
-	"github.com/michalbe/bydlak/web"
+	"github.com/bydlak-ai/bydlak/internal/agent/pi"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/gateway"
+	"github.com/bydlak-ai/bydlak/internal/piwire"
+	"github.com/bydlak-ai/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/secret"
+	"github.com/bydlak-ai/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/tool/codingspec"
+	"github.com/bydlak-ai/bydlak/web"
 )
 
 func webCheckEvidence(root string) func(context.Context) gateway.CheckEvidence {

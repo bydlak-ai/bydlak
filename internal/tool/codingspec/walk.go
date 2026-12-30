@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
 )
 
 // errWalkStop aborts a walkTree early without error (e.g. a result limit hit).

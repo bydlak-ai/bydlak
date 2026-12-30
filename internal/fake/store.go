@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // Store is an in-memory SessionStore. It assigns Seq/ID on append, validates

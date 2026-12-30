@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/tool"
-	"github.com/michalbe/bydlak/internal/tool/jsonschema"
+	"github.com/bydlak-ai/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool/jsonschema"
 )
 
 // Backend is what the agent's search tools and change notifications need

@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/tool/jsonschema"
+	"github.com/bydlak-ai/bydlak/internal/tool/jsonschema"
 )
 
 type sample struct {

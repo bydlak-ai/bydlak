@@ -13,7 +13,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // EventLine is one full-fidelity JSONL record: a persisted event with its

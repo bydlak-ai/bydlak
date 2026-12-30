@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // The scheduler is the host's clock: the one place where time initiates work

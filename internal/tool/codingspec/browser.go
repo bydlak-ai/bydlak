@@ -9,9 +9,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/browser"
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/browser"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // BrowserArgs are the arguments to browser. One tool, one action enum: a single
