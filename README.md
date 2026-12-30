@@ -12,33 +12,6 @@ Bydlak is a local coding harness for your browser and terminal. Run it in a chec
 - **Give the agent a workflow.** Use bundled [Compound Engineering skills](docs/compound-engineering.md) for planning and review, define slash commands in Markdown, and hand independent tasks to parallel sub-agents.
 - **Run where your code lives.** Open the browser workspace on your laptop, forward it from a dev box over SSH, or pipe a task into the headless CLI. Connect MCP tools or expose Bydlak’s code search to another agent.
 
-## The browser workspace
-
-Four views from a real Bydlak session in the Moss theme. Click any screenshot to see it full size, or Ctrl/⌘-click to open it in a new tab on GitHub.
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <a href="docs/screenshots/chat.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/chat.webp" alt="Bydlak chat displaying the held-out search benchmark results" width="640"></a><br>
-      <strong>Chat.</strong> A real conversation comparing Bydlak, Semble, ColGREP, and ripgrep on the same queries.
-    </td>
-    <td width="50%" valign="top">
-      <a href="docs/screenshots/files.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/files.webp" alt="Project file tree beside a syntax-highlighted TypeScript file" width="640"></a><br>
-      <strong>Files and editor.</strong> Browse the project tree and open a source file in the adjacent editor without leaving the workspace.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <a href="docs/screenshots/terminal.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/terminal.webp" alt="Built-in terminal showing Bydlak’s Git history beside the benchmark conversation" width="640"></a><br>
-      <strong>Integrated terminal.</strong> Inspect recent commits without leaving the conversation.
-    </td>
-    <td width="50%" valign="top">
-      <a href="docs/screenshots/appearance.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/appearance.webp" alt="Appearance settings showing the built-in theme previews with Moss selected" width="640"></a><br>
-      <strong>Appearance.</strong> Preview the built-in themes and see Moss selected in the live workspace.
-    </td>
-  </tr>
-</table>
-
 ## Local code search
 
 Search by meaning, keyword, or symbol. The index is built and queried on your machine.
@@ -71,3 +44,17 @@ Pick **one** row. Replace `YOUR_KEY` with your provider’s key. OpenRouter is a
 Use `BYDLAK_MODEL` to pick a specific model. To connect a custom OpenAI-compatible endpoint, set `BYDLAK_OPENAI_BASE_URL` to its API URL (including `/v1` where required) and use the OpenAI row with the endpoint’s key. For `bydlak inspect`, set provider credentials in the environment: that command doesn’t read keys saved in the browser settings.
 
 See the [environment variable reference](docs/environment.md) for all provider, model, and runtime options.
+
+## The browser workspace
+
+<a href="docs/screenshots/chat.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/chat.webp" alt="Bydlak chat displaying the held-out search benchmark results" width="640"></a><br>
+<sub>Chat · Search benchmark results</sub>
+
+<a href="docs/screenshots/files.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/files.webp" alt="Project file tree beside a syntax-highlighted TypeScript file" width="640"></a><br>
+<sub>Editor · Browsing TypeScript files</sub>
+
+<a href="docs/screenshots/terminal.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/terminal.webp" alt="Built-in terminal showing Bydlak’s Git history beside the benchmark conversation" width="640"></a><br>
+<sub>Terminal · Recent commits</sub>
+
+<a href="docs/screenshots/appearance.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/appearance.webp" alt="Appearance settings showing the built-in theme previews with Moss selected" width="640"></a><br>
+<sub>Appearance · Moss theme</sub>
