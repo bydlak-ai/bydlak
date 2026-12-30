@@ -22,7 +22,7 @@ bydlak search "where do we retry failed requests?"
 
 ![Held-out code search results (top-10 recall, ~2k-token recall, median query): Bydlak 97.1%, 99.0%, 2.2 ms; Semble 98.0%, 98.0%, 4.5 ms; ColGREP 99.0%, 74.5%, 193.2 ms; ripgrep terms 85.3%, 31.4%, 10.1 ms; ripgrep literal 17.6%, 5.9%, 9.5 ms.](docs/search.svg)
 
-[Same 51 held-out Semble queries across 10 repositories](benchmark/codeintel/README.md#held-out-search-comparison), run on an Apple M1 Max. Top-10 recall measures what the first 10 results find; budgeted recall measures what fits into roughly 2,000 tokens of context. Query times exclude index building but include process startup for ColGREP and ripgrep; Bydlak and Semble were queried in-process.
+<sub>[Same 51 held-out Semble queries across 10 repositories](benchmark/codeintel/README.md#held-out-search-comparison), run on an Apple M1 Max. Top-10 recall measures what the first 10 results find; budgeted recall measures what fits into roughly 2,000 tokens of context. Query times exclude index building but include process startup for ColGREP and ripgrep; Bydlak and Semble were queried in-process.</sub>
 
 ## Get started
 
@@ -47,14 +47,17 @@ See the [environment variable reference](docs/environment.md) for all provider, 
 
 ## The browser workspace
 
-<a href="docs/screenshots/chat.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/chat.webp" alt="Bydlak chat displaying the held-out search benchmark results" width="640"></a><br>
+<a href="docs/screenshots/landing.png" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/landing.png" alt="New session page"></a><br>
+<sub>Chat · New session page</sub>
+
+<a href="docs/screenshots/chat.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/chat.webp" alt="Bydlak chat displaying the held-out search benchmark results"></a><br>
 <sub>Chat · Search benchmark results</sub>
 
-<a href="docs/screenshots/files.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/files.webp" alt="Project file tree beside a syntax-highlighted TypeScript file" width="640"></a><br>
+<a href="docs/screenshots/files.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/files.webp" alt="Project file tree beside a syntax-highlighted TypeScript file"></a><br>
 <sub>Editor · Browsing TypeScript files</sub>
 
-<a href="docs/screenshots/terminal.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/terminal.webp" alt="Built-in terminal showing Bydlak’s Git history beside the benchmark conversation" width="640"></a><br>
+<a href="docs/screenshots/terminal.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/terminal.webp" alt="Built-in terminal showing Bydlak’s Git history beside the benchmark conversation"></a><br>
 <sub>Terminal · Recent commits</sub>
 
-<a href="docs/screenshots/appearance.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/appearance.webp" alt="Appearance settings showing the built-in theme previews with Moss selected" width="640"></a><br>
+<a href="docs/screenshots/appearance.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/appearance.webp" alt="Appearance settings showing the built-in theme previews with Moss selected"></a><br>
 <sub>Appearance · Moss theme</sub>
