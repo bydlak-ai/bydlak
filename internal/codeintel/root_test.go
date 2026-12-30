@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/settings"
 )
 
 // realTemp is a temp dir with symlinks resolved (macOS's /var is /private/var),

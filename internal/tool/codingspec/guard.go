@@ -9,9 +9,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/michalbe/bydlak/internal/codeintel"
-	"github.com/michalbe/bydlak/internal/ignorefile"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/ignorefile"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // pathGuard enforces agent-ignore files (.cursorignore, .agentignore, ...)

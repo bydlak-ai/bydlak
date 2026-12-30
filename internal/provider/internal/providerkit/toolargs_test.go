@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // Calls must never emit a tool call whose Args is invalid JSON: a model that

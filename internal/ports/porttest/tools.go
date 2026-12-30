@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // RunToolRuntimeContract asserts the contract every ToolRuntime must satisfy:

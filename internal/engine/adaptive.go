@@ -1,6 +1,6 @@
 package engine
 
-import "github.com/michalbe/bydlak/internal/core"
+import "github.com/bydlak-ai/bydlak/internal/core"
 
 const ActivateTools = "activate_tools"
 

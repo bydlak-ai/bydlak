@@ -13,7 +13,7 @@ package agent
 import (
 	"context"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // Agent runs a Task to completion, streaming the child's events through emit

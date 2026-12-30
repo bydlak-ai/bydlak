@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // RunSecretProviderContract asserts the contract every SecretProvider must

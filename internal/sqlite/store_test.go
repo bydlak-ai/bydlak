@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
-	"github.com/michalbe/bydlak/internal/ports/porttest"
-	"github.com/michalbe/bydlak/internal/sqlite"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/ports/porttest"
+	"github.com/bydlak-ai/bydlak/internal/sqlite"
 )
 
 // openTemp returns a fresh store backed by a unique temp file. t.TempDir gives a

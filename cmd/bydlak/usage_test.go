@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/michalbe/bydlak/internal/usageledger"
+	"github.com/bydlak-ai/bydlak/internal/usageledger"
 	"testing"
 	"time"
 )

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/michalbe/bydlak/internal/managedskills"
+	"github.com/bydlak-ai/bydlak/internal/managedskills"
 )
 
 func printSkillsHelp(w io.Writer) {

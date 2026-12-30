@@ -1,8 +1,8 @@
 package pi
 
 import (
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
 	"regexp"
 	"strings"
 	"unicode"

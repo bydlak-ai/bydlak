@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/fake"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/fake"
 )
 
 // seedParent builds a parent session with a few message turns and returns its

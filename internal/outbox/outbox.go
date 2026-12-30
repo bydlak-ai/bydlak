@@ -26,10 +26,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/obs"
-	"github.com/michalbe/bydlak/internal/tool"
-	"github.com/michalbe/bydlak/internal/tool/codingspec"
-	"github.com/michalbe/bydlak/internal/tool/jsonschema"
+	"github.com/bydlak-ai/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool/codingspec"
+	"github.com/bydlak-ai/bydlak/internal/tool/jsonschema"
 )
 
 // ViaTerminal is the delivered_via marker for the interactive terminal door.

@@ -4,8 +4,8 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // SlogObserver is the structured-logging implementation of ports.Observer: it

@@ -12,8 +12,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // Injector applies a resolved secret to an outbound request. The raw value is

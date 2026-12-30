@@ -4,7 +4,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/michalbe/bydlak/internal/ignorefile"
+	"github.com/bydlak-ai/bydlak/internal/ignorefile"
 )
 
 // gitignoreNames is the ignore file list the walk uses when an ignoreMatcher

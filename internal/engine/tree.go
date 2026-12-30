@@ -3,8 +3,8 @@ package engine
 import (
 	"context"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/sessiontree"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/sessiontree"
 )
 
 // ForkSession branches source into newID, copying its events with seq <=

@@ -11,7 +11,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/michalbe/bydlak/internal/control"
+	"github.com/bydlak-ai/bydlak/internal/control"
 )
 
 // Keep idle browser sockets alive between turns.

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/codeintel"
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // realSupervisor runs the embedded engine on root with a throwaway cache and

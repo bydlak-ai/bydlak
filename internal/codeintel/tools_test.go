@@ -11,8 +11,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // fakeBackend answers tool calls from a script and records them.

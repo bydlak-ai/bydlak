@@ -2,7 +2,7 @@
  "comment": "The three Bydlak arms on gpt-6.1-terra, a smaller model than arms.json pins; everything else matches arms.json.",
  "bydlak": {
   "release": "v0.0.1",
-  "repo": "michalbe/bydlak"
+  "repo": "bydlak-ai/bydlak"
  },
  "model": {
   "provider": "openai",

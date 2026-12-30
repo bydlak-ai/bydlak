@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/codeintel"
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/settings"
-	"github.com/michalbe/bydlak/internal/tool"
-	"github.com/michalbe/bydlak/internal/tool/codingspec"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool/codingspec"
 )
 
 // fakeIndex is an engine that is ready and answers search_code with hits on

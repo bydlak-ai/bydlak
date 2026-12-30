@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
 )
 
 // indexQueryMax bounds a search query from the panel.

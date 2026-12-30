@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/settings"
 )
 
 // SettingsStore is the gateway's view of the host preference file. Satisfied

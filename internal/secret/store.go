@@ -28,7 +28,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // nameRe bounds an entry name to a valid environment-variable identifier, so a

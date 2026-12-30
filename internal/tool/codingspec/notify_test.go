@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 type notice struct {

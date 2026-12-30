@@ -16,13 +16,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/codeintel"
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
-	"github.com/michalbe/bydlak/internal/modelcatalog"
-	"github.com/michalbe/bydlak/internal/outbox"
-	"github.com/michalbe/bydlak/internal/plan"
-	"github.com/michalbe/bydlak/internal/sqlite"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/modelcatalog"
+	"github.com/bydlak-ai/bydlak/internal/outbox"
+	"github.com/bydlak-ai/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/sqlite"
 )
 
 // sessionListLimit caps the history picker; nobody scrolls past this.

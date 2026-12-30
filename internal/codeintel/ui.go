@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/settings"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // uiStatusTimeout bounds the engine's detailed status for one UI poll, so a

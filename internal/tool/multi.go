@@ -3,8 +3,8 @@ package tool
 import (
 	"context"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // Multi composes several ToolRuntimes into one: it concatenates their advertised

@@ -9,11 +9,11 @@ import (
 	"io"
 	"os"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/piwire"
-	"github.com/michalbe/bydlak/internal/ports"
-	"github.com/michalbe/bydlak/internal/sqlite"
-	"github.com/michalbe/bydlak/internal/trajectory"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/piwire"
+	"github.com/bydlak-ai/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/sqlite"
+	"github.com/bydlak-ai/bydlak/internal/trajectory"
 )
 
 func runExport(cfg cliConfig, args []string) error {

@@ -17,7 +17,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // supportedImageMIME is the closed set providers accept (mirrors screenshotMime

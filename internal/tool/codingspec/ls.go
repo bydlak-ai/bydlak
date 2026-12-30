@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // LsArgs are the arguments to ls.

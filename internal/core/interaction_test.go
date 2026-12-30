@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 func TestIntentCodecRoundTrip(t *testing.T) {

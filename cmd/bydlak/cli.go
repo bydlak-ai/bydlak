@@ -9,8 +9,8 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"github.com/michalbe/bydlak/internal/piwire"
-	"github.com/michalbe/bydlak/internal/theme"
+	"github.com/bydlak-ai/bydlak/internal/piwire"
+	"github.com/bydlak-ai/bydlak/internal/theme"
 )
 
 const defaultWebAddr = "127.0.0.1:8420"

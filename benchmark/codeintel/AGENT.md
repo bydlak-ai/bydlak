@@ -179,7 +179,7 @@ Start the run's proxy on the host's bridge address (`proxy.py serve --host 172.1
 
 ```sh
 python3 benchmark/codeintel/agent_report.py --runs RUNS --out-dir reports/<release>/agent \
-  [--split splits/agent-v1.json] [--link-base https://github.com/michalbe/bydlak/releases/download/<tag>/agent-runs]
+  [--split splits/agent-v1.json] [--link-base https://github.com/bydlak-ai/bydlak/releases/download/<tag>/agent-runs]
 ```
 
 **Per arm.** Means over tasks with 95% percentile-bootstrap intervals for:

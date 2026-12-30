@@ -74,7 +74,7 @@ Today body text is 13px and the session title 14.6px, so everything is the same 
 - **Assistant turns:** an 18px bison and "bydlak" 13px/600 label, then prose with no box around it.
 - **Tables in answers:** no outer border. Headers 12px/600 `--faint` with a `--line-strong` rule under them, 1px `--line` between rows, code cells in `--text`, not amber.
 - **Session header:**
-  - title 22px; meta line `gpt-6.2-sol · started 00:53 · ~/devel/michalbe/bydlak · wild-redesign`
+  - title 22px; meta line `gpt-6.2-sol · started 00:53 · ~/projects/bydlak · wild-redesign`
   - the worktree check becomes a small dashed pill in the header (`○ Worktree not checked ↻`), not a full-width bar
   - Export is a secondary button
 - **Done when:** `screens/session.html` and the live "what is in this repo?" session look the same, give or take the real scroll position.
@@ -155,7 +155,7 @@ Today every tool call is its own bordered card with its output open, which makes
 
 ## 12. New session
 - **Keep:** the hero.
-- **Context line:** `In ~/devel/michalbe/bydlak on wild-redesign. Nothing leaves 127.0.0.1.`
+- **Context line:** `In ~/projects/bydlak on wild-redesign. Nothing leaves 127.0.0.1.`
 - **/ menu:** command and skill names in `--text`; only the highlighted row is amber.
 - **Message box:** no mode switch for now; the modes are CLI options and the composer has no UI for them.
 - **"Pick up where you left off" cards** come from real data:

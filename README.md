@@ -2,7 +2,7 @@
 
 A local coding agent for your browser and terminal. Bring your own model. Your sessions and search index stay on your machine.
 
-[Download for macOS or Linux](https://github.com/michalbe/bydlak/releases/latest) · [Get started](docs/getting-started.md) · [Security](docs/security.md)
+[Download for macOS or Linux](https://github.com/bydlak-ai/bydlak/releases/latest) · [Get started](docs/getting-started.md) · [Security](docs/security.md)
 
 ```sh
 bydlak search "where do we retry failed requests?"

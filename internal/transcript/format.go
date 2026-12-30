@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // Spinner is the shared animation frame set for in-flight tool activity.

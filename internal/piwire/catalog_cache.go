@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/modelcatalog"
-	"github.com/michalbe/bydlak/internal/setmodel"
+	"github.com/bydlak-ai/bydlak/internal/modelcatalog"
+	"github.com/bydlak-ai/bydlak/internal/setmodel"
 )
 
 func cachedCatalog(fetch setmodel.Catalog) setmodel.Catalog {

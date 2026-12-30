@@ -4,7 +4,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/ignorefile"
+	"github.com/bydlak-ai/bydlak/internal/ignorefile"
 )
 
 // matchGlob reports whether the slash-separated path p matches pattern.

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/sqlite"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/sqlite"
 )
 
 func TestReplayDeliveredWebNotices(t *testing.T) {

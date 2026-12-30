@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // OwnsRun identifies rows written by this engine incarnation, not just a

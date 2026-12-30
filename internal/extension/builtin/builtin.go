@@ -7,9 +7,9 @@ import (
 	"reflect"
 	"runtime"
 
-	"github.com/michalbe/bydlak/internal/extension"
-	"github.com/michalbe/bydlak/internal/tool"
-	"github.com/michalbe/bydlak/internal/tool/jsonschema"
+	"github.com/bydlak-ai/bydlak/internal/extension"
+	"github.com/bydlak-ai/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool/jsonschema"
 )
 
 // All returns the built-in extensions loaded by piwire.

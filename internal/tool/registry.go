@@ -11,8 +11,8 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // Result is what a tool handler produces. Content is the canonical text the

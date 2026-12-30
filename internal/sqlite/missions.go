@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/michalbe/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/plan"
 )
 
 func (s *Store) migrateMissions(ctx context.Context) error {

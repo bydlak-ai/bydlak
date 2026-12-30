@@ -15,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/modelcatalog"
-	"github.com/michalbe/bydlak/internal/ports"
-	"github.com/michalbe/bydlak/internal/usageledger"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/modelcatalog"
+	"github.com/bydlak-ai/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/usageledger"
 )
 
 const usageWriteTimeout = 2 * time.Second

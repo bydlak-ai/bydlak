@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // UIArgs are the arguments to ui.

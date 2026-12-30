@@ -7,10 +7,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
-	"github.com/michalbe/bydlak/internal/fake"
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/fake"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 // transcript is a semantic capture of a turn: the sequence of event kinds (with

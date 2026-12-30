@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // JobsArgs are the arguments to jobs (none today; the listing is always the

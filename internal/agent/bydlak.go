@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/engine"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/engine"
 )
 
 // EngineFactory builds the child engine for a Grant. It is where a Grant's

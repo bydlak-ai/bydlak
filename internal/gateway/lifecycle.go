@@ -1,6 +1,6 @@
 package gateway
 
-import "github.com/michalbe/bydlak/internal/core"
+import "github.com/bydlak-ai/bydlak/internal/core"
 
 // Collapse transient states to one row per run. Never infer a crash from an
 // idle socket, a timeout, or the absence of markers in a pre-lifecycle log.

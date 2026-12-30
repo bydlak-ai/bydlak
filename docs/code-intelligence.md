@@ -271,7 +271,7 @@ These filters apply to the index only. `read` and `grep` still see such files un
 
 If indexing keeps failing, Bydlak stops trying and shows the index as `failed`. That happens when the engine crashes five times within five minutes, or when its initial indexing fails three times in a row. The agent keeps working with `grep`, `find` and `read`. **Restart** in the index panel, or a new Bydlak session, tries again.
 
-A failed index comes with a short report: what failed, the engine version and platform, and the engine's last output. Bydlak removes paths, file names and your user, host and folder names from it, but check it before sending. Please [open an issue](https://github.com/michalbe/bydlak/issues/new) and paste the report. The index panel has a **Copy report** button, and `bydlak index status` prints the report.
+A failed index comes with a short report: what failed, the engine version and platform, and the engine's last output. Bydlak removes paths, file names and your user, host and folder names from it, but check it before sending. Please [open an issue](https://github.com/bydlak-ai/bydlak/issues/new) and paste the report. The index panel has a **Copy report** button, and `bydlak index status` prints the report.
 
 ## Privacy
 

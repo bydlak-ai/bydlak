@@ -14,8 +14,8 @@
 package codingspec
 
 import (
-	"github.com/michalbe/bydlak/internal/browser"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/browser"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // InspectSpecs is an explicit capability list, independent of parallel-safety metadata.

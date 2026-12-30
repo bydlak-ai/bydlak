@@ -1,4 +1,4 @@
-module github.com/michalbe/bydlak
+module github.com/bydlak-ai/bydlak
 
 go 1.26.4
 

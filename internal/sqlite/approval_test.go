@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/obs"
-	"github.com/michalbe/bydlak/internal/plan"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 func TestPlanApprovalQuestion(t *testing.T) {

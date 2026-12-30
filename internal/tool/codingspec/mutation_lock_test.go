@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 func TestWriteStalenessUsesCanonicalResourceKey(t *testing.T) {

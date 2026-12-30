@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/secret"
-	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/secret"
+	"github.com/bydlak-ai/bydlak/internal/settings"
 )
 
 // isolate points AgentConfigDir at a temp HOME and clears the provider env so

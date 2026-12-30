@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/michalbe/bydlak/internal/usageledger"
+	"github.com/bydlak-ai/bydlak/internal/usageledger"
 )
 
 const usageSyntax = "bydlak usage [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--by all|repo|model|endpoint] [--repo ID] [--model ID] [--endpoint ID]"

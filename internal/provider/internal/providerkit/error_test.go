@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 )
 
 func TestParseRetryAfter(t *testing.T) {

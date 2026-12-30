@@ -7,7 +7,7 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/michalbe/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/plan"
 )
 
 func (s *Server) handleMission(w http.ResponseWriter, r *http.Request) {

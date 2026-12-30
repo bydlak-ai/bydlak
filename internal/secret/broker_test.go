@@ -5,9 +5,9 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/fake"
-	"github.com/michalbe/bydlak/internal/secret"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/fake"
+	"github.com/bydlak-ai/bydlak/internal/secret"
 )
 
 func newBroker(p *fake.MapSecretProvider) *secret.Broker {

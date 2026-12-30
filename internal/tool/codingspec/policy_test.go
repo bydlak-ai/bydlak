@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/michalbe/bydlak/internal/codeintel"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/codeintel"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // Agent-ignore enforcement (U6, ADR-0043, KTD9): Bydlak's own tools refuse

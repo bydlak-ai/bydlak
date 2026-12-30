@@ -19,10 +19,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/ports"
-	"github.com/michalbe/bydlak/internal/provider/internal/providerkit"
-	"github.com/michalbe/bydlak/internal/secret"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
+	"github.com/bydlak-ai/bydlak/internal/provider/internal/providerkit"
+	"github.com/bydlak-ai/bydlak/internal/secret"
 )
 
 // Authorizer, Option, and the With* options are the shared providerkit ones; the

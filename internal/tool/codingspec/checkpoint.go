@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/michalbe/bydlak/internal/obs"
+	"github.com/bydlak-ai/bydlak/internal/obs"
 )
 
 // checkpointer snapshots whichever git worktree owns a mutation target before

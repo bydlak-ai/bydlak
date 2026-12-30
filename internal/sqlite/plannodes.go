@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/plan"
 )
 
 // This file is the storage half of the agent's intent (the "plan"): the

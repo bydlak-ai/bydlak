@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // Sessions is the process-global session registry. It guarantees at most one

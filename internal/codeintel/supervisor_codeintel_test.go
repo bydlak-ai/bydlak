@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/settings"
+	"github.com/bydlak-ai/bydlak/internal/settings"
 )
 
 // realEngine starts a supervisor on a fresh git fixture with the embedded

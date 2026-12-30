@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/plan"
-	"github.com/michalbe/bydlak/internal/sqlite"
+	"github.com/bydlak-ai/bydlak/internal/plan"
+	"github.com/bydlak-ai/bydlak/internal/sqlite"
 )
 
 type watchClock struct{ now atomic.Int64 }

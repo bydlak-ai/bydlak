@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 // This file is the storage half of the agent's memory (the "mind"): durable

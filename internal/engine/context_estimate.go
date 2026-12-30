@@ -3,7 +3,7 @@ package engine
 import (
 	"context"
 
-	"github.com/michalbe/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/core"
 )
 
 func (e *Engine) effectiveModel(model string) string {

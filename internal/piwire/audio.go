@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/secret"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/secret"
 )
 
 // Cloud audio wiring: thin closures over OpenRouter's dedicated audio

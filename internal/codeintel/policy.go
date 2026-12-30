@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/michalbe/bydlak/internal/ignorefile"
-	"github.com/michalbe/bydlak/internal/tool"
+	"github.com/bydlak-ai/bydlak/internal/ignorefile"
+	"github.com/bydlak-ai/bydlak/internal/tool"
 )
 
 // Class is the ignore policy's verdict on a path.

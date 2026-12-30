@@ -8,9 +8,9 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/michalbe/bydlak/internal/core"
-	"github.com/michalbe/bydlak/internal/theme"
-	"github.com/michalbe/bydlak/internal/transcript"
+	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/theme"
+	"github.com/bydlak-ai/bydlak/internal/transcript"
 )
 
 // agentIcon is the per-turn marker for bydlak responses: a distinct glyph (not

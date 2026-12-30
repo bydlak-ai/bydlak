@@ -2,7 +2,7 @@
  "comment": "The three Bydlak arms (R31). Every arm shares the one model block (R33); arms differ only in the code_intel settings written to the run's own HOME. Pinned by the maintainer for the first agent pilot.",
  "bydlak": {
   "release": "v0.0.1",
-  "repo": "michalbe/bydlak"
+  "repo": "bydlak-ai/bydlak"
  },
  "model": {
   "provider": "openai",
