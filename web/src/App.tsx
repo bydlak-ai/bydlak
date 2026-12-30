@@ -1147,7 +1147,7 @@ export default function App({ workspace }: { workspace: Workspace }) {
             ) : tab.kind === "plan" && tab.planNode !== undefined ? (
               <PlanView node={tab.planNode} active={visible} />
             ) : tab.kind === "history" ? (
-              <HistoryView active={visible} onOpenSession={openSession} />
+              <HistoryView active={visible} busySessions={busySessions} onOpenSession={openSession} />
             ) : tab.kind === "settings" ? (
               <SettingsView initialPage={tab.settingsPage} />
             ) : (

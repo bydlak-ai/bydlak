@@ -3,12 +3,12 @@ import {
   Activity, Clock, Columns2, FolderTree, Globe, PanelLeft, Plus, Repeat, Rows2,
   Search, Settings, SquareTerminal, X, type LucideIcon,
 } from "lucide-react";
-import { fetchActivity, fetchSessions, type ActivityRun, type SessionSummary } from "../lib/api";
+import type { ActivityRun, SessionSummary } from "../lib/api";
 import { useHostInfo } from "../lib/host";
 import { updateHostSettings, useHostPreferences } from "../lib/hostSettings";
 import type { SplitDir } from "../lib/layout";
 import { groupSessions, planLabel, relativeAge, rowTime, runTitle, type PlanRow } from "../lib/shellSessions";
-import { useDocumentVisible } from "../lib/useDocumentVisible";
+import { useSessionDirectory } from "../lib/useSessionDirectory";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { IndexChip, IndexPanel, useIndexStatus } from "./IndexPanel";
 import { ThemePicker } from "./ThemePicker";
@@ -89,31 +89,6 @@ function PlanRuns({ row, open, filtering, onToggle, onOpenProject, onOpenRun }: 
       ))}
     </>
   );
-}
-
-function useSessionDirectory(active: boolean) {
-  const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
-  const [runs, setRuns] = useState<ActivityRun[]>([]);
-  const [error, setError] = useState(false);
-  const [generation, retry] = useState(0);
-  const visible = useDocumentVisible();
-  useEffect(() => {
-    if (!active || !visible) return;
-    let alive = true;
-    let timer: number;
-    function load() {
-      void Promise.allSettled([
-        fetchSessions().then((items) => {
-          if (alive) { setSessions(items); setError(false); }
-        }, () => { if (alive) setError(true); }),
-        fetchActivity().then((activity) => { if (alive) setRuns(activity.runs ?? []); },
-          () => { if (alive) setRuns([]); }),
-      ]).then(() => { if (alive) timer = window.setTimeout(load, 5000); });
-    }
-    load();
-    return () => { alive = false; window.clearTimeout(timer); };
-  }, [active, visible, generation]);
-  return { sessions, runs, error, retry: () => retry((n) => n + 1) };
 }
 
 const modKey = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl ";
@@ -273,7 +248,7 @@ export function WorkspaceShell({
             {sessions && !groups.some((group) => group.rows.length) && !error && <p className="shell-session-message">
               {query.trim() ? "No matching sessions." : "No saved sessions yet. A session is saved once you send its first message."}
             </p>}
-            {groups.map(({ label, rows }) => rows.length > 0 && (
+            {groups.map(({ label, rows }) => (
               <section key={label} className="shell-session-group">
                 <h3>{label}</h3>
                 <ul>
