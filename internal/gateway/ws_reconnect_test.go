@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coder/websocket"
-	"github.com/coder/websocket/wsjson"
 	"github.com/bydlak-ai/bydlak/internal/core"
 	"github.com/bydlak-ai/bydlak/internal/engine"
 	"github.com/bydlak-ai/bydlak/internal/fake"
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 )
 
 type reconnectTools struct {
