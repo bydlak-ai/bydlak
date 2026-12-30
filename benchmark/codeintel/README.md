@@ -121,6 +121,27 @@ python3 benchmark/codeintel/run.py retrieval \
 
 Ripgrep hits are whole files, so a ripgrep hit costs the whole file against the token budgets.
 
+## Held-out search comparison
+
+The main README and website use the same 51 held-out Semble queries on 10 pinned repositories. Dev queries can be used to tune the engine; held-out queries are kept separate to evaluate it afterward. The 159-query dev run below includes a different mix of Semble and SWE-Explore tasks, so its numbers are not rows in the held-out table.
+
+The 2026-12-30 rerun used Bydlak revision `79dde3cc` (dense retrieval plus BM25), Semble 0.9.1, ColGREP 1.8.5 in CPU mode, and ripgrep 15.1.0, on macOS 26.4.1 (Apple M1 Max). Median query times exclude index building. Bydlak and Semble were queried in-process; each ColGREP and ripgrep query launched a CLI process. These are timings for those interfaces, not an isolated comparison of ranking engines. The paired 95% bootstrap interval for ColGREP minus Bydlak was −2.0 to +6.9 percentage points for recall@10 and −35.3 to −13.7 points for recall within ~2k tokens.
+
+With the dependencies above installed and the Semble dataset fetched and loaded, start from the Bydlak checkout. Use a fresh cache for rankings and run outside the checkout so Semble does not inherit the checkout’s ignore rules for cached corpora:
+
+```sh
+repo="$PWD"
+export CODEINTEL_CACHE="$(mktemp -d)"
+ln -s "$repo/benchmark/codeintel/.cache/datasets" "$CODEINTEL_CACHE/datasets"
+(cd "$CODEINTEL_CACHE" && python3 "$repo/benchmark/codeintel/run.py" retrieval \
+  --split "$repo/benchmark/codeintel/splits/semble.json" --part heldout \
+  --repo axum --repo chi --repo click --repo dapper --repo express \
+  --repo flask --repo gson --repo newtonsoft-json --repo requests --repo zod \
+  --systems engine,semble,colgrep,ripgrep-terms,ripgrep-literal \
+  --semble-python /tmp/semble-venv/bin/python --colgrep /tmp/colgrep/bin/colgrep \
+  --out-dir "$CODEINTEL_CACHE/report")
+```
+
 ## Local dev-split reports (2026-12-12)
 
 `reports/local-dev/` holds the first local reports. They come from a developer machine (macOS arm64, 10 threads) and a local release build of the engine, not from a published Bydlak release. Every run is a subset, and each report header lists its repos:

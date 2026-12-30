@@ -12,6 +12,33 @@ Bydlak is a local coding harness for your browser and terminal. Run it in a chec
 - **Give the agent a workflow.** Use bundled [Compound Engineering skills](docs/compound-engineering.md) for planning and review, define slash commands in Markdown, and hand independent tasks to parallel sub-agents.
 - **Run where your code lives.** Open the browser workspace on your laptop, forward it from a dev box over SSH, or pipe a task into the headless CLI. Connect MCP tools or expose Bydlak’s code search to another agent.
 
+## The browser workspace
+
+Four views from a sample project. Click any screenshot to see it full size, or Ctrl/⌘-click to open it in a new tab on GitHub.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/chat.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/chat.webp" alt="Bydlak demo chat with session history and a completed directory listing step" width="640"></a><br>
+      <strong>Chat and tool activity.</strong> Follow a demo conversation, inspect the agent’s directory-listing step, and switch between sessions from the sidebar.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/files.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/files.webp" alt="Project file tree beside a syntax-highlighted TypeScript file" width="640"></a><br>
+      <strong>Files and editor.</strong> Browse the project tree and open a source file in the adjacent editor without leaving the workspace.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/terminal.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/terminal.webp" alt="Built-in terminal showing Git history and tracked files beside the file tree" width="640"></a><br>
+      <strong>Integrated terminal.</strong> Run shell commands in the project while keeping the files in view.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/providers.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/providers.webp" alt="Provider settings showing the active demo configuration and Add provider control" width="640"></a><br>
+      <strong>Provider settings.</strong> See which provider and model are active, and add or switch providers from the browser.
+    </td>
+  </tr>
+</table>
+
 ## Local code search
 
 Search by meaning, keyword, or symbol. The index is built and queried on your machine.
@@ -20,9 +47,15 @@ Search by meaning, keyword, or symbol. The index is built and queried on your ma
 bydlak search "where do we retry failed requests?"
 ```
 
-![Median search time and recall within about 2,000 tokens: Bydlak 1.9 ms and 99%, Semble 4.8 ms and 98%, ripgrep terms 11.5 ms and 31.4%, ripgrep literal 10.4 ms and 5.9%.](docs/search.svg)
+| Search | Median query | Recall in top 10 | Recall within ~2k tokens |
+| --- | ---: | ---: | ---: |
+| Bydlak | **2.2 ms** | 97.1% | **99.0%** |
+| Semble 0.9.1 | 4.5 ms | 98.0% | 98.0% |
+| ColGREP 1.8.5 | 193.2 ms | **99.0%** | 74.5% |
+| ripgrep 15.1.0 (terms) | 10.1 ms | 85.3% | 31.4% |
+| ripgrep 15.1.0 (literal) | 9.5 ms | 17.6% | 5.9% |
 
-[51 held-out queries across 10 repositories](benchmark/codeintel/README.md). Bydlak and Semble used warm indexes; ripgrep searched without an index. The chart measures query time, not index build time.
+[Same 51 held-out Semble queries across 10 repositories](benchmark/codeintel/README.md#held-out-search-comparison), run on an Apple M1 Max. Top-10 recall measures what the first 10 results find; budgeted recall measures what fits into roughly 2,000 tokens of context. Query times exclude index building but include process startup for ColGREP and ripgrep; Bydlak and Semble were queried in-process.
 
 ## Get started
 
