@@ -28,7 +28,7 @@ func (EnvProvider) Resolve(_ context.Context, ref core.SecretRef) (core.SecretVa
 
 // Chain resolves from the first provider that succeeds, in order. It is the
 // env-then-vault composition the host's own credential uses: an exported
-// OPENROUTER_API_KEY keeps working, and a key pasted into the Settings tab
+// BYDLAK_OPENROUTER_API_KEY keeps working, and a key pasted into the Settings tab
 // (vault) backs it without either side knowing about the other. Nil entries
 // are skipped so a host without a vault chains cleanly.
 type Chain []ports.SecretProvider

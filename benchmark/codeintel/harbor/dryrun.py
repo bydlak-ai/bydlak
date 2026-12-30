@@ -46,7 +46,8 @@ FILES = {
 }
 GRADER = "git diff --quiet && test -z \"$(git status --porcelain --untracked-files=no)\""
 KEY_ENVS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY",
-            "BYDLAK_ANTHROPIC_API_KEY", "BYDLAK_OPENAI_API_KEY", "BYDLAK_GOOGLE_API_KEY")
+            "BYDLAK_ANTHROPIC_API_KEY", "BYDLAK_OPENAI_API_KEY", "BYDLAK_GOOGLE_API_KEY",
+            "BYDLAK_OPENROUTER_API_KEY")
 
 
 def git(*args, cwd):

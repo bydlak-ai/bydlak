@@ -33,7 +33,7 @@ go build -o /tmp/bydlak-audit ./cmd/bydlak
 BYDLAK=/tmp/bydlak-audit
 
 echo "=== 1-13 fake checks ==="
-unset OPENROUTER_API_KEY BYDLAK_OPENAI_BASE_URL BYDLAK_OPENAI_API_KEY BYDLAK_MCP_CONFIG
+unset BYDLAK_OPENROUTER_API_KEY BYDLAK_OPENAI_BASE_URL BYDLAK_OPENAI_API_KEY BYDLAK_MCP_CONFIG
 WORKDIR=$(mktemp -d)
 cd "$WORKDIR"
 
@@ -66,7 +66,7 @@ if [[ "$FAKE_ONLY" -eq 1 ]]; then
 fi
 
 echo "=== live checks (OpenRouter) ==="
-export OPENROUTER_API_KEY="$(doppler secrets get OPENROUTER_API_KEY --project bydlak --config dev --plain)"
+export BYDLAK_OPENROUTER_API_KEY="$(doppler secrets get OPENROUTER_API_KEY --project bydlak --config dev --plain)"
 export BYDLAK_MODEL="${BYDLAK_MODEL:-google/gemini-2.5-flash}"
 unset BYDLAK_OPENAI_BASE_URL BYDLAK_OPENAI_API_KEY BYDLAK_MCP_CONFIG
 

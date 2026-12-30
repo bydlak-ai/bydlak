@@ -82,8 +82,6 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 	}
 	defer cleanup()
 
-	cfg.WarnIfNoLLM(os.Stderr)
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -262,6 +260,7 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 	errCh := make(chan error, 1)
 	go func() { errCh <- srv.Serve(ln) }()
 	fmt.Fprintf(os.Stderr, "http://%s\n", boundAddr)
+	cfg.WarnIfNoLLM(os.Stderr)
 
 	select {
 	case <-ctx.Done():
@@ -331,11 +330,10 @@ func settingsAdmin(s *settings.Store) gateway.SettingsStore {
 }
 
 // llmKeyName is the vault entry the single-provider panel's key saves under —
-// the same name the install flow exports and LoadConfig's onboarding path
-// resolves, so a pasted key and an exported one are one credential. The
+// the original storage name, preserved for existing installations. The
 // multi-provider panel (ADR-0040) instead keys each provider under
 // providerKeyName(id) so several credentials coexist.
-const llmKeyName = "OPENROUTER_API_KEY"
+const llmKeyName = piwire.LegacyOpenRouterVaultKey
 
 // providerKeyName is the vault entry name for a configured provider's key: one
 // per provider id, so multiple providers' credentials coexist (ADR-0040).
@@ -401,7 +399,7 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 	// providerKeySet reports whether a stored provider entry has a resolvable
 	// key (env or vault) under its own vault name.
 	providerKeySet := func(p settings.ProviderEntry) bool {
-		return os.Getenv(p.KeyVaultName) != "" || vaultHasName(vault, p.KeyVaultName)
+		return (p.KeyVaultName != llmKeyName && os.Getenv(p.KeyVaultName) != "") || vaultHasName(vault, p.KeyVaultName)
 	}
 	// legacySyntheticID is the stable id of the one synthesized provider row
 	// shown to a host that has never adopted the multi-provider shape (no

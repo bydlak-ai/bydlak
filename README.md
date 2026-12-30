@@ -36,7 +36,7 @@ Pick **one** row. Replace `YOUR_KEY` with your provider’s key. OpenRouter is a
 
 | Provider | Run Bydlak with |
 | --- | --- |
-| OpenRouter | `OPENROUTER_API_KEY=YOUR_KEY bydlak` |
+| OpenRouter | `BYDLAK_OPENROUTER_API_KEY=YOUR_KEY bydlak` |
 | OpenAI | `BYDLAK_PROVIDER=openai BYDLAK_OPENAI_API_KEY=YOUR_KEY bydlak` |
 | Anthropic | `BYDLAK_PROVIDER=anthropic BYDLAK_ANTHROPIC_API_KEY=YOUR_KEY bydlak` |
 | Google Gemini | `BYDLAK_PROVIDER=google BYDLAK_GOOGLE_API_KEY=YOUR_KEY bydlak` |

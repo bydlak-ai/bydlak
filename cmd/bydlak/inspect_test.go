@@ -12,7 +12,7 @@ func TestInspectDirtyCheckout(t *testing.T) {
 	t.Chdir(root)
 	t.Setenv("HOME", root)
 	t.Setenv("BYDLAK_PROVIDER", "openai")
-	for _, key := range []string{"BYDLAK_OPENAI_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"} {
+	for _, key := range []string{"BYDLAK_OPENAI_API_KEY", "OPENAI_API_KEY", "BYDLAK_OPENROUTER_API_KEY"} {
 		t.Setenv(key, "")
 	}
 	t.Setenv("BYDLAK_MCP_CONFIG", "not valid JSON")

@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-06-24
 
+The launch variable for OpenRouter is `BYDLAK_OPENROUTER_API_KEY`. The old name below refers only to the legacy vault entry, not an environment variable.
+
 ## Context
 
 The host resolved exactly one LLM provider. `piwire.LoadConfig` produced a

@@ -442,7 +442,7 @@ func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w)
 	printSection(w, "Environment:", "")
 	envs := []helpFlag{
-		{"OPENROUTER_API_KEY", "OpenRouter API key (default onboarding path)"},
+		{"BYDLAK_OPENROUTER_API_KEY", "OpenRouter API key (default onboarding path)"},
 		{"BYDLAK_PROVIDER", "LLM provider: openai, anthropic, or google"},
 		{"BYDLAK_MODEL", "Model id for the selected provider"},
 		{"BYDLAK_THEME", "Color theme: dark or light"},

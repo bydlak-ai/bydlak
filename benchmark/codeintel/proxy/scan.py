@@ -36,7 +36,8 @@ KEY_PATTERNS = [
     ("huggingface-token", re.compile(r"\bhf_[A-Za-z0-9]{20,}")),
 ]
 DEFAULT_KEY_ENVS = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY", "GOOGLE_API_KEY",
-                    "GEMINI_API_KEY", "BYDLAK_ANTHROPIC_API_KEY", "BYDLAK_OPENAI_API_KEY", "BYDLAK_GOOGLE_API_KEY")
+                    "GEMINI_API_KEY", "BYDLAK_ANTHROPIC_API_KEY", "BYDLAK_OPENAI_API_KEY", "BYDLAK_GOOGLE_API_KEY",
+                    "BYDLAK_OPENROUTER_API_KEY")
 MIN_SECRET = 12  # literal secrets shorter than this are not matched (too many false hits)
 
 
