@@ -14,13 +14,13 @@ Bydlak is a local coding harness for your browser and terminal. Run it in a chec
 
 ## The browser workspace
 
-Four views from a sample project. Click any screenshot to see it full size, or Ctrl/⌘-click to open it in a new tab on GitHub.
+Four views from a real Bydlak session in the Moss theme. Click any screenshot to see it full size, or Ctrl/⌘-click to open it in a new tab on GitHub.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/screenshots/chat.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/chat.webp" alt="Bydlak demo chat with session history and a completed directory listing step" width="640"></a><br>
-      <strong>Chat and tool activity.</strong> Follow a demo conversation, inspect the agent’s directory-listing step, and switch between sessions from the sidebar.
+      <a href="docs/screenshots/chat.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/chat.webp" alt="Bydlak chat displaying the held-out search benchmark results" width="640"></a><br>
+      <strong>Chat.</strong> A real conversation comparing Bydlak, Semble, ColGREP, and ripgrep on the same queries.
     </td>
     <td width="50%" valign="top">
       <a href="docs/screenshots/files.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/files.webp" alt="Project file tree beside a syntax-highlighted TypeScript file" width="640"></a><br>
@@ -29,12 +29,12 @@ Four views from a sample project. Click any screenshot to see it full size, or C
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/screenshots/terminal.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/terminal.webp" alt="Built-in terminal showing Git history and tracked files beside the file tree" width="640"></a><br>
-      <strong>Integrated terminal.</strong> Run shell commands in the project while keeping the files in view.
+      <a href="docs/screenshots/terminal.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/terminal.webp" alt="Built-in terminal showing Bydlak’s Git history beside the benchmark conversation" width="640"></a><br>
+      <strong>Integrated terminal.</strong> Inspect recent commits without leaving the conversation.
     </td>
     <td width="50%" valign="top">
-      <a href="docs/screenshots/providers.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/providers.webp" alt="Provider settings showing the active demo configuration and Add provider control" width="640"></a><br>
-      <strong>Provider settings.</strong> See which provider and model are active, and add or switch providers from the browser.
+      <a href="docs/screenshots/appearance.webp" target="_blank" rel="noopener noreferrer"><img src="docs/screenshots/appearance.webp" alt="Appearance settings showing the built-in theme previews with Moss selected" width="640"></a><br>
+      <strong>Appearance.</strong> Preview the built-in themes and see Moss selected in the live workspace.
     </td>
   </tr>
 </table>
