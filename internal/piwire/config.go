@@ -15,6 +15,7 @@ import (
 
 	"github.com/bydlak-ai/bydlak/internal/core"
 	"github.com/bydlak-ai/bydlak/internal/fake"
+	"github.com/bydlak-ai/bydlak/internal/gatewayoauth"
 	"github.com/bydlak-ai/bydlak/internal/modelcatalog"
 	"github.com/bydlak-ai/bydlak/internal/ports"
 	"github.com/bydlak-ai/bydlak/internal/provider/anthropic"
@@ -60,6 +61,9 @@ type Config struct {
 	ProviderName      string // "openai", "anthropic", or "google"
 	BaseURL           string
 	ModelCatalogQuery string
+	AuthMode          string // "" / "api_key" or "oauth"
+	OAuthIssuer       string
+	OAuthClientID     string
 	KeyEnv            string // name of the API key (env var, and vault entry)
 	HasLLM            bool   // a key is present; false selects the deterministic fake
 	Model             string
@@ -80,7 +84,8 @@ type Config struct {
 	// Vault is the managed-secret store opened from the agent config dir, the
 	// request-time fallback when the key is not exported in the environment.
 	// Nil when no config dir exists or the vault failed to open (env-only).
-	Vault *secret.Store
+	Vault      *secret.Store
+	oauthVault *gatewayoauth.TokenProvider
 	// ImageModel is the backing model for provider-side image generation
 	// (BYDLAK_IMAGE_MODEL). Empty leaves the endpoint's own default; the
 	// OpenRouter path defaults it to openRouterImageModel.
@@ -209,6 +214,7 @@ func resolveConfig(stored settings.Settings, vault *secret.Store) Config {
 		}
 	}
 	storedDefaultModel := stored.DefaultModel
+	var authMode, oauthIssuer, oauthClientID string
 	// Multi-provider selection (ADR-0040): the stored active entry overrides the
 	// adapter/endpoint/key/model derived above, UNLESS the environment pinned a
 	// provider explicitly (env stays launch-explicit and wins). The entry's own
@@ -232,6 +238,9 @@ func resolveConfig(stored settings.Settings, vault *secret.Store) Config {
 			if act.DefaultModel != "" {
 				defaultModel = act.DefaultModel
 			}
+			authMode = act.AuthMode
+			oauthIssuer = act.OAuthIssuer
+			oauthClientID = act.OAuthClientID
 			// The active entry's model is the stored default; don't also apply
 			// the legacy mirror field (it tracks the same value anyway).
 			storedDefaultModel = act.DefaultModel
@@ -252,15 +261,23 @@ func resolveConfig(stored settings.Settings, vault *secret.Store) Config {
 			usageRates = nil
 		}
 	}
+	var oauthVault *gatewayoauth.TokenProvider
+	if vault != nil {
+		oauthVault = gatewayoauth.NewTokenProvider(vault)
+	}
 	cfg := Config{
 		ContextLimits:     stored.ContextLimits,
 		UsageRates:        usageRates,
 		ProviderName:      name,
 		BaseURL:           base,
 		ModelCatalogQuery: catalogQuery,
+		AuthMode:          authMode,
+		OAuthIssuer:       oauthIssuer,
+		OAuthClientID:     oauthClientID,
 		KeyEnv:            keyEnv,
 		HasLLM:            hasKey(keyEnv),
 		Vault:             vault,
+		oauthVault:        oauthVault,
 		Model:             os.Getenv("BYDLAK_MODEL"),
 		DistillModel:      os.Getenv("BYDLAK_DISTILL_MODEL"),
 		ImageModel:        imageModel,
@@ -358,14 +375,20 @@ func vaultHas(v *secret.Store, name string) bool {
 // credential: the environment first (launch-explicit), then the vault (the
 // Settings tab's stored key).
 func (c Config) keyProvider() ports.SecretProvider {
+	var vaultProvider ports.SecretProvider
+	if c.oauthVault != nil {
+		vaultProvider = c.oauthVault
+	} else if c.Vault != nil {
+		vaultProvider = gatewayoauth.NewTokenProvider(c.Vault)
+	}
 	if c.KeyEnv == LegacyOpenRouterVaultKey {
-		if c.Vault != nil {
-			return c.Vault
+		if vaultProvider != nil {
+			return vaultProvider
 		}
 		return secret.Chain{}
 	}
-	if c.Vault != nil {
-		return secret.Chain{secret.EnvProvider{}, c.Vault}
+	if vaultProvider != nil {
+		return secret.Chain{secret.EnvProvider{}, vaultProvider}
 	}
 	return secret.EnvProvider{}
 }

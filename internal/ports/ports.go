@@ -41,9 +41,10 @@ type LLMProvider interface {
 // over its own backoff. Adapters build these via providerkit so classification
 // lives in one place.
 type ProviderError struct {
-	StatusCode int
-	RetryAfter time.Duration
-	Err        error
+	StatusCode    int
+	RetryAfter    time.Duration
+	QuotaExceeded bool
+	Err           error
 }
 
 func (e *ProviderError) Error() string {
@@ -66,7 +67,7 @@ func (e *ProviderError) Unwrap() error {
 // 5xx family including Anthropic's 529 overloaded). A 4xx like 400/401/403/404
 // is a permanent client error — retrying it just burns the turn's deadline.
 func (e *ProviderError) Retryable() bool {
-	if e == nil {
+	if e == nil || e.QuotaExceeded {
 		return false
 	}
 	if e.StatusCode == 0 {

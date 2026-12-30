@@ -340,6 +340,8 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("PUT /api/llm/providers/{id}", sameOrigin(s.handleProviderPut))
 		mux.HandleFunc("DELETE /api/llm/providers/{id}", sameOrigin(s.handleProviderDelete))
 		mux.HandleFunc("POST /api/llm/providers/{id}/activate", sameOrigin(s.handleProviderActivate))
+		mux.HandleFunc("POST /api/llm/oauth/start", sameOrigin(s.handleLLMOAuthStart))
+		mux.HandleFunc("POST /api/llm/oauth/poll", sameOrigin(s.handleLLMOAuthPoll))
 	}
 	if s.Dist != nil {
 		mux.Handle("/", spaHandler(s.Dist))

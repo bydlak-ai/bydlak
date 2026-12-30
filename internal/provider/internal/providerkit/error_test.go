@@ -67,3 +67,35 @@ func TestTransportErrorIsRetryable(t *testing.T) {
 		t.Errorf("transport error should have status 0 and be retryable, got status %d retryable %v", pe.StatusCode, pe.Retryable())
 	}
 }
+
+func TestNonOKErrorQuotaExhaustedIsNotRetryable(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		body   string
+		want   bool
+	}{
+		{"429 budget exceeded", http.StatusTooManyRequests, `{"error":{"message":"team budget exceeded"}}`, false},
+		{"429 insufficient_quota", http.StatusTooManyRequests, `{"error":{"code":"insufficient_quota"}}`, false},
+		{"402 payment required", http.StatusPaymentRequired, `not enough credit`, false},
+		{"403 plan_required", http.StatusForbidden, `{"error":{"code":"plan_required"}}`, false},
+		{"429 transient rate limit", http.StatusTooManyRequests, `{"error":{"code":"rate_limit_exceeded"}}`, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := &http.Response{
+				StatusCode: tc.status,
+				Header:     http.Header{},
+				Body:       io.NopCloser(strings.NewReader(tc.body)),
+			}
+			err := NonOKError("openai", resp)
+			var pe *ports.ProviderError
+			if !errors.As(err, &pe) {
+				t.Fatalf("expected *ports.ProviderError, got %T", err)
+			}
+			if got := pe.Retryable(); got != tc.want {
+				t.Errorf("status %d body %q: Retryable() = %v, want %v", tc.status, tc.body, got, tc.want)
+			}
+		})
+	}
+}

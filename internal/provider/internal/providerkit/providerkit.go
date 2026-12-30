@@ -162,11 +162,41 @@ func ReadSnippet(r io.Reader) string {
 // Retry-After hint; the caller still owns closing resp.Body. name prefixes the
 // message so a log line names the failing adapter.
 func NonOKError(name string, resp *http.Response) error {
+	snippet := ReadSnippet(resp.Body)
 	return &ports.ProviderError{
-		StatusCode: resp.StatusCode,
-		RetryAfter: ParseRetryAfter(resp.Header),
-		Err:        fmt.Errorf("%s: status %d: %s", name, resp.StatusCode, ReadSnippet(resp.Body)),
+		StatusCode:    resp.StatusCode,
+		RetryAfter:    ParseRetryAfter(resp.Header),
+		QuotaExceeded: isQuotaExhausted(resp.StatusCode, snippet),
+		Err:           fmt.Errorf("%s: status %d: %s", name, resp.StatusCode, snippet),
 	}
+}
+
+// isQuotaExhausted detects permanent budget/quota rejections (e.g. a gateway's
+// monthly spend limit or OpenAI's insufficient_quota) that arrive as HTTP 402,
+// 403, or 429 so the engine stops immediately instead of retrying in a loop.
+func isQuotaExhausted(status int, snippet string) bool {
+	if status == http.StatusPaymentRequired {
+		return true
+	}
+	if status != http.StatusTooManyRequests && status != http.StatusForbidden {
+		return false
+	}
+	lower := strings.ToLower(snippet)
+	for _, marker := range []string{
+		"insufficient_quota",
+		"quota_required",
+		"plan_required",
+		"budget exceeded",
+		"budget limit",
+		"monthly budget",
+		"spend limit",
+		"exceeded your current quota",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // TransportError wraps a request-level failure (DNS, connection reset, TLS,

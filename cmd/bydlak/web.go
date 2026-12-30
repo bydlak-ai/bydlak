@@ -17,13 +17,16 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 
 	"github.com/bydlak-ai/bydlak/internal/agent/pi"
 	"github.com/bydlak-ai/bydlak/internal/codeintel"
 	"github.com/bydlak-ai/bydlak/internal/core"
 	"github.com/bydlak-ai/bydlak/internal/engine"
 	"github.com/bydlak-ai/bydlak/internal/gateway"
+	"github.com/bydlak-ai/bydlak/internal/gatewayoauth"
 	"github.com/bydlak-ai/bydlak/internal/piwire"
 	"github.com/bydlak-ai/bydlak/internal/plan"
 	"github.com/bydlak-ai/bydlak/internal/secret"
@@ -446,6 +449,7 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 			views = append(views, gateway.ProviderView{
 				ID: p.ID, Label: label, ProviderName: p.ProviderName,
 				Endpoint: p.Endpoint, ModelCatalogQuery: p.ModelCatalogQuery, KeySet: keySet,
+				AuthMode: p.AuthMode, OAuthIssuer: p.OAuthIssuer, OAuthClientID: p.OAuthClientID,
 			})
 		}
 		activeID, activeLabel := st.ActiveProviderID, ""
@@ -542,6 +546,9 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 			ModelCatalogQuery: in.ModelCatalogQuery,
 			KeyVaultName:      keyName,
 			DefaultModel:      strings.TrimSpace(in.DefaultModel),
+			AuthMode:          strings.TrimSpace(in.AuthMode),
+			OAuthIssuer:       strings.TrimSpace(in.OAuthIssuer),
+			OAuthClientID:     strings.TrimSpace(in.OAuthClientID),
 		})
 	}
 	admin.UpdateProvider = func(id string, in gateway.ProviderInput) error {
@@ -568,6 +575,9 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 			ModelCatalogQuery: in.ModelCatalogQuery,
 			KeyVaultName:      keyName,
 			DefaultModel:      strings.TrimSpace(in.DefaultModel),
+			AuthMode:          strings.TrimSpace(in.AuthMode),
+			OAuthIssuer:       strings.TrimSpace(in.OAuthIssuer),
+			OAuthClientID:     strings.TrimSpace(in.OAuthClientID),
 		})
 	}
 	admin.RemoveProvider = func(id string) error {
@@ -588,13 +598,198 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 		}
 		return host.Settings.SetActiveProvider(id)
 	}
+	// OAuth 2.0 Device Authorization state (kept server-side so device_code
+	// never reaches the browser).
+	type pendingOAuth struct {
+		providerID string
+		label      string
+		endpoint   string
+		issuer     string
+		clientID   string
+		deviceCode string
+		tokenURL   string
+		interval   int
+		expiresAt  time.Time
+	}
+	var oauthMu sync.Mutex
+	oauthSessions := map[string]pendingOAuth{}
+	admin.StartOAuth = func(ctx context.Context, req gateway.OAuthStartRequest) (gateway.OAuthStartResponse, error) {
+		clientID := strings.TrimSpace(req.ClientID)
+		if clientID == "" {
+			clientID = gatewayoauth.DefaultClientID
+		}
+		label := strings.TrimSpace(req.Label)
+		if label == "" {
+			label = gatewayoauth.DefaultLabel
+		}
+		da, err := gatewayoauth.StartDeviceAuth(ctx, req.Issuer, clientID)
+		if err != nil {
+			return gateway.OAuthStartResponse{}, err
+		}
+		sessionID := newProviderID() + newProviderID()
+		now := time.Now()
+		oauthMu.Lock()
+		for k, v := range oauthSessions {
+			if now.After(v.expiresAt) {
+				delete(oauthSessions, k)
+			}
+		}
+		oauthSessions[sessionID] = pendingOAuth{
+			providerID: strings.TrimSpace(req.ProviderID),
+			label:      label,
+			endpoint:   strings.TrimSpace(req.Endpoint),
+			issuer:     strings.TrimSpace(req.Issuer),
+			clientID:   clientID,
+			deviceCode: da.DeviceCode,
+			tokenURL:   da.TokenEndpoint,
+			interval:   da.Interval,
+			expiresAt:  now.Add(time.Duration(da.ExpiresIn) * time.Second),
+		}
+		oauthMu.Unlock()
+		return gateway.OAuthStartResponse{
+			SessionID:               sessionID,
+			UserCode:                da.UserCode,
+			VerificationURI:         da.VerificationURI,
+			VerificationURIComplete: da.VerificationURIComplete,
+			ExpiresIn:               da.ExpiresIn,
+			Interval:                da.Interval,
+		}, nil
+	}
+	admin.PollOAuth = func(ctx context.Context, sessionID string) (gateway.OAuthPollResponse, error) {
+		oauthMu.Lock()
+		sess, ok := oauthSessions[sessionID]
+		oauthMu.Unlock()
+		if !ok {
+			return gateway.OAuthPollResponse{Status: "error", Error: "sign-in session not found or expired"}, nil
+		}
+		if time.Now().After(sess.expiresAt) {
+			oauthMu.Lock()
+			delete(oauthSessions, sessionID)
+			oauthMu.Unlock()
+			return gateway.OAuthPollResponse{Status: "error", Error: "sign-in code expired — please start again"}, nil
+		}
+		ts, pending, err := gatewayoauth.PollDeviceToken(ctx, sess.tokenURL, sess.clientID, sess.deviceCode)
+		if err != nil {
+			oauthMu.Lock()
+			delete(oauthSessions, sessionID)
+			oauthMu.Unlock()
+			return gateway.OAuthPollResponse{Status: "error", Error: err.Error()}, nil
+		}
+		if pending != "" {
+			interval := sess.interval
+			if pending == "slow_down" {
+				interval += 5
+				oauthMu.Lock()
+				if cur, exists := oauthSessions[sessionID]; exists {
+					cur.interval = interval
+					oauthSessions[sessionID] = cur
+				}
+				oauthMu.Unlock()
+			}
+			return gateway.OAuthPollResponse{Status: "pending", Interval: interval}, nil
+		}
+		oauthMu.Lock()
+		delete(oauthSessions, sessionID)
+		oauthMu.Unlock()
+
+		encoded, err := gatewayoauth.EncodeTokenSet(ts)
+		if err != nil {
+			return gateway.OAuthPollResponse{Status: "error", Error: err.Error()}, nil
+		}
+		if err := seedFromSynthetic(); err != nil {
+			return gateway.OAuthPollResponse{Status: "error", Error: err.Error()}, nil
+		}
+		if err := saveOAuthProvider(ctx, host.Settings, vault, sess.providerID, sess.label, sess.endpoint, sess.issuer, sess.clientID, encoded, ts.AccessToken); err != nil {
+			return gateway.OAuthPollResponse{Status: "error", Error: err.Error()}, nil
+		}
+		return gateway.OAuthPollResponse{Status: "complete"}, nil
+	}
 	if credits != nil {
 		admin.Credits = func(ctx context.Context) (gateway.LLMCredits, error) {
 			ci, err := credits(ctx)
-			return gateway.LLMCredits{TotalCredits: ci.TotalCredits, TotalUsage: ci.TotalUsage}, err
+			return gateway.LLMCredits{
+				TotalCredits: ci.TotalCredits,
+				TotalUsage:   ci.TotalUsage,
+				Label:        ci.Label,
+				Period:       ci.Period,
+				PortalURL:    ci.PortalURL,
+				WalletUSD:    ci.WalletUSD,
+			}, err
 		}
 	}
 	return admin
+}
+
+// saveOAuthProvider persists an encrypted OAuth token set in vault and adds or
+// updates the matching settings.ProviderEntry, selecting it as active and
+// picking a default model from /v1/models when none is set.
+func saveOAuthProvider(ctx context.Context, st *settings.Store, vault *secret.Store, existingID, label, endpoint, issuer, clientID, encodedToken, accessToken string) error {
+	endpoint = strings.TrimSpace(endpoint)
+	issuer = strings.TrimSpace(issuer)
+	if clientID == "" {
+		clientID = gatewayoauth.DefaultClientID
+	}
+	if label == "" {
+		label = gatewayoauth.DefaultLabel
+	}
+	cur := st.Get()
+	targetID := existingID
+	var existing settings.ProviderEntry
+	found := false
+	for _, p := range cur.Providers {
+		if targetID != "" && p.ID == targetID {
+			existing, found = p, true
+			break
+		}
+		if targetID == "" && strings.EqualFold(strings.TrimRight(p.Endpoint, "/"), strings.TrimRight(endpoint, "/")) && p.ProviderName == "openai" {
+			existing, found = p, true
+			targetID = p.ID
+			break
+		}
+	}
+	if !found {
+		targetID = newProviderID()
+	}
+	keyName := existing.KeyVaultName
+	if keyName == "" {
+		keyName = providerKeyName(targetID)
+	}
+	hostName := ""
+	if u, err := url.Parse(endpoint); err == nil {
+		hostName = u.Hostname()
+	}
+	if err := vault.Set(secret.Entry{
+		Name:  keyName,
+		Label: label + " OAuth session",
+		Hosts: []string{hostName},
+	}, encodedToken); err != nil {
+		return err
+	}
+	defaultModel := existing.DefaultModel
+	if defaultModel == "" {
+		defaultModel = gatewayoauth.PickDefaultModel(ctx, endpoint, accessToken, "")
+	}
+	entry := settings.ProviderEntry{
+		ID:            targetID,
+		Label:         label,
+		ProviderName:  "openai",
+		Endpoint:      endpoint,
+		KeyVaultName:  keyName,
+		DefaultModel:  defaultModel,
+		AuthMode:      gatewayoauth.AuthModeOAuth,
+		OAuthIssuer:   issuer,
+		OAuthClientID: clientID,
+	}
+	if found {
+		if err := st.UpdateProvider(entry); err != nil {
+			return err
+		}
+	} else {
+		if err := st.AddProvider(entry); err != nil {
+			return err
+		}
+	}
+	return st.SetActiveProvider(targetID)
 }
 
 // slashCommands maps the agent's prompt templates to the gateway's wire shape

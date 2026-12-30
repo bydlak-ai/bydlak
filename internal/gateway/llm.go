@@ -53,6 +53,9 @@ type ProviderView struct {
 	ModelCatalogQuery string `json:"model_catalog_query,omitempty"`
 	KeySet            bool   `json:"key_set"`
 	EnvSourced        bool   `json:"env_sourced"`
+	AuthMode          string `json:"auth_mode,omitempty"`
+	OAuthIssuer       string `json:"oauth_issuer,omitempty"`
+	OAuthClientID     string `json:"oauth_client_id,omitempty"`
 }
 
 // bootID is minted once per process. Configuration applies by re-exec, so a
@@ -92,6 +95,38 @@ type LLMAdmin struct {
 	UpdateProvider    func(id string, p ProviderInput) error
 	RemoveProvider    func(id string) error
 	SetActiveProvider func(id string) error
+
+	// OAuth 2.0 Device Authorization seam for gateways such as tyci-llm-gateway
+	// (e.g. Bydlak Cloud). Nil disables the /api/llm/oauth/* routes.
+	StartOAuth func(ctx context.Context, req OAuthStartRequest) (OAuthStartResponse, error)
+	PollOAuth  func(ctx context.Context, sessionID string) (OAuthPollResponse, error)
+}
+
+// OAuthStartRequest initiates a browser-approved Device Authorization flow.
+type OAuthStartRequest struct {
+	ProviderID string `json:"provider_id,omitempty"`
+	Label      string `json:"label,omitempty"`
+	Endpoint   string `json:"endpoint"`
+	Issuer     string `json:"issuer"`
+	ClientID   string `json:"client_id,omitempty"`
+}
+
+// OAuthStartResponse returns the public verification details for the user.
+// The device_code remains server-side behind SessionID.
+type OAuthStartResponse struct {
+	SessionID               string `json:"session_id"`
+	UserCode                string `json:"user_code"`
+	VerificationURI         string `json:"verification_uri"`
+	VerificationURIComplete string `json:"verification_uri_complete,omitempty"`
+	ExpiresIn               int    `json:"expires_in"`
+	Interval                int    `json:"interval"`
+}
+
+// OAuthPollResponse reports whether the user finished browser authorization.
+type OAuthPollResponse struct {
+	Status   string `json:"status"` // "pending", "complete", or "error"
+	Interval int    `json:"interval,omitempty"`
+	Error    string `json:"error,omitempty"`
 }
 
 // ProviderInput is the panel's write shape for a provider entry. Key is a
@@ -104,13 +139,20 @@ type ProviderInput struct {
 	ModelCatalogQuery string  `json:"model_catalog_query"`
 	DefaultModel      string  `json:"default_model"`
 	Key               *string `json:"key"`
+	AuthMode          string  `json:"auth_mode,omitempty"`
+	OAuthIssuer       string  `json:"oauth_issuer,omitempty"`
+	OAuthClientID     string  `json:"oauth_client_id,omitempty"`
 }
 
-// LLMCredits is the account's lifetime totals in USD;
+// LLMCredits is the account's credit/budget totals in USD;
 // remaining = total_credits - total_usage.
 type LLMCredits struct {
 	TotalCredits float64 `json:"total_credits"`
 	TotalUsage   float64 `json:"total_usage"`
+	Label        string  `json:"label,omitempty"`
+	Period       string  `json:"period,omitempty"`
+	PortalURL    string  `json:"portal_url,omitempty"`
+	WalletUSD    float64 `json:"wallet_usd,omitempty"`
 }
 
 // handleLLMGet returns the effective provider configuration.
@@ -296,4 +338,60 @@ func (s *Server) handleLLMCredits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, info)
+}
+
+func (s *Server) handleLLMOAuthStart(w http.ResponseWriter, r *http.Request) {
+	if s.LLM.StartOAuth == nil {
+		http.Error(w, "OAuth sign-in is not supported on this host", http.StatusNotFound)
+		return
+	}
+	var req OAuthStartRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonBodyMax)).Decode(&req); err != nil {
+		http.Error(w, "invalid body", http.StatusBadRequest)
+		return
+	}
+	req.Endpoint = strings.TrimSpace(req.Endpoint)
+	req.Issuer = strings.TrimSpace(req.Issuer)
+	if req.Endpoint == "" || !endpointOK(req.Endpoint) {
+		http.Error(w, "endpoint must be an http(s) URL", http.StatusBadRequest)
+		return
+	}
+	if req.Issuer == "" || !endpointOK(req.Issuer) {
+		http.Error(w, "issuer must be an http(s) URL", http.StatusBadRequest)
+		return
+	}
+	res, err := s.LLM.StartOAuth(r.Context(), req)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, res)
+}
+
+func (s *Server) handleLLMOAuthPoll(w http.ResponseWriter, r *http.Request) {
+	if s.LLM.PollOAuth == nil {
+		http.Error(w, "OAuth sign-in is not supported on this host", http.StatusNotFound)
+		return
+	}
+	var req struct {
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonBodyMax)).Decode(&req); err != nil {
+		http.Error(w, "invalid body", http.StatusBadRequest)
+		return
+	}
+	req.SessionID = strings.TrimSpace(req.SessionID)
+	if req.SessionID == "" {
+		http.Error(w, "session_id is required", http.StatusBadRequest)
+		return
+	}
+	res, err := s.LLM.PollOAuth(r.Context(), req.SessionID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if res.Status == "complete" {
+		s.LLM.Apply()
+	}
+	writeJSON(w, res)
 }

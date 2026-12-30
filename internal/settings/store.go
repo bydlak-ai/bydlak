@@ -133,6 +133,13 @@ type ProviderEntry struct {
 	// DefaultModel is the model this provider starts sessions on; empty falls
 	// back to the adapter default.
 	DefaultModel string `json:"default_model,omitempty"`
+	// AuthMode is "" / "api_key" for static API keys or "oauth" for OAuth 2.0
+	// Device Authorization (tokens stored encrypted in the vault under KeyVaultName).
+	AuthMode string `json:"auth_mode,omitempty"`
+	// OAuthIssuer and OAuthClientID identify the OIDC realm and public client
+	// used when AuthMode is "oauth" (non-secret metadata).
+	OAuthIssuer   string `json:"oauth_issuer,omitempty"`
+	OAuthClientID string `json:"oauth_client_id,omitempty"`
 }
 
 // Active returns the selected provider entry and true, or the zero entry and
@@ -272,6 +279,15 @@ func (s *Store) UpdateProvider(p ProviderEntry) error {
 			}
 			if p.DefaultModel == "" {
 				p.DefaultModel = next[i].DefaultModel
+			}
+			if p.AuthMode == "" {
+				p.AuthMode = next[i].AuthMode
+			}
+			if p.OAuthIssuer == "" {
+				p.OAuthIssuer = next[i].OAuthIssuer
+			}
+			if p.OAuthClientID == "" {
+				p.OAuthClientID = next[i].OAuthClientID
 			}
 			next[i] = p
 			found = true

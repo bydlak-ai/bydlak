@@ -601,6 +601,9 @@ export interface ProviderView {
   model_catalog_query?: string;
   key_set: boolean;
   env_sourced: boolean;
+  auth_mode?: string;
+  oauth_issuer?: string;
+  oauth_client_id?: string;
 }
 
 /** The write shape for adding/editing a provider. key is write-only; omit
@@ -612,6 +615,9 @@ export interface ProviderInput {
   model_catalog_query?: string;
   default_model: string;
   key?: string | null;
+  auth_mode?: string;
+  oauth_issuer?: string;
+  oauth_client_id?: string;
 }
 
 /** The fields a provider save sends — only what changed. The key is
@@ -621,10 +627,37 @@ export interface LLMUpdate {
   key?: string;
 }
 
-/** Account credit totals (USD) as OpenRouter reports them. */
+/** Account credit / monthly budget totals (USD) from OpenRouter or a gateway. */
 export interface LLMCredits {
   total_credits: number;
   total_usage: number;
+  label?: string;
+  period?: string;
+  portal_url?: string;
+  wallet_usd?: number;
+}
+
+export interface OAuthStartRequest {
+  provider_id?: string;
+  label?: string;
+  endpoint: string;
+  issuer: string;
+  client_id?: string;
+}
+
+export interface OAuthStartResponse {
+  session_id: string;
+  user_code: string;
+  verification_uri: string;
+  verification_uri_complete?: string;
+  expires_in: number;
+  interval: number;
+}
+
+export interface OAuthPollResponse {
+  status: "pending" | "complete" | "error";
+  interval?: number;
+  error?: string;
 }
 
 /** Load the provider configuration for the Settings panel. */
@@ -690,6 +723,28 @@ export async function activateProvider(id: string): Promise<void> {
     method: "POST",
   });
   if (!res.ok) throw new Error(await errorText(res, `activate provider: ${res.status}`));
+}
+
+/** Start an OAuth 2.0 Device Authorization flow for a gateway provider. */
+export async function startLLMOAuth(req: OAuthStartRequest): Promise<OAuthStartResponse> {
+  const res = await fetch("/api/llm/oauth/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+  });
+  if (!res.ok) throw new Error(await errorText(res, `oauth start: ${res.status}`));
+  return (await res.json()) as OAuthStartResponse;
+}
+
+/** Poll an in-flight OAuth 2.0 Device Authorization flow once. */
+export async function pollLLMOAuth(sessionId: string): Promise<OAuthPollResponse> {
+  const res = await fetch("/api/llm/oauth/poll", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sessionId }),
+  });
+  if (!res.ok) throw new Error(await errorText(res, `oauth poll: ${res.status}`));
+  return (await res.json()) as OAuthPollResponse;
 }
 
 /** Start dictation: the host machine begins capturing its own microphone. */
