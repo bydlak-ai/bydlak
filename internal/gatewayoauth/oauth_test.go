@@ -1,15 +1,19 @@
 package gatewayoauth
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/bydlak-ai/bydlak/internal/core"
+	"github.com/bydlak-ai/bydlak/internal/ports"
 	"github.com/bydlak-ai/bydlak/internal/secret"
 )
 
@@ -95,11 +99,42 @@ func TestDeviceAuthPollAndPickDefaultModel(t *testing.T) {
 		t.Fatalf("unexpected token set: %+v", ts)
 	}
 
-	if got := PickDefaultModel(ctx, srv.URL+"/v1", ts.AccessToken, "gpt-5"); got != "anthropic/claude-sonnet-4" {
-		t.Errorf("PickDefaultModel(missing fallback) = %q, want anthropic/claude-sonnet-4", got)
+	if got := PickDefaultModel(ctx, srv.URL+"/v1", ts.AccessToken); got != "anthropic/claude-sonnet-4" {
+		t.Errorf("PickDefaultModel = %q, want anthropic/claude-sonnet-4", got)
 	}
-	if got := PickDefaultModel(ctx, srv.URL+"/v1", ts.AccessToken, "openai/gpt-4.1-mini"); got != "openai/gpt-4.1-mini" {
-		t.Errorf("PickDefaultModel(present fallback) = %q, want openai/gpt-4.1-mini", got)
+}
+
+func TestDiscoverAndStartDeviceAuthValidation(t *testing.T) {
+	badHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(Discovery{
+			DeviceAuthorizationEndpoint: "https://evil.example/device",
+			TokenEndpoint:               "https://evil.example/token",
+		})
+	}))
+	defer badHost.Close()
+	if _, err := Discover(context.Background(), badHost.URL); err == nil {
+		t.Fatal("Discover should reject cross-host endpoints")
+	}
+
+	var badURI *httptest.Server
+	badURI = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			_ = json.NewEncoder(w).Encode(Discovery{
+				DeviceAuthorizationEndpoint: badURI.URL + "/device",
+				TokenEndpoint:               badURI.URL + "/token",
+			})
+		case "/device":
+			_ = json.NewEncoder(w).Encode(DeviceAuth{
+				DeviceCode:      "dev-1",
+				UserCode:        "CODE-1",
+				VerificationURI: "file:///etc/passwd",
+			})
+		}
+	}))
+	defer badURI.Close()
+	if _, err := StartDeviceAuth(context.Background(), badURI.URL, ""); err == nil {
+		t.Fatal("StartDeviceAuth should reject non-http(s) verification_uri")
 	}
 }
 
@@ -127,7 +162,6 @@ func TestTokenProviderPassthroughAndRefresh(t *testing.T) {
 		t.Fatalf("open vault: %v", err)
 	}
 
-	// 1. Plain static API key passes through untouched.
 	if err := vault.Set(secret.Entry{Name: "API_KEY", Hosts: []string{"llm.bydlak.dev"}}, "sk-static-123"); err != nil {
 		t.Fatalf("set api key: %v", err)
 	}
@@ -141,11 +175,10 @@ func TestTokenProviderPassthroughAndRefresh(t *testing.T) {
 	}
 	val.Destroy()
 
-	// 2. Expiring OAuth token refreshes and persists rotated refresh token.
 	expired, err := EncodeTokenSet(TokenSet{
 		AccessToken:  "stale-access",
 		RefreshToken: "old-refresh",
-		ExpiresAt:    time.Now().UTC().Add(10 * time.Second), // inside 60s skew
+		ExpiresAt:    time.Now().UTC().Add(tokenRefreshSkew / 2),
 		TokenURL:     srv.URL + "/token",
 		ClientID:     DefaultClientID,
 	})
@@ -156,19 +189,27 @@ func TestTokenProviderPassthroughAndRefresh(t *testing.T) {
 		t.Fatalf("set oauth token: %v", err)
 	}
 
-	val, err = tp.Resolve(context.Background(), core.SecretRef{Name: "LLM_KEY_CLOUD"})
-	if err != nil {
-		t.Fatalf("resolve oauth token: %v", err)
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			v, rerr := tp.Resolve(context.Background(), core.SecretRef{Name: "LLM_KEY_CLOUD"})
+			if rerr != nil {
+				t.Errorf("resolve oauth token: %v", rerr)
+				return
+			}
+			if got := string(v.Expose()); got != "fresh-access" {
+				t.Errorf("refreshed access token = %q, want fresh-access", got)
+			}
+			v.Destroy()
+		}()
 	}
-	if got := string(val.Expose()); got != "fresh-access" {
-		t.Errorf("refreshed access token = %q, want fresh-access", got)
-	}
-	val.Destroy()
+	wg.Wait()
 	if refreshCalls.Load() != 1 {
 		t.Errorf("refreshCalls = %d, want 1", refreshCalls.Load())
 	}
 
-	// Subsequent resolve uses persisted fresh token without another refresh call.
 	val, err = tp.Resolve(context.Background(), core.SecretRef{Name: "LLM_KEY_CLOUD"})
 	if err != nil {
 		t.Fatalf("second resolve oauth token: %v", err)
@@ -180,6 +221,99 @@ func TestTokenProviderPassthroughAndRefresh(t *testing.T) {
 	if refreshCalls.Load() != 1 {
 		t.Errorf("refreshCalls after cached resolve = %d, want 1", refreshCalls.Load())
 	}
+
+	t.Run("expired refresh returns non-retryable ProviderError", func(t *testing.T) {
+		failSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_grant"})
+		}))
+		defer failSrv.Close()
+		v2, err := secret.Open(t.TempDir())
+		if err != nil {
+			t.Fatalf("open vault: %v", err)
+		}
+		exp, _ := EncodeTokenSet(TokenSet{
+			AccessToken:  "old",
+			RefreshToken: "dead",
+			ExpiresAt:    time.Now().UTC().Add(-time.Minute),
+			TokenURL:     failSrv.URL + "/token",
+			ClientID:     DefaultClientID,
+		})
+		if err := v2.Set(secret.Entry{Name: "CLOUD", Hosts: []string{"llm.bydlak.dev"}}, exp); err != nil {
+			t.Fatalf("set: %v", err)
+		}
+		_, err = NewTokenProvider(v2).Resolve(context.Background(), core.SecretRef{Name: "CLOUD"})
+		var pe *ports.ProviderError
+		if !errors.As(err, &pe) || pe.Retryable() || !errors.Is(err, ErrSessionExpired) {
+			t.Fatalf("expected non-retryable ErrSessionExpired ProviderError, got %T: %v", err, err)
+		}
+	})
+
+	t.Run("refresh preserves secrets added by another process", func(t *testing.T) {
+		dir := t.TempDir()
+		vA, err := secret.Open(dir)
+		if err != nil {
+			t.Fatalf("open vA: %v", err)
+		}
+		exp, _ := EncodeTokenSet(TokenSet{
+			AccessToken:  "stale",
+			RefreshToken: "old-refresh",
+			ExpiresAt:    time.Now().UTC().Add(-time.Minute),
+			TokenURL:     srv.URL + "/token",
+			ClientID:     DefaultClientID,
+		})
+		if err := vA.Set(secret.Entry{Name: "CLOUD", Hosts: []string{"llm.bydlak.dev"}}, exp); err != nil {
+			t.Fatalf("set CLOUD: %v", err)
+		}
+		vB, err := secret.Open(dir)
+		if err != nil {
+			t.Fatalf("open vB: %v", err)
+		}
+		if err := vB.Set(secret.Entry{Name: "OTHER_TOKEN", Hosts: []string{"api.github.com"}}, "ghp_keepme"); err != nil {
+			t.Fatalf("set OTHER_TOKEN: %v", err)
+		}
+		if val, err := NewTokenProvider(vA).Resolve(context.Background(), core.SecretRef{Name: "CLOUD"}); err != nil {
+			t.Fatalf("resolve CLOUD: %v", err)
+		} else {
+			val.Destroy()
+		}
+		vC, err := secret.Open(dir)
+		if err != nil {
+			t.Fatalf("reopen vC: %v", err)
+		}
+		other, err := vC.Resolve(context.Background(), core.SecretRef{Name: "OTHER_TOKEN"})
+		if err != nil || string(other.Expose()) != "ghp_keepme" {
+			t.Fatalf("OTHER_TOKEN lost after refresh: (%v, %v)", other, err)
+		}
+		other.Destroy()
+
+		// Deleting CLOUD in vB prevents CompareAndUpdateValue from resurrecting it.
+		if err := vB.Delete("CLOUD"); err != nil {
+			t.Fatalf("delete CLOUD: %v", err)
+		}
+		ok, err := vA.CompareAndUpdateValue("CLOUD", "anything", "should-not-resurrect")
+		if err != nil || ok {
+			t.Fatalf("CompareAndUpdateValue resurrected deleted secret: ok=%v err=%v", ok, err)
+		}
+		if err := vC.Reload(); err != nil {
+			t.Fatalf("reload vC: %v", err)
+		}
+		if _, err := vC.Resolve(context.Background(), core.SecretRef{Name: "CLOUD"}); err == nil {
+			t.Fatal("deleted CLOUD should stay absent")
+		}
+	})
+
+	t.Run("oauth error messages do not echo upstream response bodies", func(t *testing.T) {
+		leakSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"error":"server_error","error_description":"SENTINEL_SECRET_TOKEN_123"}`))
+		}))
+		defer leakSrv.Close()
+		_, err := RefreshToken(context.Background(), leakSrv.URL+"/token", DefaultClientID, "ref-1")
+		if err == nil || bytes.Contains([]byte(err.Error()), []byte("SENTINEL_SECRET_TOKEN_123")) {
+			t.Fatalf("RefreshToken error leaked response body: %v", err)
+		}
+	})
 }
 
 func TestFetchBudget(t *testing.T) {
@@ -219,4 +353,44 @@ func TestFetchBudget(t *testing.T) {
 	if got := OriginFromEndpoint("https://llm.bydlak.dev/v1"); got != "https://llm.bydlak.dev" {
 		t.Errorf("OriginFromEndpoint = %q, want https://llm.bydlak.dev", got)
 	}
+
+	t.Run("usage endpoint failure is non-fatal", func(t *testing.T) {
+		noUsage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v1/me" {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"credit_balance_cents":   1500,
+					"total_quota_usd_micros": 10_000_000,
+				})
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+		}))
+		defer noUsage.Close()
+		s, err := FetchBudget(context.Background(), noUsage.URL, nil)
+		if err != nil || s.TotalCredits != 10 || s.TotalUsage != 0 || s.WalletUSD != 15 {
+			t.Fatalf("FetchBudget(no usage) = (%+v, %v)", s, err)
+		}
+	})
+
+	t.Run("refuses redirects", func(t *testing.T) {
+		var redirected atomic.Bool
+		target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			redirected.Store(true)
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer target.Close()
+		redir := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, target.URL, http.StatusFound)
+		}))
+		defer redir.Close()
+		if _, err := FetchBudget(context.Background(), redir.URL, func(_ context.Context, req *http.Request) error {
+			req.Header.Set("Authorization", "Bearer secret")
+			return nil
+		}); err == nil {
+			t.Fatal("expected redirect refusal error")
+		}
+		if redirected.Load() {
+			t.Fatal("redirect target must not be contacted")
+		}
+	})
 }

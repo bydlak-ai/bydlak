@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -9,7 +10,6 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -17,9 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
-	"time"
 
 	"github.com/bydlak-ai/bydlak/internal/agent/pi"
 	"github.com/bydlak-ai/bydlak/internal/codeintel"
@@ -164,11 +162,21 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		fmt.Fprintf(os.Stderr, "bydlak: secret vault unavailable — secrets settings disabled\n")
 	} else {
 		vault := secrets
-		codingspec.SetEnvSource(vault.EnvValues)
+		tokenVault := cfg.TokenProvider()
+		codingspec.SetEnvSource(func() []string {
+			var out []string
+			for _, kv := range vault.EnvValues() {
+				if _, v, ok := strings.Cut(kv, "="); ok {
+					if _, isOAuth := gatewayoauth.DecodeTokenSet([]byte(v)); isOAuth {
+						continue
+					}
+				}
+				out = append(out, kv)
+			}
+			return out
+		})
 		codingspec.SetSecretApplier(func(ctx context.Context, name string, req *http.Request) error {
-			// Bindings are rebuilt per call so a secret added in the
-			// Settings tab mid-session is attachable immediately.
-			br := secret.NewBroker(vault, vault.Bindings()...)
+			br := secret.NewBroker(tokenVault, vault.Bindings()...)
 			return br.Apply(ctx, core.SecretRef{Name: name}, req)
 		})
 	}
@@ -404,13 +412,6 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 	providerKeySet := func(p settings.ProviderEntry) bool {
 		return (p.KeyVaultName != llmKeyName && os.Getenv(p.KeyVaultName) != "") || vaultHasName(vault, p.KeyVaultName)
 	}
-	// legacySyntheticID is the stable id of the one synthesized provider row
-	// shown to a host that has never adopted the multi-provider shape (no
-	// settings.Providers). It lets the panel render the current single-provider
-	// config AS a one-row list (ADR-0040 Option A) so there is exactly one
-	// panel and a clear path to add a second provider — instead of a dead-end
-	// legacy form. The first mutation seeds the real list from this row.
-	const legacySyntheticID = "default"
 	// syntheticEntry materializes the boot-resolved single-provider config as a
 	// ProviderEntry, so a legacy/unconfigured host presents one editable row.
 	syntheticEntry := func() settings.ProviderEntry {
@@ -498,31 +499,23 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 			return host.Settings.Set(cur)
 		},
 		SetKey: func(v string) error {
-			hostName := ""
-			if u, err := url.Parse(effectiveEndpoint()); err == nil {
-				hostName = u.Hostname()
-			}
-			return vault.Set(secret.Entry{
-				Name:  llmKeyName,
-				Label: "LLM API key (Settings → Model Provider)",
-				Hosts: []string{hostName},
-			}, v)
+			return saveProviderSecret(vault, llmKeyName, "LLM API key (Settings → Model Provider)", effectiveEndpoint(), v)
 		},
 		Apply: func() { host.Engine.RequestRestart() },
 	}
-	// setProviderKey stores a provider entry's key under its own vault name,
-	// bound to the entry's endpoint host (anti-exfiltration). Empty endpoint
-	// binds to no host (the broker default-denies until resolved).
-	setProviderKey := func(keyName, endpoint, value string) error {
-		hostName := ""
-		if u, err := url.Parse(endpoint); err == nil {
-			hostName = u.Hostname()
+	providerEntry := func(id, keyName string, in gateway.ProviderInput) settings.ProviderEntry {
+		return settings.ProviderEntry{
+			ID:                id,
+			Label:             in.Label,
+			ProviderName:      in.ProviderName,
+			Endpoint:          strings.TrimSpace(in.Endpoint),
+			ModelCatalogQuery: in.ModelCatalogQuery,
+			KeyVaultName:      keyName,
+			DefaultModel:      strings.TrimSpace(in.DefaultModel),
+			AuthMode:          strings.TrimSpace(in.AuthMode),
+			OAuthIssuer:       strings.TrimSpace(in.OAuthIssuer),
+			OAuthClientID:     strings.TrimSpace(in.OAuthClientID),
 		}
-		return vault.Set(secret.Entry{
-			Name:  keyName,
-			Label: "LLM API key (Settings → Model Provider)",
-			Hosts: []string{hostName},
-		}, value)
 	}
 	admin.AddProvider = func(in gateway.ProviderInput) error {
 		// Materialize the current single-provider config as the first real entry
@@ -534,22 +527,11 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 		id := newProviderID()
 		keyName := providerKeyName(id)
 		if in.Key != nil && strings.TrimSpace(*in.Key) != "" {
-			if err := setProviderKey(keyName, in.Endpoint, strings.TrimSpace(*in.Key)); err != nil {
+			if err := saveProviderSecret(vault, keyName, "LLM API key (Settings → Model Provider)", in.Endpoint, strings.TrimSpace(*in.Key)); err != nil {
 				return err
 			}
 		}
-		return host.Settings.AddProvider(settings.ProviderEntry{
-			ID:                id,
-			Label:             in.Label,
-			ProviderName:      in.ProviderName,
-			Endpoint:          strings.TrimSpace(in.Endpoint),
-			ModelCatalogQuery: in.ModelCatalogQuery,
-			KeyVaultName:      keyName,
-			DefaultModel:      strings.TrimSpace(in.DefaultModel),
-			AuthMode:          strings.TrimSpace(in.AuthMode),
-			OAuthIssuer:       strings.TrimSpace(in.OAuthIssuer),
-			OAuthClientID:     strings.TrimSpace(in.OAuthClientID),
-		})
+		return host.Settings.AddProvider(providerEntry(id, keyName, in))
 	}
 	admin.UpdateProvider = func(id string, in gateway.ProviderInput) error {
 		// Editing the synthesized "default" row persists it as a real entry first.
@@ -562,23 +544,25 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 		if id == legacySyntheticID {
 			keyName = llmKeyName
 		}
-		if in.Key != nil && strings.TrimSpace(*in.Key) != "" {
-			if err := setProviderKey(keyName, in.Endpoint, strings.TrimSpace(*in.Key)); err != nil {
+		hasNewKey := in.Key != nil && strings.TrimSpace(*in.Key) != ""
+		if hasNewKey {
+			if err := saveProviderSecret(vault, keyName, "LLM API key (Settings → Model Provider)", in.Endpoint, strings.TrimSpace(*in.Key)); err != nil {
 				return err
 			}
+		} else {
+			for _, existing := range host.Settings.Get().Providers {
+				if existing.ID == id && existing.AuthMode == gatewayoauth.AuthModeOAuth &&
+					!strings.EqualFold(gatewayoauth.OriginFromEndpoint(existing.Endpoint), gatewayoauth.OriginFromEndpoint(in.Endpoint)) {
+					_ = vault.Delete(cmp.Or(existing.KeyVaultName, keyName))
+					break
+				}
+			}
 		}
-		return host.Settings.UpdateProvider(settings.ProviderEntry{
-			ID:                id,
-			Label:             in.Label,
-			ProviderName:      in.ProviderName,
-			Endpoint:          strings.TrimSpace(in.Endpoint),
-			ModelCatalogQuery: in.ModelCatalogQuery,
-			KeyVaultName:      keyName,
-			DefaultModel:      strings.TrimSpace(in.DefaultModel),
-			AuthMode:          strings.TrimSpace(in.AuthMode),
-			OAuthIssuer:       strings.TrimSpace(in.OAuthIssuer),
-			OAuthClientID:     strings.TrimSpace(in.OAuthClientID),
-		})
+		entry := providerEntry(id, keyName, in)
+		if hasNewKey && entry.AuthMode == "" {
+			entry.AuthMode = "api_key"
+		}
+		return host.Settings.UpdateProvider(entry)
 	}
 	admin.RemoveProvider = func(id string) error {
 		// Removing the synthesized "default" row would otherwise be a no-op (it
@@ -598,112 +582,9 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 		}
 		return host.Settings.SetActiveProvider(id)
 	}
-	// OAuth 2.0 Device Authorization state (kept server-side so device_code
-	// never reaches the browser).
-	type pendingOAuth struct {
-		providerID string
-		label      string
-		endpoint   string
-		issuer     string
-		clientID   string
-		deviceCode string
-		tokenURL   string
-		interval   int
-		expiresAt  time.Time
-	}
-	var oauthMu sync.Mutex
-	oauthSessions := map[string]pendingOAuth{}
-	admin.StartOAuth = func(ctx context.Context, req gateway.OAuthStartRequest) (gateway.OAuthStartResponse, error) {
-		clientID := strings.TrimSpace(req.ClientID)
-		if clientID == "" {
-			clientID = gatewayoauth.DefaultClientID
-		}
-		label := strings.TrimSpace(req.Label)
-		if label == "" {
-			label = gatewayoauth.DefaultLabel
-		}
-		da, err := gatewayoauth.StartDeviceAuth(ctx, req.Issuer, clientID)
-		if err != nil {
-			return gateway.OAuthStartResponse{}, err
-		}
-		sessionID := newProviderID() + newProviderID()
-		now := time.Now()
-		oauthMu.Lock()
-		for k, v := range oauthSessions {
-			if now.After(v.expiresAt) {
-				delete(oauthSessions, k)
-			}
-		}
-		oauthSessions[sessionID] = pendingOAuth{
-			providerID: strings.TrimSpace(req.ProviderID),
-			label:      label,
-			endpoint:   strings.TrimSpace(req.Endpoint),
-			issuer:     strings.TrimSpace(req.Issuer),
-			clientID:   clientID,
-			deviceCode: da.DeviceCode,
-			tokenURL:   da.TokenEndpoint,
-			interval:   da.Interval,
-			expiresAt:  now.Add(time.Duration(da.ExpiresIn) * time.Second),
-		}
-		oauthMu.Unlock()
-		return gateway.OAuthStartResponse{
-			SessionID:               sessionID,
-			UserCode:                da.UserCode,
-			VerificationURI:         da.VerificationURI,
-			VerificationURIComplete: da.VerificationURIComplete,
-			ExpiresIn:               da.ExpiresIn,
-			Interval:                da.Interval,
-		}, nil
-	}
-	admin.PollOAuth = func(ctx context.Context, sessionID string) (gateway.OAuthPollResponse, error) {
-		oauthMu.Lock()
-		sess, ok := oauthSessions[sessionID]
-		oauthMu.Unlock()
-		if !ok {
-			return gateway.OAuthPollResponse{Status: "error", Error: "sign-in session not found or expired"}, nil
-		}
-		if time.Now().After(sess.expiresAt) {
-			oauthMu.Lock()
-			delete(oauthSessions, sessionID)
-			oauthMu.Unlock()
-			return gateway.OAuthPollResponse{Status: "error", Error: "sign-in code expired — please start again"}, nil
-		}
-		ts, pending, err := gatewayoauth.PollDeviceToken(ctx, sess.tokenURL, sess.clientID, sess.deviceCode)
-		if err != nil {
-			oauthMu.Lock()
-			delete(oauthSessions, sessionID)
-			oauthMu.Unlock()
-			return gateway.OAuthPollResponse{Status: "error", Error: err.Error()}, nil
-		}
-		if pending != "" {
-			interval := sess.interval
-			if pending == "slow_down" {
-				interval += 5
-				oauthMu.Lock()
-				if cur, exists := oauthSessions[sessionID]; exists {
-					cur.interval = interval
-					oauthSessions[sessionID] = cur
-				}
-				oauthMu.Unlock()
-			}
-			return gateway.OAuthPollResponse{Status: "pending", Interval: interval}, nil
-		}
-		oauthMu.Lock()
-		delete(oauthSessions, sessionID)
-		oauthMu.Unlock()
-
-		encoded, err := gatewayoauth.EncodeTokenSet(ts)
-		if err != nil {
-			return gateway.OAuthPollResponse{Status: "error", Error: err.Error()}, nil
-		}
-		if err := seedFromSynthetic(); err != nil {
-			return gateway.OAuthPollResponse{Status: "error", Error: err.Error()}, nil
-		}
-		if err := saveOAuthProvider(ctx, host.Settings, vault, sess.providerID, sess.label, sess.endpoint, sess.issuer, sess.clientID, encoded, ts.AccessToken); err != nil {
-			return gateway.OAuthPollResponse{Status: "error", Error: err.Error()}, nil
-		}
-		return gateway.OAuthPollResponse{Status: "complete"}, nil
-	}
+	oauthSessions := newOAuthSessionStore(host.Settings, vault, seedFromSynthetic)
+	admin.StartOAuth = oauthSessions.start
+	admin.PollOAuth = oauthSessions.poll
 	if credits != nil {
 		admin.Credits = func(ctx context.Context) (gateway.LLMCredits, error) {
 			ci, err := credits(ctx)
@@ -718,78 +599,6 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 		}
 	}
 	return admin
-}
-
-// saveOAuthProvider persists an encrypted OAuth token set in vault and adds or
-// updates the matching settings.ProviderEntry, selecting it as active and
-// picking a default model from /v1/models when none is set.
-func saveOAuthProvider(ctx context.Context, st *settings.Store, vault *secret.Store, existingID, label, endpoint, issuer, clientID, encodedToken, accessToken string) error {
-	endpoint = strings.TrimSpace(endpoint)
-	issuer = strings.TrimSpace(issuer)
-	if clientID == "" {
-		clientID = gatewayoauth.DefaultClientID
-	}
-	if label == "" {
-		label = gatewayoauth.DefaultLabel
-	}
-	cur := st.Get()
-	targetID := existingID
-	var existing settings.ProviderEntry
-	found := false
-	for _, p := range cur.Providers {
-		if targetID != "" && p.ID == targetID {
-			existing, found = p, true
-			break
-		}
-		if targetID == "" && strings.EqualFold(strings.TrimRight(p.Endpoint, "/"), strings.TrimRight(endpoint, "/")) && p.ProviderName == "openai" {
-			existing, found = p, true
-			targetID = p.ID
-			break
-		}
-	}
-	if !found {
-		targetID = newProviderID()
-	}
-	keyName := existing.KeyVaultName
-	if keyName == "" {
-		keyName = providerKeyName(targetID)
-	}
-	hostName := ""
-	if u, err := url.Parse(endpoint); err == nil {
-		hostName = u.Hostname()
-	}
-	if err := vault.Set(secret.Entry{
-		Name:  keyName,
-		Label: label + " OAuth session",
-		Hosts: []string{hostName},
-	}, encodedToken); err != nil {
-		return err
-	}
-	defaultModel := existing.DefaultModel
-	if defaultModel == "" {
-		defaultModel = gatewayoauth.PickDefaultModel(ctx, endpoint, accessToken, "")
-	}
-	entry := settings.ProviderEntry{
-		ID:            targetID,
-		Label:         label,
-		ProviderName:  "openai",
-		Endpoint:      endpoint,
-		KeyVaultName:  keyName,
-		DefaultModel:  defaultModel,
-		AuthMode:      gatewayoauth.AuthModeOAuth,
-		OAuthIssuer:   issuer,
-		OAuthClientID: clientID,
-	}
-	if found {
-		if err := st.UpdateProvider(entry); err != nil {
-			return err
-		}
-	} else {
-		if err := st.AddProvider(entry); err != nil {
-			return err
-		}
-	}
-	return st.SetActiveProvider(targetID)
 }
 
 // slashCommands maps the agent's prompt templates to the gateway's wire shape

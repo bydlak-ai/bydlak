@@ -60,10 +60,14 @@ function isBudgetDetail(message: string): boolean {
   const lower = message.toLowerCase();
   return (
     lower.includes("budget") ||
-    lower.includes("quota") ||
+    lower.includes("insufficient_quota") ||
+    lower.includes("quota_required") ||
     lower.includes("spend limit") ||
     lower.includes("plan_required") ||
-    lower.includes("insufficient_credit")
+    lower.includes("insufficient_credit") ||
+    lower.includes("insufficient credit") ||
+    lower.includes("payment required") ||
+    lower.includes("status 402")
   );
 }
 

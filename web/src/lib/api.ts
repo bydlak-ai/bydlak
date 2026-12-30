@@ -627,7 +627,6 @@ export interface LLMUpdate {
   key?: string;
 }
 
-/** Account credit / monthly budget totals (USD) from OpenRouter or a gateway. */
 export interface LLMCredits {
   total_credits: number;
   total_usage: number;
@@ -725,26 +724,22 @@ export async function activateProvider(id: string): Promise<void> {
   if (!res.ok) throw new Error(await errorText(res, `activate provider: ${res.status}`));
 }
 
-/** Start an OAuth 2.0 Device Authorization flow for a gateway provider. */
-export async function startLLMOAuth(req: OAuthStartRequest): Promise<OAuthStartResponse> {
-  const res = await fetch("/api/llm/oauth/start", {
+async function postJSON<T>(url: string, body: unknown, label: string): Promise<T> {
+  const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(req),
+    body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(await errorText(res, `oauth start: ${res.status}`));
-  return (await res.json()) as OAuthStartResponse;
+  if (!res.ok) throw new Error(await errorText(res, `${label}: ${res.status}`));
+  return (await res.json()) as T;
 }
 
-/** Poll an in-flight OAuth 2.0 Device Authorization flow once. */
-export async function pollLLMOAuth(sessionId: string): Promise<OAuthPollResponse> {
-  const res = await fetch("/api/llm/oauth/poll", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ session_id: sessionId }),
-  });
-  if (!res.ok) throw new Error(await errorText(res, `oauth poll: ${res.status}`));
-  return (await res.json()) as OAuthPollResponse;
+export function startLLMOAuth(req: OAuthStartRequest): Promise<OAuthStartResponse> {
+  return postJSON("/api/llm/oauth/start", req, "oauth start");
+}
+
+export function pollLLMOAuth(sessionId: string): Promise<OAuthPollResponse> {
+  return postJSON("/api/llm/oauth/poll", { session_id: sessionId }, "oauth poll");
 }
 
 /** Start dictation: the host machine begins capturing its own microphone. */

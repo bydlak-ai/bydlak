@@ -1,15 +1,8 @@
-// Package gatewayoauth implements OAuth 2.0 Device Authorization (RFC 8628),
-// token refresh, and account budget queries for self-hosted LLM gateways such
-// as tyci-llm-gateway (default: https://llm.bydlak.dev/v1).
-//
-// Tokens are serialized as JSON and stored inside bydlak's existing encrypted
-// secret.Store vault (ADR-0016). TokenProvider wraps that vault at the
-// ports.SecretProvider boundary so every outbound HTTP consumer (chat, model
-// catalog, credits) transparently injects and rotates Bearer tokens without
-// ever exposing credentials to the agent or browser UI.
 package gatewayoauth
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,45 +15,35 @@ import (
 	"time"
 
 	"github.com/bydlak-ai/bydlak/internal/core"
-	"github.com/bydlak-ai/bydlak/internal/modelcatalog"
 	"github.com/bydlak-ai/bydlak/internal/ports"
 	"github.com/bydlak-ai/bydlak/internal/secret"
 )
 
 const (
-	// DefaultEndpoint is the default Bydlak Cloud OpenAI-compatible inference URL.
 	DefaultEndpoint = "https://llm.bydlak.dev/v1"
-	// DefaultIssuer is the default Keycloak realm issuer for Bydlak Cloud.
-	DefaultIssuer = "https://auth.bydlak.dev/realms/llm-gateway"
-	// DefaultClientID is the public OAuth 2.0 Device Authorization client ID.
+	DefaultIssuer   = "https://auth.bydlak.dev/realms/llm-gateway"
 	DefaultClientID = "llm-gateway-cli"
-	// DefaultLabel is the default display name for the Bydlak Cloud provider entry.
-	DefaultLabel = "Bydlak Cloud"
+	DefaultLabel    = "Bydlak Cloud"
+	AuthModeOAuth   = "oauth"
 
+	tokenSetKind     = "gateway_oauth_v1"
 	tokenRefreshSkew = 60 * time.Second
 	maxResponseBytes = 1 << 20
 )
 
-// AuthModeOAuth marks a settings.ProviderEntry that authenticates via OAuth 2.0
-// Device Authorization rather than a static API key.
-const AuthModeOAuth = "oauth"
+var ErrSessionExpired = errors.New("sign-in session expired — sign in again in Settings → Providers or run 'bydlak login'")
 
-// ErrSessionExpired is returned when a stored OAuth token cannot be refreshed.
-var ErrSessionExpired = errors.New("OAuth session expired — sign in again in Settings → Providers or run 'bydlak login'")
-
-// httpClient refuses redirects (anti-exfiltration, matching providerkit.NewBase).
 var httpClient = &http.Client{
 	Timeout:       20 * time.Second,
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// Discovery holds the OAuth 2.0 endpoints needed for Device Authorization.
 type Discovery struct {
+	Issuer                      string `json:"issuer,omitempty"`
 	DeviceAuthorizationEndpoint string `json:"device_authorization_endpoint"`
 	TokenEndpoint               string `json:"token_endpoint"`
 }
 
-// DeviceAuth is the response from the OAuth 2.0 device authorization endpoint.
 type DeviceAuth struct {
 	DeviceCode              string `json:"device_code"`
 	UserCode                string `json:"user_code"`
@@ -71,8 +54,6 @@ type DeviceAuth struct {
 	TokenEndpoint           string `json:"-"`
 }
 
-// TokenSet is the encrypted JSON payload stored in bydlak's secret.Store vault
-// under a provider's KeyVaultName.
 type TokenSet struct {
 	Kind         string    `json:"kind"`
 	AccessToken  string    `json:"access_token"`
@@ -82,9 +63,14 @@ type TokenSet struct {
 	ClientID     string    `json:"client_id"`
 }
 
-const tokenSetKind = "gateway_oauth_v1"
+type tokenResponse struct {
+	AccessToken      string `json:"access_token"`
+	RefreshToken     string `json:"refresh_token"`
+	ExpiresIn        int    `json:"expires_in"`
+	Error            string `json:"error"`
+	ErrorDescription string `json:"error_description"`
+}
 
-// EncodeTokenSet marshals ts for storage inside secret.Store.
 func EncodeTokenSet(ts TokenSet) (string, error) {
 	ts.Kind = tokenSetKind
 	b, err := json.Marshal(ts)
@@ -94,89 +80,66 @@ func EncodeTokenSet(ts TokenSet) (string, error) {
 	return string(b), nil
 }
 
-// DecodeTokenSet returns (ts, true) when raw is an encoded gateway OAuth token
-// set, or (zero, false) when raw is a plain static API key.
 func DecodeTokenSet(raw []byte) (TokenSet, bool) {
-	trimmed := strings.TrimSpace(string(raw))
-	if !strings.HasPrefix(trimmed, "{") {
+	trimmed := bytes.TrimSpace(raw)
+	if !bytes.HasPrefix(trimmed, []byte("{")) {
 		return TokenSet{}, false
 	}
 	var ts TokenSet
-	if err := json.Unmarshal([]byte(trimmed), &ts); err != nil {
-		return TokenSet{}, false
-	}
-	if ts.Kind != tokenSetKind || ts.AccessToken == "" {
+	if err := json.Unmarshal(trimmed, &ts); err != nil || ts.Kind != tokenSetKind || ts.AccessToken == "" {
 		return TokenSet{}, false
 	}
 	return ts, true
 }
 
-// Discover resolves device and token endpoints from OIDC discovery, falling
-// back to Keycloak's standard paths when discovery omits them.
 func Discover(ctx context.Context, issuer string) (Discovery, error) {
 	issuer = strings.TrimRight(strings.TrimSpace(issuer), "/")
 	if issuer == "" {
 		return Discovery{}, errors.New("oauth issuer URL is required")
 	}
-	if err := validateHTTPURL(issuer); err != nil {
+	issuerURL, err := parseHTTPURL(issuer)
+	if err != nil {
 		return Discovery{}, fmt.Errorf("oauth issuer: %w", err)
 	}
-	fallback := Discovery{
+	keycloakFallback := Discovery{
+		Issuer:                      issuer,
 		DeviceAuthorizationEndpoint: issuer + "/protocol/openid-connect/auth/device",
 		TokenEndpoint:               issuer + "/protocol/openid-connect/token",
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, issuer+"/.well-known/openid-configuration", nil)
-	if err != nil {
-		return fallback, nil
-	}
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return fallback, nil
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return fallback, nil
-	}
 	var doc Discovery
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxResponseBytes)).Decode(&doc); err != nil {
-		return fallback, nil
+	if err := getJSON(ctx, issuer+"/.well-known/openid-configuration", nil, &doc); err != nil {
+		return keycloakFallback, nil
 	}
-	if doc.DeviceAuthorizationEndpoint == "" {
-		doc.DeviceAuthorizationEndpoint = fallback.DeviceAuthorizationEndpoint
+	if doc.Issuer != "" && strings.TrimRight(doc.Issuer, "/") != issuer {
+		return Discovery{}, fmt.Errorf("oidc discovery issuer %q does not match %q", doc.Issuer, issuer)
 	}
-	if doc.TokenEndpoint == "" {
-		doc.TokenEndpoint = fallback.TokenEndpoint
+	doc.DeviceAuthorizationEndpoint = cmp.Or(doc.DeviceAuthorizationEndpoint, keycloakFallback.DeviceAuthorizationEndpoint)
+	doc.TokenEndpoint = cmp.Or(doc.TokenEndpoint, keycloakFallback.TokenEndpoint)
+	if err := validateIssuerBoundURL(issuerURL, doc.DeviceAuthorizationEndpoint); err != nil {
+		return Discovery{}, fmt.Errorf("oidc device_authorization_endpoint: %w", err)
+	}
+	if err := validateIssuerBoundURL(issuerURL, doc.TokenEndpoint); err != nil {
+		return Discovery{}, fmt.Errorf("oidc token_endpoint: %w", err)
 	}
 	return doc, nil
 }
 
-// StartDeviceAuth initiates an OAuth 2.0 Device Authorization grant.
 func StartDeviceAuth(ctx context.Context, issuer, clientID string) (DeviceAuth, error) {
-	if strings.TrimSpace(clientID) == "" {
-		clientID = DefaultClientID
-	}
+	clientID = cmp.Or(strings.TrimSpace(clientID), DefaultClientID)
 	disc, err := Discover(ctx, issuer)
 	if err != nil {
 		return DeviceAuth{}, err
 	}
-	form := url.Values{}
-	form.Set("client_id", clientID)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, disc.DeviceAuthorizationEndpoint, strings.NewReader(form.Encode()))
+	issuerURL, err := parseHTTPURL(strings.TrimRight(strings.TrimSpace(issuer), "/"))
 	if err != nil {
-		return DeviceAuth{}, err
+		return DeviceAuth{}, fmt.Errorf("oauth issuer: %w", err)
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := httpClient.Do(req)
+	status, body, err := postForm(ctx, disc.DeviceAuthorizationEndpoint, url.Values{"client_id": {clientID}})
 	if err != nil {
 		return DeviceAuth{}, fmt.Errorf("device authorization request: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	if err != nil {
-		return DeviceAuth{}, fmt.Errorf("read device authorization response: %w", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return DeviceAuth{}, fmt.Errorf("device authorization failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	if status != http.StatusOK {
+		return DeviceAuth{}, fmt.Errorf("device authorization failed (status %d)", status)
 	}
 	var out DeviceAuth
 	if err := json.Unmarshal(body, &out); err != nil {
@@ -184,6 +147,14 @@ func StartDeviceAuth(ctx context.Context, issuer, clientID string) (DeviceAuth, 
 	}
 	if out.DeviceCode == "" || out.UserCode == "" {
 		return DeviceAuth{}, errors.New("device authorization response missing codes")
+	}
+	if _, err := validateVerificationURL(issuerURL, out.VerificationURI); err != nil {
+		return DeviceAuth{}, fmt.Errorf("invalid verification_uri: %w", err)
+	}
+	if out.VerificationURIComplete != "" {
+		if _, err := validateVerificationURL(issuerURL, out.VerificationURIComplete); err != nil {
+			return DeviceAuth{}, fmt.Errorf("invalid verification_uri_complete: %w", err)
+		}
 	}
 	if out.Interval <= 0 {
 		out.Interval = 5
@@ -195,58 +166,20 @@ func StartDeviceAuth(ctx context.Context, issuer, clientID string) (DeviceAuth, 
 	return out, nil
 }
 
-type tokenResponse struct {
-	AccessToken      string `json:"access_token"`
-	RefreshToken     string `json:"refresh_token"`
-	ExpiresIn        int    `json:"expires_in"`
-	Error            string `json:"error"`
-	ErrorDescription string `json:"error_description"`
-}
-
-// PollDeviceToken executes one non-blocking token poll for deviceCode.
-// When authorization is still pending, pendingCode is "authorization_pending"
-// or "slow_down" and err is nil.
 func PollDeviceToken(ctx context.Context, tokenURL, clientID, deviceCode string) (TokenSet, string, error) {
-	if strings.TrimSpace(clientID) == "" {
-		clientID = DefaultClientID
-	}
-	if err := validateHTTPURL(tokenURL); err != nil {
-		return TokenSet{}, "", fmt.Errorf("token endpoint: %w", err)
-	}
-	form := url.Values{}
-	form.Set("client_id", clientID)
-	form.Set("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
-	form.Set("device_code", deviceCode)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
-	if err != nil {
-		return TokenSet{}, "", err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := httpClient.Do(req)
+	clientID = cmp.Or(strings.TrimSpace(clientID), DefaultClientID)
+	status, body, err := postForm(ctx, tokenURL, url.Values{
+		"client_id":   {clientID},
+		"grant_type":  {"urn:ietf:params:oauth:grant-type:device_code"},
+		"device_code": {deviceCode},
+	})
 	if err != nil {
 		return TokenSet{}, "", fmt.Errorf("poll token: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	if err != nil {
-		return TokenSet{}, "", fmt.Errorf("read token response: %w", err)
-	}
 	var tr tokenResponse
 	_ = json.Unmarshal(body, &tr)
-	if resp.StatusCode == http.StatusOK && tr.AccessToken != "" {
-		ttl := time.Duration(tr.ExpiresIn) * time.Second
-		if ttl <= 0 {
-			ttl = 5 * time.Minute
-		}
-		return TokenSet{
-			Kind:         tokenSetKind,
-			AccessToken:  tr.AccessToken,
-			RefreshToken: tr.RefreshToken,
-			ExpiresAt:    time.Now().UTC().Add(ttl),
-			TokenURL:     tokenURL,
-			ClientID:     clientID,
-		}, "", nil
+	if status == http.StatusOK && tr.AccessToken != "" {
+		return buildTokenSet(tr, tokenURL, clientID, ""), "", nil
 	}
 	switch tr.Error {
 	case "authorization_pending", "slow_down":
@@ -256,77 +189,40 @@ func PollDeviceToken(ctx context.Context, tokenURL, clientID, deviceCode string)
 	case "access_denied":
 		return TokenSet{}, "", errors.New("sign-in was cancelled")
 	default:
-		msg := strings.TrimSpace(tr.ErrorDescription)
-		if msg == "" {
-			msg = strings.TrimSpace(tr.Error)
+		if code := safeOAuthErrorCode(tr.Error); code != "" {
+			return TokenSet{}, "", fmt.Errorf("token exchange failed (status %d: %s)", status, code)
 		}
-		if msg == "" {
-			msg = strings.TrimSpace(string(body))
-		}
-		return TokenSet{}, "", fmt.Errorf("token exchange failed (%d): %s", resp.StatusCode, msg)
+		return TokenSet{}, "", fmt.Errorf("token exchange failed (status %d)", status)
 	}
 }
 
-// RefreshToken exchanges a refresh token for a fresh access token (and rotated
-// refresh token if the IdP returns one).
 func RefreshToken(ctx context.Context, tokenURL, clientID, refreshToken string) (TokenSet, error) {
-	if err := validateHTTPURL(tokenURL); err != nil {
-		return TokenSet{}, fmt.Errorf("token endpoint: %w", err)
-	}
 	if strings.TrimSpace(refreshToken) == "" {
 		return TokenSet{}, ErrSessionExpired
 	}
-	if strings.TrimSpace(clientID) == "" {
-		clientID = DefaultClientID
-	}
-	form := url.Values{}
-	form.Set("client_id", clientID)
-	form.Set("grant_type", "refresh_token")
-	form.Set("refresh_token", refreshToken)
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(form.Encode()))
-	if err != nil {
-		return TokenSet{}, err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := httpClient.Do(req)
+	clientID = cmp.Or(strings.TrimSpace(clientID), DefaultClientID)
+	status, body, err := postForm(ctx, tokenURL, url.Values{
+		"client_id":     {clientID},
+		"grant_type":    {"refresh_token"},
+		"refresh_token": {refreshToken},
+	})
 	if err != nil {
 		return TokenSet{}, fmt.Errorf("refresh token request: %w", err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
-	if err != nil {
-		return TokenSet{}, fmt.Errorf("read refresh response: %w", err)
-	}
 	var tr tokenResponse
 	_ = json.Unmarshal(body, &tr)
-	if resp.StatusCode != http.StatusOK || tr.AccessToken == "" {
-		if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnauthorized || tr.Error == "invalid_grant" {
+	if status != http.StatusOK || tr.AccessToken == "" {
+		if status == http.StatusBadRequest || status == http.StatusUnauthorized || tr.Error == "invalid_grant" {
 			return TokenSet{}, ErrSessionExpired
 		}
-		return TokenSet{}, fmt.Errorf("refresh token failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		if code := safeOAuthErrorCode(tr.Error); code != "" {
+			return TokenSet{}, fmt.Errorf("refresh token failed (status %d: %s)", status, code)
+		}
+		return TokenSet{}, fmt.Errorf("refresh token failed (status %d)", status)
 	}
-	ttl := time.Duration(tr.ExpiresIn) * time.Second
-	if ttl <= 0 {
-		ttl = 5 * time.Minute
-	}
-	nextRefresh := tr.RefreshToken
-	if nextRefresh == "" {
-		nextRefresh = refreshToken
-	}
-	return TokenSet{
-		Kind:         tokenSetKind,
-		AccessToken:  tr.AccessToken,
-		RefreshToken: nextRefresh,
-		ExpiresAt:    time.Now().UTC().Add(ttl),
-		TokenURL:     tokenURL,
-		ClientID:     clientID,
-	}, nil
+	return buildTokenSet(tr, tokenURL, clientID, refreshToken), nil
 }
 
-// TokenProvider wraps a secret.Store so OAuth TokenSets stored in the vault are
-// resolved as ready-to-use Bearer access tokens and transparently refreshed
-// when near expiration. Plain static API keys pass through untouched.
 type TokenProvider struct {
 	vault *secret.Store
 	mu    sync.Mutex
@@ -335,16 +231,12 @@ type TokenProvider struct {
 
 var _ ports.SecretProvider = (*TokenProvider)(nil)
 
-// NewTokenProvider builds a refreshing SecretProvider backed by vault.
 func NewTokenProvider(vault *secret.Store) *TokenProvider {
 	return &TokenProvider{vault: vault, now: time.Now}
 }
 
 func (*TokenProvider) Name() string { return "bydlak-vault-oauth" }
 
-// Resolve decrypts ref from vault. If the stored payload is a gateway OAuth
-// TokenSet, it returns the active access token (refreshing and persisting the
-// rotated refresh token when within tokenRefreshSkew of expiry).
 func (p *TokenProvider) Resolve(ctx context.Context, ref core.SecretRef) (core.SecretValue, error) {
 	if p == nil || p.vault == nil {
 		return core.SecretValue{}, fmt.Errorf("secret %q: vault unavailable", ref.Name)
@@ -358,57 +250,86 @@ func (p *TokenProvider) Resolve(ctx context.Context, ref core.SecretRef) (core.S
 		return raw, nil
 	}
 	raw.Destroy()
-
-	now := p.now().UTC()
-	if now.Add(tokenRefreshSkew).Before(ts.ExpiresAt) {
+	if p.isFresh(ts) {
 		return core.NewSecretValue([]byte(ts.AccessToken)), nil
 	}
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	// Re-read inside lock in case a concurrent caller already refreshed.
-	recheck, err := p.vault.Resolve(ctx, ref)
+	if err := p.vault.Reload(); err != nil {
+		return core.SecretValue{}, fmt.Errorf("reload secret vault: %w", err)
+	}
+	ts, currentEncoded, isOAuth, err := p.readTokenSet(ctx, ref)
 	if err != nil {
 		return core.SecretValue{}, err
 	}
-	ts, isOAuth = DecodeTokenSet(recheck.Expose())
-	recheck.Destroy()
 	if !isOAuth {
-		return core.SecretValue{}, ErrSessionExpired
+		return core.NewSecretValue([]byte(currentEncoded)), nil
 	}
-	if p.now().UTC().Add(tokenRefreshSkew).Before(ts.ExpiresAt) {
+	if p.isFresh(ts) {
 		return core.NewSecretValue([]byte(ts.AccessToken)), nil
 	}
 
-	fresh, err := RefreshToken(ctx, ts.TokenURL, ts.ClientID, ts.RefreshToken)
+	refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
+	defer cancel()
+	fresh, err := RefreshToken(refreshCtx, ts.TokenURL, ts.ClientID, ts.RefreshToken)
 	if err != nil {
+		if errors.Is(err, ErrSessionExpired) {
+			if reloadErr := p.vault.Reload(); reloadErr == nil {
+				if latest, latestRaw, stillOAuth, rerr := p.readTokenSet(ctx, ref); rerr == nil {
+					if !stillOAuth {
+						return core.NewSecretValue([]byte(latestRaw)), nil
+					}
+					if p.isFresh(latest) {
+						return core.NewSecretValue([]byte(latest.AccessToken)), nil
+					}
+				}
+			}
+			return core.SecretValue{}, sessionExpiredProviderErr()
+		}
 		return core.SecretValue{}, err
 	}
 	encoded, err := EncodeTokenSet(fresh)
 	if err != nil {
 		return core.SecretValue{}, err
 	}
-	entry := lookupEntry(p.vault, ref.Name)
-	if err := p.vault.Set(entry, encoded); err != nil {
-		// Even if persisting the rotated token fails, return the fresh token
-		// for this request rather than breaking an in-flight turn.
-		return core.NewSecretValue([]byte(fresh.AccessToken)), nil
+	updated, err := p.vault.CompareAndUpdateValue(ref.Name, currentEncoded, encoded)
+	if err != nil {
+		return core.SecretValue{}, fmt.Errorf("persist refreshed oauth token: %w", err)
+	}
+	if !updated {
+		latest, latestRaw, stillOAuth, rerr := p.readTokenSet(ctx, ref)
+		if rerr != nil {
+			return core.SecretValue{}, rerr
+		}
+		if !stillOAuth {
+			return core.NewSecretValue([]byte(latestRaw)), nil
+		}
+		return core.NewSecretValue([]byte(latest.AccessToken)), nil
 	}
 	return core.NewSecretValue([]byte(fresh.AccessToken)), nil
 }
 
-func lookupEntry(vault *secret.Store, name string) secret.Entry {
-	for _, e := range vault.List() {
-		if e.Name == name {
-			return e
-		}
-	}
-	return secret.Entry{Name: name}
+func sessionExpiredProviderErr() error {
+	return &ports.ProviderError{StatusCode: http.StatusUnauthorized, Err: ErrSessionExpired}
 }
 
-// BudgetSnapshot is the monthly quota and spend summary returned by a
-// tyci-llm-gateway control plane (/api/v1/me + /api/v1/usage).
+func (p *TokenProvider) isFresh(ts TokenSet) bool {
+	return p.now().UTC().Add(tokenRefreshSkew).Before(ts.ExpiresAt)
+}
+
+func (p *TokenProvider) readTokenSet(ctx context.Context, ref core.SecretRef) (TokenSet, string, bool, error) {
+	raw, err := p.vault.Resolve(ctx, ref)
+	if err != nil {
+		return TokenSet{}, "", false, err
+	}
+	rawStr := string(raw.Expose())
+	ts, ok := DecodeTokenSet(raw.Expose())
+	raw.Destroy()
+	return ts, rawStr, ok, nil
+}
+
 type BudgetSnapshot struct {
 	Email        string
 	PlanName     string
@@ -418,21 +339,17 @@ type BudgetSnapshot struct {
 	PortalURL    string
 }
 
-// OriginFromEndpoint derives the gateway portal origin from an OpenAI base URL
-// (e.g. "https://llm.bydlak.dev/v1" -> "https://llm.bydlak.dev").
 func OriginFromEndpoint(endpoint string) string {
-	u, err := url.Parse(strings.TrimSpace(endpoint))
-	if err != nil || u.Scheme == "" || u.Host == "" {
+	u, err := parseHTTPURL(strings.TrimSpace(endpoint))
+	if err != nil {
 		return ""
 	}
 	return u.Scheme + "://" + u.Host
 }
 
-// FetchBudget reads /api/v1/me and /api/v1/usage from gatewayOrigin using
-// authorize (typically secret.Broker.Apply) to inject the Bearer token.
 func FetchBudget(ctx context.Context, gatewayOrigin string, authorize func(context.Context, *http.Request) error) (BudgetSnapshot, error) {
 	gatewayOrigin = strings.TrimRight(strings.TrimSpace(gatewayOrigin), "/")
-	if err := validateHTTPURL(gatewayOrigin); err != nil {
+	if _, err := parseHTTPURL(gatewayOrigin); err != nil {
 		return BudgetSnapshot{}, fmt.Errorf("gateway origin: %w", err)
 	}
 	var me struct {
@@ -443,9 +360,6 @@ func FetchBudget(ctx context.Context, gatewayOrigin string, authorize func(conte
 			Name string `json:"name"`
 		} `json:"plan"`
 	}
-	if err := getJSON(ctx, gatewayOrigin+"/api/v1/me", authorize, &me); err != nil {
-		return BudgetSnapshot{}, err
-	}
 	var usage struct {
 		MonthlyBudget struct {
 			MaxLimit     float64 `json:"max_limit"`
@@ -455,9 +369,27 @@ func FetchBudget(ctx context.Context, gatewayOrigin string, authorize func(conte
 			TotalCost float64 `json:"total_cost"`
 		} `json:"stats"`
 	}
-	// Usage failure is non-fatal (e.g. fresh account before first request);
-	// fall back to zero spend while still reporting quota and wallet.
-	_ = getJSON(ctx, gatewayOrigin+"/api/v1/usage", authorize, &usage)
+
+	reqCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var meErr error
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		if err := getJSON(reqCtx, gatewayOrigin+"/api/v1/me", authorize, &me); err != nil {
+			meErr = err
+			cancel()
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		_ = getJSON(reqCtx, gatewayOrigin+"/api/v1/usage", authorize, &usage)
+	}()
+	wg.Wait()
+	if meErr != nil {
+		return BudgetSnapshot{}, meErr
+	}
 
 	totalCredits := float64(me.TotalQuotaUSDMicros) / 1_000_000
 	if totalCredits <= 0 && usage.MonthlyBudget.MaxLimit > 0 {
@@ -480,34 +412,69 @@ func FetchBudget(ctx context.Context, gatewayOrigin string, authorize func(conte
 	return snap, nil
 }
 
-// PickDefaultModel queries {endpoint}/models with accessToken and returns
-// fallback if present in the catalog, otherwise the first model ID advertised
-// by the gateway. Returns "" if the catalog cannot be fetched or is empty.
-func PickDefaultModel(ctx context.Context, endpoint, accessToken, fallback string) string {
-	u, err := url.Parse(strings.TrimSpace(endpoint))
-	if err != nil || u.Host == "" {
+func PickDefaultModel(ctx context.Context, endpoint, accessToken string) string {
+	u, err := parseHTTPURL(strings.TrimSpace(endpoint))
+	if err != nil {
 		return ""
 	}
-	modelsURL := u.JoinPath("models").String()
 	probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	list, err := modelcatalog.FetchAuth(probeCtx, modelsURL, func(_ context.Context, req *http.Request) error {
+	var resp struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	err = getJSON(probeCtx, u.JoinPath("models").String(), func(_ context.Context, req *http.Request) error {
 		if accessToken != "" {
 			req.Header.Set("Authorization", "Bearer "+accessToken)
 		}
 		return nil
-	})
-	if err != nil || len(list) == 0 {
+	}, &resp)
+	if err != nil {
 		return ""
 	}
-	if fallback != "" {
-		for _, m := range list {
-			if m.ID == fallback {
-				return fallback
-			}
+	for _, m := range resp.Data {
+		if id := strings.TrimSpace(m.ID); id != "" {
+			return id
 		}
 	}
-	return list[0].ID
+	return ""
+}
+
+func postForm(ctx context.Context, targetURL string, form url.Values) (int, []byte, error) {
+	if _, err := parseHTTPURL(targetURL); err != nil {
+		return 0, nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, strings.NewReader(form.Encode()))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	if err != nil {
+		return resp.StatusCode, nil, err
+	}
+	return resp.StatusCode, body, nil
+}
+
+func buildTokenSet(tr tokenResponse, tokenURL, clientID, fallbackRefresh string) TokenSet {
+	ttl := time.Duration(tr.ExpiresIn) * time.Second
+	if ttl <= 0 {
+		ttl = 5 * time.Minute
+	}
+	return TokenSet{
+		Kind:         tokenSetKind,
+		AccessToken:  tr.AccessToken,
+		RefreshToken: cmp.Or(tr.RefreshToken, fallbackRefresh),
+		ExpiresAt:    time.Now().UTC().Add(ttl),
+		TokenURL:     tokenURL,
+		ClientID:     clientID,
+	}
 }
 
 func getJSON(ctx context.Context, targetURL string, authorize func(context.Context, *http.Request) error, dst any) error {
@@ -526,19 +493,54 @@ func getJSON(ctx context.Context, targetURL string, authorize func(context.Conte
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("%s: status %d: %s", targetURL, resp.StatusCode, strings.TrimSpace(string(snippet)))
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("%s: status %d: %s", targetURL, resp.StatusCode, strings.TrimSpace(string(b)))
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, maxResponseBytes)).Decode(dst)
 }
 
-func validateHTTPURL(raw string) error {
+func parseHTTPURL(raw string) (*url.URL, error) {
 	u, err := url.Parse(raw)
+	if err != nil {
+		return nil, err
+	}
+	if (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return nil, fmt.Errorf("expected http(s) URL, got %q", raw)
+	}
+	return u, nil
+}
+
+func validateIssuerBoundURL(issuerURL *url.URL, raw string) error {
+	u, err := validateVerificationURL(issuerURL, raw)
 	if err != nil {
 		return err
 	}
-	if (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return fmt.Errorf("expected http(s) URL, got %q", raw)
+	if !strings.EqualFold(u.Hostname(), issuerURL.Hostname()) {
+		return fmt.Errorf("host %q does not match issuer host %q", u.Hostname(), issuerURL.Hostname())
 	}
 	return nil
+}
+
+func validateVerificationURL(issuerURL *url.URL, raw string) (*url.URL, error) {
+	u, err := parseHTTPURL(strings.TrimSpace(raw))
+	if err != nil {
+		return nil, err
+	}
+	if issuerURL.Scheme == "https" && u.Scheme != "https" {
+		return nil, fmt.Errorf("expected https URL for https issuer, got %q", raw)
+	}
+	return u, nil
+}
+
+func safeOAuthErrorCode(code string) string {
+	code = strings.TrimSpace(code)
+	if code == "" || len(code) > 64 {
+		return ""
+	}
+	for _, r := range code {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-') {
+			return ""
+		}
+	}
+	return code
 }

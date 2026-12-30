@@ -167,30 +167,26 @@ func TestOAuthHandlers(t *testing.T) {
 		}
 		pollStep++
 		if pollStep == 1 {
-			return OAuthPollResponse{Status: "pending", Interval: 5}, nil
+			return OAuthPollResponse{Status: OAuthPollPending, Interval: 5}, nil
 		}
-		return OAuthPollResponse{Status: "complete"}, nil
+		return OAuthPollResponse{Status: OAuthPollComplete}, nil
 	}
 
-	// Rejects non-http URLs.
 	rec := do(t, s.handleLLMOAuthStart, "POST", "/api/llm/oauth/start", `{"endpoint":"ftp://bad","issuer":"https://auth.bydlak.dev/realms/llm-gateway"}`)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("bad endpoint status = %d, want 400", rec.Code)
 	}
 
-	// Valid start returns session and code.
 	rec = do(t, s.handleLLMOAuthStart, "POST", "/api/llm/oauth/start", `{"endpoint":"https://llm.bydlak.dev/v1","issuer":"https://auth.bydlak.dev/realms/llm-gateway"}`)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "ABCD-1234") {
 		t.Fatalf("start status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// Pending poll does not call Apply.
 	rec = do(t, s.handleLLMOAuthPoll, "POST", "/api/llm/oauth/poll", `{"session_id":"sess-1"}`)
 	if rec.Code != http.StatusOK || a.applied != 0 {
 		t.Fatalf("pending poll status=%d applied=%d", rec.Code, a.applied)
 	}
 
-	// Complete poll calls Apply once.
 	rec = do(t, s.handleLLMOAuthPoll, "POST", "/api/llm/oauth/poll", `{"session_id":"sess-1"}`)
 	if rec.Code != http.StatusOK || a.applied != 1 {
 		t.Fatalf("complete poll status=%d applied=%d", rec.Code, a.applied)

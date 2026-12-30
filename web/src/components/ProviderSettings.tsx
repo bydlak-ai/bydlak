@@ -19,13 +19,6 @@ import {
 } from "@/lib/api";
 import { SettingsTitle } from "./SettingsTitle";
 
-/**
- * The providers a user can add by name. Picking one fills in everything for
- * them — the entry's display name becomes the provider name and the endpoint
- * is prefilled (still editable) — so all that's left is signing in or pasting
- * a key. `adapter` is the request shape the host builds ("openai" covers every
- * OpenAI-compatible endpoint: Bydlak Cloud, OpenRouter, vLLM, GM, OpenAI).
- */
 const PROVIDER_PRESETS: {
   id: string;
   name: string;
@@ -169,36 +162,29 @@ function ProviderList({
   const [adding, setAdding] = useState(false);
   const [oauthFlow, setOauthFlow] = useState<{
     label: string;
-    data: OAuthStartResponse;
+    verifyUrl: string;
+    userCode: string;
   } | null>(null);
   const oauthAbortRef = useRef<(() => void) | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       oauthAbortRef.current?.();
     };
   }, []);
 
-  // Run a mutation, then poll until the host re-execs (new boot id) and adopt
-  // the rebuilt configuration — the same applied-by-restart contract the
-  // single-provider form uses.
-  const applyThenSync = async (mutate: () => Promise<void>) => {
-    const prevBoot = info.boot_id;
-    setBusy(true);
-    setError(null);
-    try {
-      await mutate();
-    } catch (e) {
-      setBusy(false);
-      setError(e instanceof Error ? e.message : String(e));
-      return false;
-    }
+  const waitForRestartAndSync = async (prevBoot: string) => {
     setStatus("Applying — restarting bydlak…");
     try {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 60 && mountedRef.current; i++) {
         await new Promise((r) => setTimeout(r, 1500));
+        if (!mountedRef.current) return false;
         try {
           const fresh = await fetchLLM();
+          if (!mountedRef.current) return false;
           if (fresh.boot_id !== prevBoot) {
             resetModelsCache();
             onChanged(fresh);
@@ -211,13 +197,33 @@ function ProviderList({
           // Host mid-restart; keep polling.
         }
       }
-      setError("Saved, but the restart hasn't landed yet — it applies at the next idle moment.");
+      if (mountedRef.current) {
+        setError("Saved, but the restart hasn't landed yet — it applies at the next idle moment.");
+      }
       return false;
     } finally {
-      setBusy(false);
-      setStatus(null);
-      setAdding(false);
+      if (mountedRef.current) {
+        setBusy(false);
+        setStatus(null);
+        setAdding(false);
+      }
     }
+  };
+
+  const applyThenSync = async (mutate: () => Promise<void>) => {
+    const prevBoot = info.boot_id;
+    setBusy(true);
+    setError(null);
+    try {
+      await mutate();
+    } catch (e) {
+      if (mountedRef.current) {
+        setBusy(false);
+        setError(e instanceof Error ? e.message : String(e));
+      }
+      return false;
+    }
+    return waitForRestartAndSync(prevBoot);
   };
 
   const startOAuthSignIn = async (opts: {
@@ -230,6 +236,21 @@ function ProviderList({
     oauthAbortRef.current?.();
     setError(null);
     setBusy(true);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const resetOAuth = (errMsg?: string) => {
+      oauthAbortRef.current = null;
+      if (!mountedRef.current) return;
+      setOauthFlow(null);
+      setBusy(false);
+      if (errMsg) setError(errMsg);
+    };
+    oauthAbortRef.current = () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+      resetOAuth();
+    };
+
     let started: OAuthStartResponse;
     try {
       started = await startLLMOAuth({
@@ -240,52 +261,40 @@ function ProviderList({
         client_id: opts.clientId,
       });
     } catch (e) {
-      setBusy(false);
-      setError(e instanceof Error ? e.message : String(e));
+      if (!cancelled) resetOAuth(e instanceof Error ? e.message : String(e));
       return;
     }
+    if (cancelled || !mountedRef.current) return;
+
+    const rawVerifyUrl = started.verification_uri_complete || started.verification_uri;
+    const verifyUrl = /^https?:\/\//i.test(rawVerifyUrl) ? rawVerifyUrl : "";
     setAdding(false);
-    setOauthFlow({ label: opts.label, data: started });
-    const openUrl = started.verification_uri_complete || started.verification_uri;
-    if (openUrl) {
-      window.open(openUrl, "_blank", "noopener,noreferrer");
+    setOauthFlow({ label: opts.label, verifyUrl, userCode: started.user_code });
+    if (verifyUrl) {
+      window.open(verifyUrl, "_blank", "noopener,noreferrer");
     }
 
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    oauthAbortRef.current = () => {
-      cancelled = true;
-      if (timer !== null) clearTimeout(timer);
-      setOauthFlow(null);
-      setBusy(false);
-    };
-
+    const prevBoot = info.boot_id;
     const schedulePoll = (delaySec: number) => {
-      if (cancelled) return;
+      if (cancelled || !mountedRef.current) return;
       timer = setTimeout(async () => {
-        if (cancelled) return;
+        if (cancelled || !mountedRef.current) return;
         try {
           const res = await pollLLMOAuth(started.session_id);
-          if (cancelled) return;
+          if (cancelled || !mountedRef.current) return;
           if (res.status === "pending") {
             schedulePoll(Math.max(2, res.interval ?? started.interval ?? 5));
             return;
           }
-          setOauthFlow(null);
-          oauthAbortRef.current = null;
           if (res.status === "error") {
-            setBusy(false);
-            setError(res.error || "Sign-in failed.");
+            resetOAuth(res.error || "Sign-in failed.");
             return;
           }
-          // Server already persisted credentials and scheduled restart.
-          await applyThenSync(async () => {});
-        } catch (e) {
-          if (cancelled) return;
-          setOauthFlow(null);
           oauthAbortRef.current = null;
-          setBusy(false);
-          setError(e instanceof Error ? e.message : String(e));
+          setOauthFlow(null);
+          await waitForRestartAndSync(prevBoot);
+        } catch (e) {
+          if (!cancelled) resetOAuth(e instanceof Error ? e.message : String(e));
         }
       }, delaySec * 1000);
     };
@@ -380,10 +389,10 @@ function ProviderList({
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <span className="rounded border border-line bg-panel px-2.5 py-1 font-mono text-[13px] tracking-widest text-bright">
-                  {oauthFlow.data.user_code}
+                  {oauthFlow.userCode}
                 </span>
                 <a
-                  href={oauthFlow.data.verification_uri_complete || oauthFlow.data.verification_uri}
+                  href={oauthFlow.verifyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 rounded-md bg-green/90 px-2.5 py-1 text-[12px] text-white hover:bg-green"
@@ -405,16 +414,14 @@ function ProviderList({
               onOAuthSignIn={(o) => void startOAuthSignIn(o)}
             />
           ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setAdding(true)}
-                disabled={busy}
-                className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[13px] text-text hover:bg-hover hover:text-bright disabled:opacity-40"
-              >
-                <Plus size={13} /> Add provider
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              disabled={busy}
+              className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[13px] text-text hover:bg-hover hover:text-bright disabled:opacity-40"
+            >
+              <Plus size={13} /> Add provider
+            </button>
           )}
         </div>
 
@@ -821,7 +828,6 @@ function ModelCatalogQueryInput({ value, onChange, className }: { value: string;
   );
 }
 
-/** Account credit or monthly gateway budget totals: used vs limit, with remainder. */
 function CreditsRow({
   credits,
   onRefresh,

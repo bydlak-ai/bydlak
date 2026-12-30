@@ -96,13 +96,18 @@ type LLMAdmin struct {
 	RemoveProvider    func(id string) error
 	SetActiveProvider func(id string) error
 
-	// OAuth 2.0 Device Authorization seam for gateways such as tyci-llm-gateway
-	// (e.g. Bydlak Cloud). Nil disables the /api/llm/oauth/* routes.
 	StartOAuth func(ctx context.Context, req OAuthStartRequest) (OAuthStartResponse, error)
 	PollOAuth  func(ctx context.Context, sessionID string) (OAuthPollResponse, error)
 }
 
-// OAuthStartRequest initiates a browser-approved Device Authorization flow.
+type OAuthPollStatus string
+
+const (
+	OAuthPollPending  OAuthPollStatus = "pending"
+	OAuthPollComplete OAuthPollStatus = "complete"
+	OAuthPollError    OAuthPollStatus = "error"
+)
+
 type OAuthStartRequest struct {
 	ProviderID string `json:"provider_id,omitempty"`
 	Label      string `json:"label,omitempty"`
@@ -111,8 +116,6 @@ type OAuthStartRequest struct {
 	ClientID   string `json:"client_id,omitempty"`
 }
 
-// OAuthStartResponse returns the public verification details for the user.
-// The device_code remains server-side behind SessionID.
 type OAuthStartResponse struct {
 	SessionID               string `json:"session_id"`
 	UserCode                string `json:"user_code"`
@@ -122,11 +125,10 @@ type OAuthStartResponse struct {
 	Interval                int    `json:"interval"`
 }
 
-// OAuthPollResponse reports whether the user finished browser authorization.
 type OAuthPollResponse struct {
-	Status   string `json:"status"` // "pending", "complete", or "error"
-	Interval int    `json:"interval,omitempty"`
-	Error    string `json:"error,omitempty"`
+	Status   OAuthPollStatus `json:"status"`
+	Interval int             `json:"interval,omitempty"`
+	Error    string          `json:"error,omitempty"`
 }
 
 // ProviderInput is the panel's write shape for a provider entry. Key is a
@@ -144,8 +146,6 @@ type ProviderInput struct {
 	OAuthClientID     string  `json:"oauth_client_id,omitempty"`
 }
 
-// LLMCredits is the account's credit/budget totals in USD;
-// remaining = total_credits - total_usage.
 type LLMCredits struct {
 	TotalCredits float64 `json:"total_credits"`
 	TotalUsage   float64 `json:"total_usage"`
@@ -170,8 +170,7 @@ func (s *Server) handleLLMPut(w http.ResponseWriter, r *http.Request) {
 		Endpoint *string `json:"endpoint"`
 		Key      *string `json:"key"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonBodyMax)).Decode(&body); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &body) {
 		return
 	}
 	changed := false
@@ -210,8 +209,7 @@ func (s *Server) handleProvidersPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in ProviderInput
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonBodyMax)).Decode(&in); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &in) {
 		return
 	}
 	if _, ok := providerNameOK(in.ProviderName); !ok {
@@ -243,8 +241,7 @@ func (s *Server) handleProviderPut(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	var in ProviderInput
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonBodyMax)).Decode(&in); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &in) {
 		return
 	}
 	if _, ok := providerNameOK(in.ProviderName); !ok {
@@ -340,14 +337,21 @@ func (s *Server) handleLLMCredits(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, info)
 }
 
+func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonBodyMax)).Decode(dst); err != nil {
+		http.Error(w, "invalid body", http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
 func (s *Server) handleLLMOAuthStart(w http.ResponseWriter, r *http.Request) {
 	if s.LLM.StartOAuth == nil {
 		http.Error(w, "OAuth sign-in is not supported on this host", http.StatusNotFound)
 		return
 	}
 	var req OAuthStartRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonBodyMax)).Decode(&req); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	req.Endpoint = strings.TrimSpace(req.Endpoint)
@@ -376,8 +380,7 @@ func (s *Server) handleLLMOAuthPoll(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		SessionID string `json:"session_id"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, jsonBodyMax)).Decode(&req); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 	req.SessionID = strings.TrimSpace(req.SessionID)
@@ -390,7 +393,7 @@ func (s *Server) handleLLMOAuthPoll(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if res.Status == "complete" {
+	if res.Status == OAuthPollComplete {
 		s.LLM.Apply()
 	}
 	writeJSON(w, res)

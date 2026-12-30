@@ -6,22 +6,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
-	"github.com/bydlak-ai/bydlak/internal/core"
 	"github.com/bydlak-ai/bydlak/internal/gatewayoauth"
-	"github.com/bydlak-ai/bydlak/internal/secret"
 )
 
-// Account-credits wiring: a thin closure over OpenRouter's /credits endpoint
-// OR a tyci-llm-gateway control plane's /api/v1/me + /api/v1/usage endpoints,
-// built from the same resolved Config and secret-broker discipline as the
-// chat provider. The gateway holds only the closure — never the key or token —
-// and serves the totals to the Settings tab's provider panel.
-
-// CreditsInfo holds credit/budget totals in USD; remaining = TotalCredits - TotalUsage.
 type CreditsInfo struct {
 	TotalCredits float64 `json:"total_credits"`
 	TotalUsage   float64 `json:"total_usage"`
@@ -37,8 +27,6 @@ var creditsClient = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
-// CreditsFetcher returns the account-credits closure the gateway serves, or
-// nil when the configured endpoint has no supported credits/budget surface.
 func (c Config) CreditsFetcher() func(ctx context.Context) (CreditsInfo, error) {
 	if c.openRouterHosted() {
 		a := c.audioClient() // reused for its broker + ref; requests go out below
@@ -75,19 +63,10 @@ func (c Config) CreditsFetcher() func(ctx context.Context) (CreditsInfo, error) 
 		if origin == "" {
 			return nil
 		}
-		host := ""
-		if u, err := url.Parse(origin); err == nil {
-			host = u.Hostname()
-		}
-		ref := core.SecretRef{Name: c.KeyEnv}
-		broker := secret.NewBroker(c.keyProvider(), secret.Binding{
-			Ref:    ref,
-			Hosts:  []string{host},
-			Inject: secret.BearerInjector,
-		})
+		a := c.audioClient()
 		return func(ctx context.Context) (CreditsInfo, error) {
 			snap, err := gatewayoauth.FetchBudget(ctx, origin, func(rctx context.Context, req *http.Request) error {
-				return broker.Apply(rctx, ref, req)
+				return a.broker.Apply(rctx, a.ref, req)
 			})
 			if err != nil {
 				return CreditsInfo{}, err

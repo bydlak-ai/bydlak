@@ -151,9 +151,8 @@ func Send(ctx context.Context, out chan<- core.LLMChunk, c core.LLMChunk) bool {
 // ReadSnippet reads up to 512 bytes of an error response body for a diagnostic
 // message.
 func ReadSnippet(r io.Reader) string {
-	buf := make([]byte, 512)
-	n, _ := r.Read(buf)
-	return strings.TrimSpace(string(buf[:n]))
+	b, _ := io.ReadAll(io.LimitReader(r, 512))
+	return strings.TrimSpace(string(b))
 }
 
 // NonOKError builds the typed *ports.ProviderError for a non-200 response so
@@ -171,9 +170,6 @@ func NonOKError(name string, resp *http.Response) error {
 	}
 }
 
-// isQuotaExhausted detects permanent budget/quota rejections (e.g. a gateway's
-// monthly spend limit or OpenAI's insufficient_quota) that arrive as HTTP 402,
-// 403, or 429 so the engine stops immediately instead of retrying in a loop.
 func isQuotaExhausted(status int, snippet string) bool {
 	if status == http.StatusPaymentRequired {
 		return true
@@ -190,7 +186,6 @@ func isQuotaExhausted(status int, snippet string) bool {
 		"budget limit",
 		"monthly budget",
 		"spend limit",
-		"exceeded your current quota",
 	} {
 		if strings.Contains(lower, marker) {
 			return true
