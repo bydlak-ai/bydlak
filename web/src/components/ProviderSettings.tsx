@@ -1,34 +1,40 @@
-import { useCallback, useEffect, useState } from "react";
-import { Check, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, ExternalLink, LogIn, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 import {
   activateProvider,
   addProvider,
   fetchLLM,
   fetchLLMCredits,
+  pollLLMOAuth,
   removeProvider,
   resetModelsCache,
+  startLLMOAuth,
   updateProvider,
   type LLMCredits,
   type LLMInfo,
+  type OAuthStartResponse,
   type ProviderInput,
   type ProviderView,
 } from "@/lib/api";
 import { SettingsTitle } from "./SettingsTitle";
 
-/**
- * The providers a user can add by name. Picking one fills in everything for
- * them — the entry's display name becomes the provider name and the endpoint
- * is prefilled (still editable) — so all that's left to type is the key.
- * `adapter` is the request shape the host builds ("openai" covers every
- * OpenAI-compatible endpoint: OpenRouter, vLLM, GM, OpenAI itself).
- */
 const PROVIDER_PRESETS: {
   id: string;
   name: string;
   adapter: string;
   endpoint: string;
+  oauthIssuer?: string;
+  oauthClientId?: string;
 }[] = [
+  {
+    id: "bydlak-cloud",
+    name: "Bydlak Cloud",
+    adapter: "openai",
+    endpoint: "https://llm.bydlak.dev/v1",
+    oauthIssuer: "https://auth.bydlak.dev/realms/llm-gateway",
+    oauthClientId: "llm-gateway-cli",
+  },
   {
     id: "openrouter",
     name: "OpenRouter",
@@ -110,7 +116,7 @@ export function ProviderSettings({ query }: { query: string }) {
 
   const q = query.trim().toLowerCase();
   const matches =
-    !q || "model provider endpoint catalog query api key credits openrouter".includes(q);
+    !q || "model provider endpoint catalog query api key credits openrouter oauth bydlak cloud login".includes(q);
   if (!matches) return null;
 
   // One panel for everyone (ADR-0040 Option A): the host always reports at
@@ -154,27 +160,31 @@ function ProviderList({
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [oauthFlow, setOauthFlow] = useState<{
+    label: string;
+    verifyUrl: string;
+    userCode: string;
+  } | null>(null);
+  const oauthAbortRef = useRef<(() => void) | null>(null);
+  const mountedRef = useRef(true);
 
-  // Run a mutation, then poll until the host re-execs (new boot id) and adopt
-  // the rebuilt configuration — the same applied-by-restart contract the
-  // single-provider form uses.
-  const applyThenSync = async (mutate: () => Promise<void>) => {
-    const prevBoot = info.boot_id;
-    setBusy(true);
-    setError(null);
-    try {
-      await mutate();
-    } catch (e) {
-      setBusy(false);
-      setError(e instanceof Error ? e.message : String(e));
-      return false;
-    }
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      oauthAbortRef.current?.();
+    };
+  }, []);
+
+  const waitForRestartAndSync = async (prevBoot: string) => {
     setStatus("Applying — restarting bydlak…");
     try {
-      for (let i = 0; i < 60; i++) {
+      for (let i = 0; i < 60 && mountedRef.current; i++) {
         await new Promise((r) => setTimeout(r, 1500));
+        if (!mountedRef.current) return false;
         try {
           const fresh = await fetchLLM();
+          if (!mountedRef.current) return false;
           if (fresh.boot_id !== prevBoot) {
             resetModelsCache();
             onChanged(fresh);
@@ -187,13 +197,109 @@ function ProviderList({
           // Host mid-restart; keep polling.
         }
       }
-      setError("Saved, but the restart hasn't landed yet — it applies at the next idle moment.");
+      if (mountedRef.current) {
+        setError("Saved, but the restart hasn't landed yet — it applies at the next idle moment.");
+      }
       return false;
     } finally {
-      setBusy(false);
-      setStatus(null);
-      setAdding(false);
+      if (mountedRef.current) {
+        setBusy(false);
+        setStatus(null);
+        setAdding(false);
+      }
     }
+  };
+
+  const applyThenSync = async (mutate: () => Promise<void>) => {
+    const prevBoot = info.boot_id;
+    setBusy(true);
+    setError(null);
+    try {
+      await mutate();
+    } catch (e) {
+      if (mountedRef.current) {
+        setBusy(false);
+        setError(e instanceof Error ? e.message : String(e));
+      }
+      return false;
+    }
+    return waitForRestartAndSync(prevBoot);
+  };
+
+  const startOAuthSignIn = async (opts: {
+    providerId?: string;
+    label: string;
+    endpoint: string;
+    issuer: string;
+    clientId?: string;
+  }) => {
+    oauthAbortRef.current?.();
+    setError(null);
+    setBusy(true);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const resetOAuth = (errMsg?: string) => {
+      oauthAbortRef.current = null;
+      if (!mountedRef.current) return;
+      setOauthFlow(null);
+      setBusy(false);
+      if (errMsg) setError(errMsg);
+    };
+    oauthAbortRef.current = () => {
+      cancelled = true;
+      if (timer !== null) clearTimeout(timer);
+      resetOAuth();
+    };
+
+    let started: OAuthStartResponse;
+    try {
+      started = await startLLMOAuth({
+        provider_id: opts.providerId,
+        label: opts.label,
+        endpoint: opts.endpoint,
+        issuer: opts.issuer,
+        client_id: opts.clientId,
+      });
+    } catch (e) {
+      if (!cancelled) resetOAuth(e instanceof Error ? e.message : String(e));
+      return;
+    }
+    if (cancelled || !mountedRef.current) return;
+
+    const rawVerifyUrl = started.verification_uri_complete || started.verification_uri;
+    const verifyUrl = /^https?:\/\//i.test(rawVerifyUrl) ? rawVerifyUrl : "";
+    setAdding(false);
+    setOauthFlow({ label: opts.label, verifyUrl, userCode: started.user_code });
+    if (verifyUrl) {
+      window.open(verifyUrl, "_blank", "noopener,noreferrer");
+    }
+
+    const prevBoot = info.boot_id;
+    const schedulePoll = (delaySec: number) => {
+      if (cancelled || !mountedRef.current) return;
+      timer = setTimeout(async () => {
+        if (cancelled || !mountedRef.current) return;
+        try {
+          const res = await pollLLMOAuth(started.session_id);
+          if (cancelled || !mountedRef.current) return;
+          if (res.status === "pending") {
+            schedulePoll(Math.max(2, res.interval ?? started.interval ?? 5));
+            return;
+          }
+          if (res.status === "error") {
+            resetOAuth(res.error || "Sign-in failed.");
+            return;
+          }
+          oauthAbortRef.current = null;
+          setOauthFlow(null);
+          await waitForRestartAndSync(prevBoot);
+        } catch (e) {
+          if (!cancelled) resetOAuth(e instanceof Error ? e.message : String(e));
+        }
+      }, delaySec * 1000);
+    };
+
+    schedulePoll(Math.max(2, started.interval || 5));
   };
 
   const providers = info.providers ?? [];
@@ -250,18 +356,62 @@ function ProviderList({
                   }),
                 )
               }
+              onSignIn={
+                p.auth_mode === "oauth" && p.oauth_issuer
+                  ? () =>
+                      void startOAuthSignIn({
+                        providerId: p.id,
+                        label: p.label,
+                        endpoint: p.endpoint,
+                        issuer: p.oauth_issuer!,
+                        clientId: p.oauth_client_id,
+                      })
+                  : undefined
+              }
             />
           ))}
         </div>
 
         <div className="border-t border-line/30 px-4 py-2.5">
-          {status ? (
+          {oauthFlow ? (
+            <div className="flex flex-col gap-2 py-0.5 text-[12px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-bright">
+                  Finish signing in to {oauthFlow.label} in your browser
+                </span>
+                <button
+                  type="button"
+                  onClick={() => oauthAbortRef.current?.()}
+                  className="cursor-pointer rounded-md px-2 py-0.5 text-[11.5px] text-muted hover:bg-hover"
+                >
+                  Cancel
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="rounded border border-line bg-panel px-2.5 py-1 font-mono text-[13px] tracking-widest text-bright">
+                  {oauthFlow.userCode}
+                </span>
+                <a
+                  href={oauthFlow.verifyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-md bg-green/90 px-2.5 py-1 text-[12px] text-white hover:bg-green"
+                >
+                  Open sign-in page <ExternalLink size={12} />
+                </a>
+                <span className="text-[11.5px] text-faint">
+                  Waiting for approval…
+                </span>
+              </div>
+            </div>
+          ) : status ? (
             <span className="text-[11.5px] text-faint">{status}</span>
           ) : adding ? (
             <AddProviderForm
               busy={busy}
               onCancel={() => setAdding(false)}
               onSubmit={(p) => void applyThenSync(() => addProvider(p))}
+              onOAuthSignIn={(o) => void startOAuthSignIn(o)}
             />
           ) : (
             <button
@@ -309,6 +459,7 @@ function ProviderRow({
   onRemove,
   onRename,
   onSaveDetails,
+  onSignIn,
 }: {
   p: ProviderView;
   active: boolean;
@@ -317,6 +468,7 @@ function ProviderRow({
   onRemove: () => void;
   onRename: (name: string) => void;
   onSaveDetails: (d: ProviderDetails) => void;
+  onSignIn?: () => void;
 }) {
   const [editingName, setEditingName] = useState(false);
   const [name, setName] = useState(p.label);
@@ -372,6 +524,9 @@ function ProviderRow({
               </span>
             )}
             {active && <span className="shrink-0 text-[10px] text-green">active</span>}
+            {p.auth_mode === "oauth" && (
+              <span className="shrink-0 text-[10px] text-faint">oauth</span>
+            )}
             {p.env_sourced && (
               <span className="shrink-0 text-[10px] text-faint">env</span>
             )}
@@ -380,12 +535,28 @@ function ProviderRow({
             {p.endpoint || "(adapter default)"}
             {" · "}
             {p.key_set ? (
-              <span className="text-green">key set</span>
+              <span className="text-green">
+                {p.auth_mode === "oauth" ? "signed in" : "key set"}
+              </span>
             ) : (
-              <span className="text-red">no key</span>
+              <span className="text-red">
+                {p.auth_mode === "oauth" ? "not signed in" : "no key"}
+              </span>
             )}
           </div>
         </div>
+        {!p.env_sourced && onSignIn && (
+          <button
+            type="button"
+            aria-label={`Sign in to ${p.label}`}
+            title="Sign in with browser (OAuth)"
+            disabled={busy}
+            onClick={onSignIn}
+            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted hover:bg-hover hover:text-green disabled:opacity-40"
+          >
+            <LogIn size={13} />
+          </button>
+        )}
         {!p.env_sourced && (
           <button
             type="button"
@@ -519,10 +690,17 @@ function AddProviderForm({
   busy,
   onCancel,
   onSubmit,
+  onOAuthSignIn,
 }: {
   busy: boolean;
   onCancel: () => void;
   onSubmit: (p: ProviderInput) => void;
+  onOAuthSignIn: (opts: {
+    label: string;
+    endpoint: string;
+    issuer: string;
+    clientId?: string;
+  }) => void;
 }) {
   const [presetId, setPresetId] = useState(PROVIDER_PRESETS[0].id);
   const preset =
@@ -531,9 +709,12 @@ function AddProviderForm({
   // "untouched, mirror the preset"; once the user edits it we keep their text.
   const [endpointEdit, setEndpointEdit] = useState<string | null>(null);
   const endpoint = endpointEdit ?? preset.endpoint;
+  const [issuerEdit, setIssuerEdit] = useState<string | null>(null);
+  const oauthIssuer = issuerEdit ?? preset.oauthIssuer ?? "";
   const [modelCatalogQuery, setModelCatalogQuery] = useState("");
   const [key, setKey] = useState("");
   const canAdd = !busy && endpoint.trim() !== "";
+  const canOAuth = !busy && endpoint.trim() !== "" && oauthIssuer.trim() !== "";
 
   const inputCls =
     "w-full rounded-md border border-line bg-panel px-2 py-1 font-mono text-[12px] text-bright outline-none placeholder:text-faint";
@@ -544,6 +725,7 @@ function AddProviderForm({
         onChange={(e) => {
           setPresetId(e.target.value);
           setEndpointEdit(null);
+          setIssuerEdit(null);
           setModelCatalogQuery("");
         }}
         className="w-full cursor-pointer rounded-md border border-line bg-panel px-2 py-1 text-[12px] text-bright outline-none"
@@ -561,6 +743,35 @@ function AddProviderForm({
         spellCheck={false}
         className={inputCls}
       />
+      {preset.oauthIssuer && (
+        <>
+          <input
+            value={oauthIssuer}
+            onChange={(e) => setIssuerEdit(e.target.value)}
+            placeholder="OAuth issuer URL"
+            spellCheck={false}
+            className={inputCls}
+          />
+          <button
+            type="button"
+            disabled={!canOAuth}
+            onClick={() =>
+              onOAuthSignIn({
+                label: preset.name,
+                endpoint: endpoint.trim(),
+                issuer: oauthIssuer.trim(),
+                clientId: preset.oauthClientId,
+              })
+            }
+            className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md bg-green/90 px-3 py-1.5 text-[12px] font-medium text-white hover:bg-green disabled:cursor-default disabled:opacity-40"
+          >
+            <LogIn size={13} /> Sign in with browser (recommended)
+          </button>
+          <div className="text-center text-[11px] text-faint">
+            or paste an API key below
+          </div>
+        </>
+      )}
       <ModelCatalogQueryInput value={modelCatalogQuery} onChange={setModelCatalogQuery} className={inputCls} />
       <input
         type="password"
@@ -617,7 +828,6 @@ function ModelCatalogQueryInput({ value, onChange, className }: { value: string;
   );
 }
 
-/** OpenRouter account totals: used vs purchased, with the remainder. */
 function CreditsRow({
   credits,
   onRefresh,
@@ -627,20 +837,37 @@ function CreditsRow({
 }) {
   const usd = (n: number) =>
     n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  const heading = credits?.label || "Account credits";
+  const unitLabel = credits?.period === "monthly" ? "monthly budget" : "purchased";
   return (
     <div className="border-t border-line/30 px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[12px] text-bright">OpenRouter credits</div>
+          <div className="flex items-center gap-2 text-[12px] text-bright">
+            <span>{heading}</span>
+            {credits?.portal_url && (
+              <a
+                href={credits.portal_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-0.5 text-[11px] text-muted hover:text-bright"
+              >
+                Portal <ExternalLink size={11} />
+              </a>
+            )}
+          </div>
           {credits ? (
             <div className="mt-0.5 text-[11.5px] text-muted">
               {usd(Math.max(0, credits.total_credits - credits.total_usage))}{" "}
               left — {usd(credits.total_usage)} used of{" "}
-              {usd(credits.total_credits)} purchased
+              {usd(credits.total_credits)} {unitLabel}
+              {typeof credits.wallet_usd === "number" && credits.wallet_usd > 0
+                ? ` · ${usd(credits.wallet_usd)} wallet`
+                : ""}
             </div>
           ) : (
             <div className="mt-0.5 text-[11.5px] text-faint">
-              Credits unavailable right now.
+              Budget details unavailable right now.
             </div>
           )}
         </div>

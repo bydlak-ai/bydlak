@@ -8,6 +8,7 @@
 package settings
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -17,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"syscall"
 )
 
 // Settings is the host preference set. Unknown keys in the file are dropped on
@@ -132,7 +134,10 @@ type ProviderEntry struct {
 	KeyVaultName string `json:"key_vault_name,omitempty"`
 	// DefaultModel is the model this provider starts sessions on; empty falls
 	// back to the adapter default.
-	DefaultModel string `json:"default_model,omitempty"`
+	DefaultModel  string `json:"default_model,omitempty"`
+	AuthMode      string `json:"auth_mode,omitempty"`
+	OAuthIssuer   string `json:"oauth_issuer,omitempty"`
+	OAuthClientID string `json:"oauth_client_id,omitempty"`
 }
 
 // Active returns the selected provider entry and true, or the zero entry and
@@ -189,6 +194,52 @@ func (s *Store) Get() Settings {
 	return v
 }
 
+func (s *Store) withFileLock(fn func() error) error {
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+		return fmt.Errorf("settings dir: %w", err)
+	}
+	f, err := os.OpenFile(s.path+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return fmt.Errorf("settings lock: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+		return fmt.Errorf("settings flock: %w", err)
+	}
+	defer func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN) }()
+	return fn()
+}
+
+func (s *Store) reloadLocked() (Settings, error) {
+	b, err := os.ReadFile(s.path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Settings{}, nil
+	}
+	if err != nil {
+		return Settings{}, fmt.Errorf("settings: %w", err)
+	}
+	var v Settings
+	if err := json.Unmarshal(b, &v); err != nil {
+		return Settings{}, fmt.Errorf("settings %s: %w", s.path, err)
+	}
+	return v, nil
+}
+
+func (s *Store) update(mutate func(*Settings) error) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.withFileLock(func() error {
+		v, err := s.reloadLocked()
+		if err != nil {
+			return err
+		}
+		if err := mutate(&v); err != nil {
+			return err
+		}
+		return s.write(v)
+	})
+}
+
 // Set persists the new settings and then updates the in-memory copy — the
 // same persist-then-cache discipline as the engine's SetModelIntent, so a
 // write that fails to land on disk never leaves memory ahead of the file.
@@ -198,19 +249,42 @@ func (s *Store) Set(v Settings) error {
 	if v.Juice != "" && !v.Juice.Valid() {
 		return fmt.Errorf("settings: invalid juice level %q", v.Juice)
 	}
-	return s.write(v)
+	return s.withFileLock(func() error {
+		return s.write(v)
+	})
 }
 
-// write persists v and updates the cache. Callers hold s.mu.
+// write persists v atomically and updates the cache. Callers hold s.mu and file lock.
 func (s *Store) write(v Settings) error {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return fmt.Errorf("settings encode: %w", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+	dir := filepath.Dir(s.path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("settings dir: %w", err)
 	}
-	if err := os.WriteFile(s.path, append(b, '\n'), 0o644); err != nil {
+	f, err := os.CreateTemp(dir, filepath.Base(s.path)+".tmp-*")
+	if err != nil {
+		return fmt.Errorf("settings write: %w", err)
+	}
+	tmp := f.Name()
+	if err := f.Chmod(0o644); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return fmt.Errorf("settings write: %w", err)
+	}
+	if _, err := f.Write(append(b, '\n')); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return fmt.Errorf("settings write: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("settings write: %w", err)
+	}
+	if err := os.Rename(tmp, s.path); err != nil {
+		_ = os.Remove(tmp)
 		return fmt.Errorf("settings write: %w", err)
 	}
 	s.cur = v
@@ -221,11 +295,10 @@ func (s *Store) write(v Settings) error {
 // read-modify-write under the store lock, so the agent's set_model tool and a
 // concurrent Settings-tab save cannot clobber each other's other fields.
 func (s *Store) SetDefaultModel(model string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	v := s.cur
-	v.DefaultModel = model
-	return s.write(v)
+	return s.update(func(v *Settings) error {
+		v.DefaultModel = model
+		return nil
+	})
 }
 
 // mirrorActive points the legacy LLMBaseURL/DefaultModel fields at the active
@@ -243,15 +316,14 @@ func mirrorActive(v *Settings) {
 // entry it also becomes active. The active mirror is refreshed so a downgrade
 // stays consistent.
 func (s *Store) AddProvider(p ProviderEntry) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	v := s.cur
-	v.Providers = append(append([]ProviderEntry(nil), v.Providers...), p)
-	if v.ActiveProviderID == "" {
-		v.ActiveProviderID = p.ID
-	}
-	mirrorActive(&v)
-	return s.write(v)
+	return s.update(func(v *Settings) error {
+		v.Providers = append(append([]ProviderEntry(nil), v.Providers...), p)
+		if v.ActiveProviderID == "" {
+			v.ActiveProviderID = p.ID
+		}
+		mirrorActive(v)
+		return nil
+	})
 }
 
 // UpdateProvider replaces the entry with the matching ID in place, preserving
@@ -260,104 +332,105 @@ func (s *Store) AddProvider(p ProviderEntry) error {
 // touches one field (e.g. a rename) never orphans the existing vault binding or
 // clears the stored default model.
 func (s *Store) UpdateProvider(p ProviderEntry) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	v := s.cur
-	next := append([]ProviderEntry(nil), v.Providers...)
-	found := false
-	for i := range next {
-		if next[i].ID == p.ID {
-			if p.KeyVaultName == "" {
-				p.KeyVaultName = next[i].KeyVaultName
+	return s.update(func(v *Settings) error {
+		next := append([]ProviderEntry(nil), v.Providers...)
+		found := false
+		for i := range next {
+			if next[i].ID == p.ID {
+				p.KeyVaultName = cmp.Or(p.KeyVaultName, next[i].KeyVaultName)
+				p.DefaultModel = cmp.Or(p.DefaultModel, next[i].DefaultModel)
+				if p.AuthMode == "api_key" {
+					p.AuthMode = ""
+					p.OAuthIssuer = ""
+					p.OAuthClientID = ""
+				} else {
+					p.AuthMode = cmp.Or(p.AuthMode, next[i].AuthMode)
+					p.OAuthIssuer = cmp.Or(p.OAuthIssuer, next[i].OAuthIssuer)
+					p.OAuthClientID = cmp.Or(p.OAuthClientID, next[i].OAuthClientID)
+				}
+				next[i] = p
+				found = true
+				break
 			}
-			if p.DefaultModel == "" {
-				p.DefaultModel = next[i].DefaultModel
-			}
-			next[i] = p
-			found = true
-			break
 		}
-	}
-	if !found {
-		return fmt.Errorf("settings: no provider with id %q", p.ID)
-	}
-	v.Providers = next
-	mirrorActive(&v)
-	return s.write(v)
+		if !found {
+			return fmt.Errorf("settings: no provider with id %q", p.ID)
+		}
+		v.Providers = next
+		mirrorActive(v)
+		return nil
+	})
 }
 
 // RemoveProvider drops the entry with the given ID and persists. When the
 // removed entry was active, the selection falls to the first remaining entry
 // (or empty when none remain). Returns an error when no entry matches.
 func (s *Store) RemoveProvider(id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	v := s.cur
-	next := make([]ProviderEntry, 0, len(v.Providers))
-	found := false
-	for _, p := range v.Providers {
-		if p.ID == id {
-			found = true
-			continue
+	return s.update(func(v *Settings) error {
+		next := make([]ProviderEntry, 0, len(v.Providers))
+		found := false
+		for _, p := range v.Providers {
+			if p.ID == id {
+				found = true
+				continue
+			}
+			next = append(next, p)
 		}
-		next = append(next, p)
-	}
-	if !found {
-		return fmt.Errorf("settings: no provider with id %q", id)
-	}
-	v.Providers = next
-	if v.ActiveProviderID == id {
-		v.ActiveProviderID = ""
-		if len(next) > 0 {
-			v.ActiveProviderID = next[0].ID
+		if !found {
+			return fmt.Errorf("settings: no provider with id %q", id)
 		}
-	}
-	mirrorActive(&v)
-	return s.write(v)
+		v.Providers = next
+		if v.ActiveProviderID == id {
+			v.ActiveProviderID = ""
+			if len(next) > 0 {
+				v.ActiveProviderID = next[0].ID
+			}
+		}
+		mirrorActive(v)
+		return nil
+	})
 }
 
 // SetActiveProvider selects which configured provider is live and persists,
 // refreshing the downgrade mirror. Returns an error when no entry matches
 // (an empty list, or a stale id).
 func (s *Store) SetActiveProvider(id string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	v := s.cur
-	found := false
-	for _, p := range v.Providers {
-		if p.ID == id {
-			found = true
-			break
+	return s.update(func(v *Settings) error {
+		found := false
+		for _, p := range v.Providers {
+			if p.ID == id {
+				found = true
+				break
+			}
 		}
-	}
-	if !found {
-		return fmt.Errorf("settings: no provider with id %q", id)
-	}
-	v.ActiveProviderID = id
-	mirrorActive(&v)
-	return s.write(v)
+		if !found {
+			return fmt.Errorf("settings: no provider with id %q", id)
+		}
+		v.ActiveProviderID = id
+		mirrorActive(v)
+		return nil
+	})
 }
 
 // SetCodeIntelFolder sets (on non-nil) or clears (nil) the per-folder
 // indexing switch for dir, leaving every other field as it is.
 func (s *Store) SetCodeIntelFolder(dir string, on *bool) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	v := s.cur
-	folders := make(map[string]bool, len(v.CodeIntel.Folders)+1)
-	for k, b := range v.CodeIntel.Folders {
-		folders[k] = b
-	}
-	if on == nil {
-		delete(folders, FolderKey(dir))
-	} else {
-		folders[FolderKey(dir)] = *on
-	}
-	if len(folders) == 0 {
-		folders = nil
-	}
-	v.CodeIntel.Folders = folders
-	return s.write(v)
+	return s.update(func(v *Settings) error {
+		folders := make(map[string]bool, len(v.CodeIntel.Folders)+1)
+		for k, b := range v.CodeIntel.Folders {
+			folders[k] = b
+		}
+		if on == nil {
+			delete(folders, FolderKey(dir))
+		} else {
+			folders[FolderKey(dir)] = *on
+		}
+		if len(folders) == 0 {
+			folders = nil
+		}
+		v.CodeIntel.Folders = folders
+		return nil
+	})
 }
 
 // SubagentModel is the per-delegation read the pi agent wires as its

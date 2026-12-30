@@ -76,7 +76,10 @@ func Resolve(models []Model, endpoint, selected string, overrides map[string]int
 
 // client bounds the catalog fetch so a slow provider can't wedge a caller;
 // the listing is a small JSON blob, so the timeout is generous.
-var client = &http.Client{Timeout: 10 * time.Second}
+var client = &http.Client{
+	Timeout:       10 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
 
 // Decorate mutates the outbound catalog request before it is sent — the seam
 // for attaching the provider's credential at the trusted boundary (the broker

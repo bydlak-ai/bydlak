@@ -27,6 +27,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/bydlak-ai/bydlak/internal/core"
 )
@@ -89,6 +90,20 @@ type Store struct {
 func (s *Store) indexPath() string { return filepath.Join(s.dir, "index.json") }
 func (s *Store) vaultPath() string { return filepath.Join(s.dir, "vault.json") }
 func (s *Store) keyPath() string   { return filepath.Join(s.dir, "key") }
+func (s *Store) lockPath() string  { return filepath.Join(s.dir, "vault.lock") }
+
+func (s *Store) withFileLock(fn func() error) error {
+	f, err := os.OpenFile(s.lockPath(), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return fmt.Errorf("secret lock: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+		return fmt.Errorf("secret flock: %w", err)
+	}
+	defer func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN) }()
+	return fn()
+}
 
 // Open loads (or initializes) the vault under dir, creating the directory and a
 // fresh 0600 AES-256 key on first use. A missing index or vault is an empty
@@ -138,30 +153,31 @@ func (s *Store) loadOrCreateKey() ([]byte, error) {
 	return key, nil
 }
 
-// load reads the index and vault files into memory. Both absent is the
-// empty-store case; a present-but-corrupt file is a hard error so a bug never
-// silently drops the user's secrets.
+// load reads the index and vault files into local maps and swaps them into s
+// only when both reads succeed, so a transient read error never wipes memory.
 func (s *Store) load() error {
+	meta := map[string]Entry{}
 	if b, err := os.ReadFile(s.indexPath()); err == nil {
 		var entries []Entry
 		if err := json.Unmarshal(b, &entries); err != nil {
 			return fmt.Errorf("secret index: %w", err)
 		}
 		for _, e := range entries {
-			s.meta[e.Name] = e
+			meta[e.Name] = e
 		}
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("secret index: %w", err)
 	}
+	enc := map[string][]byte{}
 	if b, err := os.ReadFile(s.vaultPath()); err == nil {
-		raw := map[string][]byte{}
-		if err := json.Unmarshal(b, &raw); err != nil {
+		if err := json.Unmarshal(b, &enc); err != nil {
 			return fmt.Errorf("secret vault: %w", err)
 		}
-		s.enc = raw
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("secret vault: %w", err)
 	}
+	s.meta = meta
+	s.enc = enc
 	return nil
 }
 
@@ -187,11 +203,77 @@ func writeFileJSON(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, path)
+	tmp := f.Name()
+	if err := f.Chmod(0o600); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if _, err := f.Write(b); err != nil {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+// Reload refreshes metadata and ciphertext from disk under the vault file lock.
+func (s *Store) Reload() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.withFileLock(s.load)
+}
+
+// CompareAndUpdateValue atomically updates name's encrypted value only if the
+// entry still exists on disk and its current plaintext equals expectedCurrent.
+// Returns (false, nil) when the entry was deleted or modified concurrently.
+func (s *Store) CompareAndUpdateValue(name, expectedCurrent, nextValue string) (bool, error) {
+	name = strings.TrimSpace(name)
+	if !nameRe.MatchString(name) {
+		return false, fmt.Errorf("invalid secret name %q (use A-Z, 0-9, _)", name)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	updated := false
+	err := s.withFileLock(func() error {
+		if err := s.load(); err != nil {
+			return err
+		}
+		ct, ok := s.enc[name]
+		if !ok {
+			return nil
+		}
+		pt, err := s.open(ct)
+		if err != nil {
+			return err
+		}
+		if string(pt) != expectedCurrent {
+			return nil
+		}
+		nextCT, err := s.seal([]byte(nextValue))
+		if err != nil {
+			return err
+		}
+		s.enc[name] = nextCT
+		if err := s.persist(); err != nil {
+			return err
+		}
+		updated = true
+		return nil
+	})
+	return updated, err
 }
 
 // List returns the public metadata for every entry, sorted by name. Values are
@@ -219,19 +301,24 @@ func (s *Store) Set(e Entry, value string) error {
 	e.Hosts = normalizeHosts(e.Hosts)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, exists := s.meta[e.Name]
-	if value == "" && !exists {
-		return fmt.Errorf("secret %q: a value is required to create it", e.Name)
-	}
-	if value != "" {
-		ct, err := s.seal([]byte(value))
-		if err != nil {
+	return s.withFileLock(func() error {
+		if err := s.load(); err != nil {
 			return err
 		}
-		s.enc[e.Name] = ct
-	}
-	s.meta[e.Name] = e
-	return s.persist()
+		_, exists := s.meta[e.Name]
+		if value == "" && !exists {
+			return fmt.Errorf("secret %q: a value is required to create it", e.Name)
+		}
+		if value != "" {
+			ct, err := s.seal([]byte(value))
+			if err != nil {
+				return err
+			}
+			s.enc[e.Name] = ct
+		}
+		s.meta[e.Name] = e
+		return s.persist()
+	})
 }
 
 // Delete removes an entry and its value. Deleting an absent entry is a no-op
@@ -239,12 +326,17 @@ func (s *Store) Set(e Entry, value string) error {
 func (s *Store) Delete(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, ok := s.meta[name]; !ok {
-		return nil
-	}
-	delete(s.meta, name)
-	delete(s.enc, name)
-	return s.persist()
+	return s.withFileLock(func() error {
+		if err := s.load(); err != nil {
+			return err
+		}
+		if _, ok := s.meta[name]; !ok {
+			return nil
+		}
+		delete(s.meta, name)
+		delete(s.enc, name)
+		return s.persist()
+	})
 }
 
 // Name identifies the backend in logs (ports.SecretProvider).

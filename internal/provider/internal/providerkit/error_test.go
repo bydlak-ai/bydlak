@@ -67,3 +67,67 @@ func TestTransportErrorIsRetryable(t *testing.T) {
 		t.Errorf("transport error should have status 0 and be retryable, got status %d retryable %v", pe.StatusCode, pe.Retryable())
 	}
 }
+
+func TestNonOKErrorQuotaExhaustedIsNotRetryable(t *testing.T) {
+	cases := []struct {
+		name      string
+		status    int
+		body      string
+		wantRetry bool
+		wantQuota bool
+	}{
+		{"429 budget exceeded", http.StatusTooManyRequests, `{"error":{"message":"team budget exceeded"}}`, false, true},
+		{"429 insufficient_quota", http.StatusTooManyRequests, `{"error":{"code":"insufficient_quota"}}`, false, true},
+		{"402 payment required", http.StatusPaymentRequired, `not enough credit`, false, true},
+		{"403 plan_required", http.StatusForbidden, `{"error":{"code":"plan_required"}}`, false, true},
+		{"429 transient rate limit", http.StatusTooManyRequests, `{"error":{"code":"rate_limit_exceeded"}}`, true, false},
+		{"429 gemini per-minute quota", http.StatusTooManyRequests, `{"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"You exceeded your current quota, please check your plan and billing details.","details":[{"retryDelay":"12s"}]}}`, true, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := &http.Response{
+				StatusCode: tc.status,
+				Header:     http.Header{},
+				Body:       io.NopCloser(strings.NewReader(tc.body)),
+			}
+			err := NonOKError("openai", resp)
+			var pe *ports.ProviderError
+			if !errors.As(err, &pe) {
+				t.Fatalf("expected *ports.ProviderError, got %T", err)
+			}
+			if pe.QuotaExceeded != tc.wantQuota {
+				t.Errorf("status %d body %q: QuotaExceeded = %v, want %v", tc.status, tc.body, pe.QuotaExceeded, tc.wantQuota)
+			}
+			if got := pe.Retryable(); got != tc.wantRetry {
+				t.Errorf("status %d body %q: Retryable() = %v, want %v", tc.status, tc.body, got, tc.wantRetry)
+			}
+		})
+	}
+}
+
+type splitReader [][]byte
+
+func (s *splitReader) Read(p []byte) (int, error) {
+	if len(*s) == 0 {
+		return 0, io.EOF
+	}
+	n := copy(p, (*s)[0])
+	(*s)[0] = (*s)[0][n:]
+	if len((*s)[0]) == 0 {
+		*s = (*s)[1:]
+	}
+	return n, nil
+}
+
+func TestReadSnippetReadsAcrossChunks(t *testing.T) {
+	r := splitReader{[]byte(`{"error":`), []byte(`{"message":"monthly budget exceeded"}}`)}
+	resp := &http.Response{
+		StatusCode: http.StatusTooManyRequests,
+		Header:     http.Header{},
+		Body:       io.NopCloser(&r),
+	}
+	var pe *ports.ProviderError
+	if !errors.As(NonOKError("openai", resp), &pe) || !pe.QuotaExceeded || pe.Retryable() {
+		t.Fatalf("expected split 429 budget error to be non-retryable quota error, got %+v", pe)
+	}
+}

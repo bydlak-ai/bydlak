@@ -151,9 +151,8 @@ func Send(ctx context.Context, out chan<- core.LLMChunk, c core.LLMChunk) bool {
 // ReadSnippet reads up to 512 bytes of an error response body for a diagnostic
 // message.
 func ReadSnippet(r io.Reader) string {
-	buf := make([]byte, 512)
-	n, _ := r.Read(buf)
-	return strings.TrimSpace(string(buf[:n]))
+	b, _ := io.ReadAll(io.LimitReader(r, 512))
+	return strings.TrimSpace(string(b))
 }
 
 // NonOKError builds the typed *ports.ProviderError for a non-200 response so
@@ -162,11 +161,37 @@ func ReadSnippet(r io.Reader) string {
 // Retry-After hint; the caller still owns closing resp.Body. name prefixes the
 // message so a log line names the failing adapter.
 func NonOKError(name string, resp *http.Response) error {
+	snippet := ReadSnippet(resp.Body)
 	return &ports.ProviderError{
-		StatusCode: resp.StatusCode,
-		RetryAfter: ParseRetryAfter(resp.Header),
-		Err:        fmt.Errorf("%s: status %d: %s", name, resp.StatusCode, ReadSnippet(resp.Body)),
+		StatusCode:    resp.StatusCode,
+		RetryAfter:    ParseRetryAfter(resp.Header),
+		QuotaExceeded: isQuotaExhausted(resp.StatusCode, snippet),
+		Err:           fmt.Errorf("%s: status %d: %s", name, resp.StatusCode, snippet),
 	}
+}
+
+func isQuotaExhausted(status int, snippet string) bool {
+	if status == http.StatusPaymentRequired {
+		return true
+	}
+	if status != http.StatusTooManyRequests && status != http.StatusForbidden {
+		return false
+	}
+	lower := strings.ToLower(snippet)
+	for _, marker := range []string{
+		"insufficient_quota",
+		"quota_required",
+		"plan_required",
+		"budget exceeded",
+		"budget limit",
+		"monthly budget",
+		"spend limit",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // TransportError wraps a request-level failure (DNS, connection reset, TLS,

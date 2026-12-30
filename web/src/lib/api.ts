@@ -601,6 +601,9 @@ export interface ProviderView {
   model_catalog_query?: string;
   key_set: boolean;
   env_sourced: boolean;
+  auth_mode?: string;
+  oauth_issuer?: string;
+  oauth_client_id?: string;
 }
 
 /** The write shape for adding/editing a provider. key is write-only; omit
@@ -612,6 +615,9 @@ export interface ProviderInput {
   model_catalog_query?: string;
   default_model: string;
   key?: string | null;
+  auth_mode?: string;
+  oauth_issuer?: string;
+  oauth_client_id?: string;
 }
 
 /** The fields a provider save sends — only what changed. The key is
@@ -621,10 +627,36 @@ export interface LLMUpdate {
   key?: string;
 }
 
-/** Account credit totals (USD) as OpenRouter reports them. */
 export interface LLMCredits {
   total_credits: number;
   total_usage: number;
+  label?: string;
+  period?: string;
+  portal_url?: string;
+  wallet_usd?: number;
+}
+
+export interface OAuthStartRequest {
+  provider_id?: string;
+  label?: string;
+  endpoint: string;
+  issuer: string;
+  client_id?: string;
+}
+
+export interface OAuthStartResponse {
+  session_id: string;
+  user_code: string;
+  verification_uri: string;
+  verification_uri_complete?: string;
+  expires_in: number;
+  interval: number;
+}
+
+export interface OAuthPollResponse {
+  status: "pending" | "complete" | "error";
+  interval?: number;
+  error?: string;
 }
 
 /** Load the provider configuration for the Settings panel. */
@@ -690,6 +722,24 @@ export async function activateProvider(id: string): Promise<void> {
     method: "POST",
   });
   if (!res.ok) throw new Error(await errorText(res, `activate provider: ${res.status}`));
+}
+
+async function postJSON<T>(url: string, body: unknown, label: string): Promise<T> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await errorText(res, `${label}: ${res.status}`));
+  return (await res.json()) as T;
+}
+
+export function startLLMOAuth(req: OAuthStartRequest): Promise<OAuthStartResponse> {
+  return postJSON("/api/llm/oauth/start", req, "oauth start");
+}
+
+export function pollLLMOAuth(sessionId: string): Promise<OAuthPollResponse> {
+  return postJSON("/api/llm/oauth/poll", { session_id: sessionId }, "oauth poll");
 }
 
 /** Start dictation: the host machine begins capturing its own microphone. */

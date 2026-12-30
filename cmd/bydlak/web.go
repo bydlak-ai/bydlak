@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -9,7 +10,6 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -24,6 +24,7 @@ import (
 	"github.com/bydlak-ai/bydlak/internal/core"
 	"github.com/bydlak-ai/bydlak/internal/engine"
 	"github.com/bydlak-ai/bydlak/internal/gateway"
+	"github.com/bydlak-ai/bydlak/internal/gatewayoauth"
 	"github.com/bydlak-ai/bydlak/internal/piwire"
 	"github.com/bydlak-ai/bydlak/internal/plan"
 	"github.com/bydlak-ai/bydlak/internal/secret"
@@ -161,11 +162,21 @@ func runWeb(cfg piwire.Config, dbPath, addr, dist string, approve bool) error {
 		fmt.Fprintf(os.Stderr, "bydlak: secret vault unavailable — secrets settings disabled\n")
 	} else {
 		vault := secrets
-		codingspec.SetEnvSource(vault.EnvValues)
+		tokenVault := cfg.TokenProvider()
+		codingspec.SetEnvSource(func() []string {
+			var out []string
+			for _, kv := range vault.EnvValues() {
+				if _, v, ok := strings.Cut(kv, "="); ok {
+					if _, isOAuth := gatewayoauth.DecodeTokenSet([]byte(v)); isOAuth {
+						continue
+					}
+				}
+				out = append(out, kv)
+			}
+			return out
+		})
 		codingspec.SetSecretApplier(func(ctx context.Context, name string, req *http.Request) error {
-			// Bindings are rebuilt per call so a secret added in the
-			// Settings tab mid-session is attachable immediately.
-			br := secret.NewBroker(vault, vault.Bindings()...)
+			br := secret.NewBroker(tokenVault, vault.Bindings()...)
 			return br.Apply(ctx, core.SecretRef{Name: name}, req)
 		})
 	}
@@ -401,13 +412,6 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 	providerKeySet := func(p settings.ProviderEntry) bool {
 		return (p.KeyVaultName != llmKeyName && os.Getenv(p.KeyVaultName) != "") || vaultHasName(vault, p.KeyVaultName)
 	}
-	// legacySyntheticID is the stable id of the one synthesized provider row
-	// shown to a host that has never adopted the multi-provider shape (no
-	// settings.Providers). It lets the panel render the current single-provider
-	// config AS a one-row list (ADR-0040 Option A) so there is exactly one
-	// panel and a clear path to add a second provider — instead of a dead-end
-	// legacy form. The first mutation seeds the real list from this row.
-	const legacySyntheticID = "default"
 	// syntheticEntry materializes the boot-resolved single-provider config as a
 	// ProviderEntry, so a legacy/unconfigured host presents one editable row.
 	syntheticEntry := func() settings.ProviderEntry {
@@ -446,6 +450,7 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 			views = append(views, gateway.ProviderView{
 				ID: p.ID, Label: label, ProviderName: p.ProviderName,
 				Endpoint: p.Endpoint, ModelCatalogQuery: p.ModelCatalogQuery, KeySet: keySet,
+				AuthMode: p.AuthMode, OAuthIssuer: p.OAuthIssuer, OAuthClientID: p.OAuthClientID,
 			})
 		}
 		activeID, activeLabel := st.ActiveProviderID, ""
@@ -494,31 +499,23 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 			return host.Settings.Set(cur)
 		},
 		SetKey: func(v string) error {
-			hostName := ""
-			if u, err := url.Parse(effectiveEndpoint()); err == nil {
-				hostName = u.Hostname()
-			}
-			return vault.Set(secret.Entry{
-				Name:  llmKeyName,
-				Label: "LLM API key (Settings → Model Provider)",
-				Hosts: []string{hostName},
-			}, v)
+			return saveProviderSecret(vault, llmKeyName, "LLM API key (Settings → Model Provider)", effectiveEndpoint(), v)
 		},
 		Apply: func() { host.Engine.RequestRestart() },
 	}
-	// setProviderKey stores a provider entry's key under its own vault name,
-	// bound to the entry's endpoint host (anti-exfiltration). Empty endpoint
-	// binds to no host (the broker default-denies until resolved).
-	setProviderKey := func(keyName, endpoint, value string) error {
-		hostName := ""
-		if u, err := url.Parse(endpoint); err == nil {
-			hostName = u.Hostname()
+	providerEntry := func(id, keyName string, in gateway.ProviderInput) settings.ProviderEntry {
+		return settings.ProviderEntry{
+			ID:                id,
+			Label:             in.Label,
+			ProviderName:      in.ProviderName,
+			Endpoint:          strings.TrimSpace(in.Endpoint),
+			ModelCatalogQuery: in.ModelCatalogQuery,
+			KeyVaultName:      keyName,
+			DefaultModel:      strings.TrimSpace(in.DefaultModel),
+			AuthMode:          strings.TrimSpace(in.AuthMode),
+			OAuthIssuer:       strings.TrimSpace(in.OAuthIssuer),
+			OAuthClientID:     strings.TrimSpace(in.OAuthClientID),
 		}
-		return vault.Set(secret.Entry{
-			Name:  keyName,
-			Label: "LLM API key (Settings → Model Provider)",
-			Hosts: []string{hostName},
-		}, value)
 	}
 	admin.AddProvider = func(in gateway.ProviderInput) error {
 		// Materialize the current single-provider config as the first real entry
@@ -530,19 +527,11 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 		id := newProviderID()
 		keyName := providerKeyName(id)
 		if in.Key != nil && strings.TrimSpace(*in.Key) != "" {
-			if err := setProviderKey(keyName, in.Endpoint, strings.TrimSpace(*in.Key)); err != nil {
+			if err := saveProviderSecret(vault, keyName, "LLM API key (Settings → Model Provider)", in.Endpoint, strings.TrimSpace(*in.Key)); err != nil {
 				return err
 			}
 		}
-		return host.Settings.AddProvider(settings.ProviderEntry{
-			ID:                id,
-			Label:             in.Label,
-			ProviderName:      in.ProviderName,
-			Endpoint:          strings.TrimSpace(in.Endpoint),
-			ModelCatalogQuery: in.ModelCatalogQuery,
-			KeyVaultName:      keyName,
-			DefaultModel:      strings.TrimSpace(in.DefaultModel),
-		})
+		return host.Settings.AddProvider(providerEntry(id, keyName, in))
 	}
 	admin.UpdateProvider = func(id string, in gateway.ProviderInput) error {
 		// Editing the synthesized "default" row persists it as a real entry first.
@@ -555,20 +544,25 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 		if id == legacySyntheticID {
 			keyName = llmKeyName
 		}
-		if in.Key != nil && strings.TrimSpace(*in.Key) != "" {
-			if err := setProviderKey(keyName, in.Endpoint, strings.TrimSpace(*in.Key)); err != nil {
+		hasNewKey := in.Key != nil && strings.TrimSpace(*in.Key) != ""
+		if hasNewKey {
+			if err := saveProviderSecret(vault, keyName, "LLM API key (Settings → Model Provider)", in.Endpoint, strings.TrimSpace(*in.Key)); err != nil {
 				return err
 			}
+		} else {
+			for _, existing := range host.Settings.Get().Providers {
+				if existing.ID == id && existing.AuthMode == gatewayoauth.AuthModeOAuth &&
+					!strings.EqualFold(gatewayoauth.OriginFromEndpoint(existing.Endpoint), gatewayoauth.OriginFromEndpoint(in.Endpoint)) {
+					_ = vault.Delete(cmp.Or(existing.KeyVaultName, keyName))
+					break
+				}
+			}
 		}
-		return host.Settings.UpdateProvider(settings.ProviderEntry{
-			ID:                id,
-			Label:             in.Label,
-			ProviderName:      in.ProviderName,
-			Endpoint:          strings.TrimSpace(in.Endpoint),
-			ModelCatalogQuery: in.ModelCatalogQuery,
-			KeyVaultName:      keyName,
-			DefaultModel:      strings.TrimSpace(in.DefaultModel),
-		})
+		entry := providerEntry(id, keyName, in)
+		if hasNewKey && entry.AuthMode == "" {
+			entry.AuthMode = "api_key"
+		}
+		return host.Settings.UpdateProvider(entry)
 	}
 	admin.RemoveProvider = func(id string) error {
 		// Removing the synthesized "default" row would otherwise be a no-op (it
@@ -588,10 +582,20 @@ func llmAdmin(cfg piwire.Config, host *piwire.Host, vault *secret.Store) *gatewa
 		}
 		return host.Settings.SetActiveProvider(id)
 	}
+	oauthSessions := newOAuthSessionStore(host.Settings, vault, seedFromSynthetic)
+	admin.StartOAuth = oauthSessions.start
+	admin.PollOAuth = oauthSessions.poll
 	if credits != nil {
 		admin.Credits = func(ctx context.Context) (gateway.LLMCredits, error) {
 			ci, err := credits(ctx)
-			return gateway.LLMCredits{TotalCredits: ci.TotalCredits, TotalUsage: ci.TotalUsage}, err
+			return gateway.LLMCredits{
+				TotalCredits: ci.TotalCredits,
+				TotalUsage:   ci.TotalUsage,
+				Label:        ci.Label,
+				Period:       ci.Period,
+				PortalURL:    ci.PortalURL,
+				WalletUSD:    ci.WalletUSD,
+			}, err
 		}
 	}
 	return admin

@@ -56,23 +56,48 @@ interface Presentation {
 // a transient rate-limit/overload the agent already retried and fell back over,
 // so it reads as the calmer "busy" state; a non-retryable one (dead key, bad
 // request) is a real fault to fix.
-function present(category: ErrorCategory, retryable: boolean): Presentation {
+function isBudgetDetail(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("budget") ||
+    lower.includes("insufficient_quota") ||
+    lower.includes("quota_required") ||
+    lower.includes("spend limit") ||
+    lower.includes("plan_required") ||
+    lower.includes("insufficient_credit") ||
+    lower.includes("insufficient credit") ||
+    lower.includes("payment required") ||
+    lower.includes("status 402")
+  );
+}
+
+function present(category: ErrorCategory, retryable: boolean, message: string): Presentation {
   switch (category) {
     case "provider":
-      return retryable
-        ? {
-            Icon: Hourglass,
-            title: "The model is busy",
-            hint: "The provider was overloaded or rate-limited. bydlak retried and tried any fallback models before stopping — try again in a moment.",
-            tone: "warn",
-          }
-        : {
-            Icon: CloudOff,
-            title: "Couldn't reach the model",
-            hint: "The model provider rejected the request (often a bad or missing API key, or an unknown model). Check your provider settings.",
-            tone: "error",
-            configureProvider: true,
-          };
+      if (retryable) {
+        return {
+          Icon: Hourglass,
+          title: "The model is busy",
+          hint: "The provider was overloaded or rate-limited. bydlak retried and tried any fallback models before stopping — try again in a moment.",
+          tone: "warn",
+        };
+      }
+      if (isBudgetDetail(message)) {
+        return {
+          Icon: CloudOff,
+          title: "Monthly budget or quota reached",
+          hint: "Your gateway rejected the request because your plan or monthly budget limit has been reached. Check your remaining balance in the provider panel.",
+          tone: "error",
+          configureProvider: true,
+        };
+      }
+      return {
+        Icon: CloudOff,
+        title: "Couldn't reach the model",
+        hint: "The model provider rejected the request (often a bad or missing API key, expired OAuth sign-in, or an unknown model). Check your provider settings.",
+        tone: "error",
+        configureProvider: true,
+      };
     case "connection":
       return {
         Icon: Plug,
@@ -130,7 +155,7 @@ export function ErrorCard({
   onConfigureProvider,
 }: ErrorCardProps) {
   const [open, setOpen] = useState(false);
-  const p = present(category, retryable);
+  const p = present(category, retryable, message);
   const s = toneStyles[p.tone];
   // The raw detail is only worth a toggle when it adds something the hint
   // doesn't already say; a bare "provider error" placeholder is just noise.

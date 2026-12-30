@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -143,5 +144,51 @@ func TestProviderRoutes404WhenUnsupported(t *testing.T) {
 	rec := do(t, s.handleProvidersPost, "POST", "/api/llm/providers", `{"provider_name":"openai"}`)
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("status = %d, want 404 when AddProvider is nil", rec.Code)
+	}
+	rec = do(t, s.handleLLMOAuthStart, "POST", "/api/llm/oauth/start", `{"endpoint":"https://llm.bydlak.dev/v1","issuer":"https://auth.bydlak.dev/realms/llm-gateway"}`)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("oauth start status = %d, want 404 when StartOAuth is nil", rec.Code)
+	}
+}
+
+func TestOAuthHandlers(t *testing.T) {
+	a := &fakeAdmin{}
+	s := newFakeServer(a)
+	s.LLM.StartOAuth = func(_ context.Context, req OAuthStartRequest) (OAuthStartResponse, error) {
+		if req.Endpoint != "https://llm.bydlak.dev/v1" {
+			t.Errorf("endpoint = %q", req.Endpoint)
+		}
+		return OAuthStartResponse{SessionID: "sess-1", UserCode: "ABCD-1234", VerificationURI: "https://auth.bydlak.dev/device", Interval: 5}, nil
+	}
+	pollStep := 0
+	s.LLM.PollOAuth = func(_ context.Context, sessionID string) (OAuthPollResponse, error) {
+		if sessionID != "sess-1" {
+			t.Errorf("sessionID = %q", sessionID)
+		}
+		pollStep++
+		if pollStep == 1 {
+			return OAuthPollResponse{Status: OAuthPollPending, Interval: 5}, nil
+		}
+		return OAuthPollResponse{Status: OAuthPollComplete}, nil
+	}
+
+	rec := do(t, s.handleLLMOAuthStart, "POST", "/api/llm/oauth/start", `{"endpoint":"ftp://bad","issuer":"https://auth.bydlak.dev/realms/llm-gateway"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("bad endpoint status = %d, want 400", rec.Code)
+	}
+
+	rec = do(t, s.handleLLMOAuthStart, "POST", "/api/llm/oauth/start", `{"endpoint":"https://llm.bydlak.dev/v1","issuer":"https://auth.bydlak.dev/realms/llm-gateway"}`)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "ABCD-1234") {
+		t.Fatalf("start status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	rec = do(t, s.handleLLMOAuthPoll, "POST", "/api/llm/oauth/poll", `{"session_id":"sess-1"}`)
+	if rec.Code != http.StatusOK || a.applied != 0 {
+		t.Fatalf("pending poll status=%d applied=%d", rec.Code, a.applied)
+	}
+
+	rec = do(t, s.handleLLMOAuthPoll, "POST", "/api/llm/oauth/poll", `{"session_id":"sess-1"}`)
+	if rec.Code != http.StatusOK || a.applied != 1 {
+		t.Fatalf("complete poll status=%d applied=%d", rec.Code, a.applied)
 	}
 }

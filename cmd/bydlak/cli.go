@@ -9,6 +9,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/bydlak-ai/bydlak/internal/gatewayoauth"
 	"github.com/bydlak-ai/bydlak/internal/piwire"
 	"github.com/bydlak-ai/bydlak/internal/theme"
 )
@@ -121,6 +122,10 @@ func dispatch(args []string) error {
 			return runExport(cfg, rest[1:])
 		case "web":
 			return runWebCommand(cfg, rest[1:])
+		case "login":
+			ctx, stop := interruptible()
+			defer stop()
+			return runLogin(ctx, os.Stdout, os.Stderr, rest[1:])
 		case "update", "upgrade":
 			return runUpgrade(rest[0], rest[1:])
 		case "changelog":
@@ -206,7 +211,7 @@ func isDirArg(s string) bool {
 
 func isCommand(s string) bool {
 	switch s {
-	case "evidence", "usage", "inspect", "ls", "resume", "export", "help", "web", "update", "upgrade", "changelog", "skills", "search", "index", "mcp":
+	case "evidence", "usage", "inspect", "ls", "resume", "export", "help", "web", "login", "update", "upgrade", "changelog", "skills", "search", "index", "mcp":
 		return true
 	default:
 		return false
@@ -347,6 +352,16 @@ func printCommandHelp(w io.Writer, args []string) {
 	case "web":
 		printSection(w, "Usage:", "  bydlak web [addr]")
 		printSection(w, "Serve the local web UI (default: "+defaultWebAddr+").", "")
+	case "login":
+		printSection(w, "Usage:", "  "+loginSyntax)
+		printSection(w, "Sign in to Bydlak Cloud (or another tyci-llm-gateway deployment) using OAuth 2.0 Device Authorization. Tokens are stored encrypted in the local secret vault and refreshed automatically.", "")
+		_, _ = fmt.Fprintln(w)
+		printSection(w, "Options:", "")
+		printHelpFlag(w, "--endpoint <url>", "OpenAI-compatible gateway URL (default: "+gatewayoauth.DefaultEndpoint+")")
+		printHelpFlag(w, "--issuer <url>", "OIDC realm issuer URL (default: "+gatewayoauth.DefaultIssuer+")")
+		printHelpFlag(w, "--client-id <id>", "OAuth public client ID (default: "+gatewayoauth.DefaultClientID+")")
+		printHelpFlag(w, "--label <name>", "Provider display name (default: "+gatewayoauth.DefaultLabel+")")
+		printHelpFlag(w, "--no-browser", "Print the sign-in URL without launching a browser")
 	case "update":
 		printSection(w, "Usage:", "  bydlak update [--to <path>]")
 		printSection(w, "Install the latest release, even inside a source checkout.", "")
@@ -423,6 +438,7 @@ func printUsage(w io.Writer) {
 	commands := []helpFlag{
 		{"inspect [prompt...]", "Inspect with read-only tools in a fresh, one-shot session"},
 		{"web [addr]", "Serve the local web UI"},
+		{"login [options]", "Sign in to Bydlak Cloud / LLM gateway via OAuth device flow"},
 		{"update", "Install the latest release"},
 		{"upgrade", "Update the running bydlak in place (source, latest release, or --from a supplied binary); hot-swaps at idle"},
 		{"changelog", "Show a release's notes (latest or a given version)"},

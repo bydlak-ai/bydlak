@@ -73,9 +73,17 @@ func TestSelectAmongMultipleUpdatesMirror(t *testing.T) {
 
 func TestUpdateProviderPreservesKeyAndOrder(t *testing.T) {
 	s := openTmp(t)
-	must(t, s.AddProvider(ProviderEntry{ID: "a", ProviderName: "openai", KeyVaultName: "LLM_KEY_a", Endpoint: "https://a"}))
+	must(t, s.AddProvider(ProviderEntry{
+		ID:            "a",
+		ProviderName:  "openai",
+		KeyVaultName:  "LLM_KEY_a",
+		Endpoint:      "https://a",
+		AuthMode:      "oauth",
+		OAuthIssuer:   "https://auth.bydlak.dev/realms/llm-gateway",
+		OAuthClientID: "llm-gateway-cli",
+	}))
 	must(t, s.AddProvider(ProviderEntry{ID: "b", ProviderName: "google", KeyVaultName: "LLM_KEY_b", Endpoint: "https://b"}))
-	// Edit "a" without supplying a key — the existing vault binding must survive.
+	// Edit "a" without supplying a key — the existing vault binding and OAuth metadata must survive.
 	must(t, s.UpdateProvider(ProviderEntry{ID: "a", ProviderName: "openai", Endpoint: "https://a2", Label: "A2"}))
 	v := reopen(t, s).Get()
 	if len(v.Providers) != 2 || v.Providers[0].ID != "a" || v.Providers[1].ID != "b" {
@@ -84,11 +92,38 @@ func TestUpdateProviderPreservesKeyAndOrder(t *testing.T) {
 	if v.Providers[0].KeyVaultName != "LLM_KEY_a" {
 		t.Errorf("key binding orphaned: %q", v.Providers[0].KeyVaultName)
 	}
+	if v.Providers[0].AuthMode != "oauth" || v.Providers[0].OAuthIssuer == "" || v.Providers[0].OAuthClientID != "llm-gateway-cli" {
+		t.Errorf("oauth metadata lost on edit: %+v", v.Providers[0])
+	}
 	if v.Providers[0].Endpoint != "https://a2" || v.Providers[0].Label != "A2" {
 		t.Errorf("edit not applied: %+v", v.Providers[0])
 	}
+	// Transitioning to a static API key clears OAuth metadata.
+	must(t, s.UpdateProvider(ProviderEntry{ID: "a", ProviderName: "openai", Endpoint: "https://a2", Label: "A2", AuthMode: "api_key"}))
+	v = reopen(t, s).Get()
+	if v.Providers[0].AuthMode != "" || v.Providers[0].OAuthIssuer != "" || v.Providers[0].OAuthClientID != "" {
+		t.Errorf("oauth metadata not cleared on api_key transition: %+v", v.Providers[0])
+	}
 	if err := s.UpdateProvider(ProviderEntry{ID: "ghost"}); err == nil {
 		t.Error("UpdateProvider on unknown id should error")
+	}
+}
+
+func TestTwoStoreInstancesDoNotClobber(t *testing.T) {
+	path := t.TempDir() + "/settings.json"
+	a, err := Open(path)
+	if err != nil {
+		t.Fatalf("open a: %v", err)
+	}
+	b, err := Open(path)
+	if err != nil {
+		t.Fatalf("open b: %v", err)
+	}
+	must(t, a.AddProvider(ProviderEntry{ID: "cloud", ProviderName: "openai", Endpoint: "https://llm.bydlak.dev/v1", AuthMode: "oauth"}))
+	must(t, b.SetDefaultModel("claude-sonnet"))
+	v := reopen(t, a).Get()
+	if len(v.Providers) != 1 || v.Providers[0].ID != "cloud" || v.DefaultModel != "claude-sonnet" {
+		t.Fatalf("concurrent store update lost data: %+v", v)
 	}
 }
 
