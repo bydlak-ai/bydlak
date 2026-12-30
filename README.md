@@ -22,7 +22,7 @@ bydlak search "where do we retry failed requests?"
 
 ![Held-out code search results (top-10 recall, ~2k-token recall, median query): Bydlak 97.1%, 99.0%, 2.2 ms; Semble 98.0%, 98.0%, 4.5 ms; ColGREP 99.0%, 74.5%, 193.2 ms; ripgrep terms 85.3%, 31.4%, 10.1 ms; ripgrep literal 17.6%, 5.9%, 9.5 ms.](docs/search.svg)
 
-[Same 51 held-out Semble queries across 10 repositories](benchmark/codeintel/README.md#held-out-search-comparison), run on an Apple M1 Max. Top-10 recall measures what the first 10 results find; budgeted recall measures what fits into roughly 2,000 tokens of context. Query times exclude index building but include process startup for ColGREP and ripgrep; Bydlak and Semble were queried in-process.
+<sub>[Same 51 held-out Semble queries across 10 repositories](benchmark/codeintel/README.md#held-out-search-comparison), run on an Apple M1 Max. Top-10 recall measures what the first 10 results find; budgeted recall measures what fits into roughly 2,000 tokens of context. Query times exclude index building but include process startup for ColGREP and ripgrep; Bydlak and Semble were queried in-process.</sub>
 
 ## Get started
 
