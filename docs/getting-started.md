@@ -9,7 +9,7 @@ Neither command pushes or publishes anything. A running instance switches binari
 
 To build from source, use the Go version in `go.mod` and the Node version in `web/.nvmrc`, then run `make install`. With `cargo` on your `PATH`, `make install` also builds the code intelligence engine; without it, Bydlak installs with code search off.
 
-Run `bydlak` in your project, open the printed URL and configure a model endpoint in Settings. No Bydlak account is required. See [Security](security.md) before opening an unfamiliar checkout.
+Run `bydlak` in your project, open the printed URL, then add a model provider and API key under **Settings → Providers**. No Bydlak account is required. For terminal setup, see the [provider examples](../README.md#set-up-from-the-terminal) and [environment variable reference](environment.md). See [Security](security.md) before opening an unfamiliar checkout.
 
 ## Code search
 

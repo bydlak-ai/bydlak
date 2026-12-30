@@ -472,10 +472,13 @@ func (c Config) NewProvider() ports.LLMProvider {
 	return spec.build(c, broker, ref)
 }
 
-// WarnIfNoLLM prints a one-line hint when no API credentials are configured.
+// WarnIfNoLLM explains how to connect a real model when no credentials are configured.
 func (c Config) WarnIfNoLLM(w io.Writer) {
 	if c.HasLLM {
 		return
 	}
-	_, _ = fmt.Fprintf(w, "bydlak: no API key configured — set OPENROUTER_API_KEY (or see https://github.com/bydlak-ai/bydlak)\n")
+	_, _ = fmt.Fprintln(w, "bydlak: no model provider configured; using the demo model.")
+	_, _ = fmt.Fprintln(w, "  In the browser, open Settings → Providers to add a model provider and API key.")
+	_, _ = fmt.Fprintln(w, "  For terminal setup (OpenRouter, OpenAI, Anthropic, or Google Gemini), see:")
+	_, _ = fmt.Fprintln(w, "  https://github.com/bydlak-ai/bydlak#get-started")
 }
