@@ -9,7 +9,7 @@ The CLI also reads simple `KEY=value` lines from `~/.config/bydlak/.env`. Variab
 | Variable | What it controls |
 | --- | --- |
 | `BYDLAK_PROVIDER` | Adapter: `openai`, `anthropic`, or `google`. If unset, Bydlak uses the active provider in Settings when available, otherwise the OpenAI-compatible adapter. Set it explicitly to select a provider for a terminal run. |
-| `OPENROUTER_API_KEY` | OpenRouter key. Used on the OpenAI-compatible path if no OpenAI key is configured; on a fresh setup, this selects OpenRouter’s endpoint. |
+| `BYDLAK_OPENROUTER_API_KEY` | OpenRouter key. Used on the OpenAI-compatible path if no OpenAI key is configured; on a fresh setup, this selects OpenRouter’s endpoint. If you previously exported the unprefixed name, rename it in your shell or `.env`. Keys saved in Settings don’t need to change. |
 | `BYDLAK_OPENAI_API_KEY` | Key for OpenAI or the configured OpenAI-compatible endpoint. |
 | `BYDLAK_ANTHROPIC_API_KEY` | Key for Anthropic. Select `BYDLAK_PROVIDER=anthropic` for terminal setup. |
 | `BYDLAK_GOOGLE_API_KEY` | Key for the Google Gemini API. Select `BYDLAK_PROVIDER=google` for terminal setup. |

@@ -30,7 +30,7 @@ install: web
 		$(GO) install ./cmd/bydlak; \
 	fi
 	@echo "Installed to $$($(GO) env GOPATH)/bin/bydlak"
-	@echo "Run: export OPENROUTER_API_KEY=sk-or-... && bydlak"
+	@echo "Run bydlak and connect a model in Settings → Providers."
 
 generate:
 	$(GO) generate ./...

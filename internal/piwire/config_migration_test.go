@@ -21,7 +21,7 @@ func isolate(t *testing.T) string {
 	for _, k := range []string{
 		"BYDLAK_PROVIDER", "BYDLAK_MODEL", "BYDLAK_OPENAI_API_KEY", "BYDLAK_OPENAI_BASE_URL",
 		"BYDLAK_ANTHROPIC_API_KEY", "BYDLAK_ANTHROPIC_BASE_URL", "BYDLAK_GOOGLE_API_KEY",
-		"BYDLAK_GOOGLE_BASE_URL", "OPENROUTER_API_KEY", "BYDLAK_IMAGE_MODEL",
+		"BYDLAK_GOOGLE_BASE_URL", "OPENROUTER_API_KEY", "BYDLAK_OPENROUTER_API_KEY", "BYDLAK_IMAGE_MODEL",
 		"BYDLAK_DISTILL_MODEL", "BYDLAK_REASONING", "BYDLAK_FALLBACK_MODELS", "BYDLAK_LLM_RETRIES",
 	} {
 		t.Setenv(k, "")
@@ -174,5 +174,18 @@ func TestLoadConfigEnvProviderOverridesStoredActive(t *testing.T) {
 	}
 	if cfg.BaseURL == "https://api.saygm.com/v1" {
 		t.Error("stored active endpoint must not override an explicit env provider")
+	}
+}
+
+func TestLoadInspectConfigOpenRouterEnv(t *testing.T) {
+	isolate(t)
+	t.Setenv("OPENROUTER_API_KEY", "old-fixture")
+	if cfg := LoadInspectConfig(); cfg.HasLLM {
+		t.Fatal("legacy vault name must not work as an environment variable")
+	}
+	t.Setenv("BYDLAK_OPENROUTER_API_KEY", "new-fixture")
+	cfg := LoadInspectConfig()
+	if !cfg.HasLLM || cfg.KeyEnv != "BYDLAK_OPENROUTER_API_KEY" || cfg.BaseURL != OpenRouterBase {
+		t.Fatalf("unexpected OpenRouter config: provider=%q key name=%q endpoint=%q HasLLM=%t", cfg.ProviderName, cfg.KeyEnv, cfg.BaseURL, cfg.HasLLM)
 	}
 }

@@ -29,6 +29,12 @@ import (
 // key will route before any key exists.
 const OpenRouterBase = "https://openrouter.ai/api/v1"
 
+const openRouterKeyEnv = "BYDLAK_OPENROUTER_API_KEY"
+
+// LegacyOpenRouterVaultKey is the stored credential name used by the original
+// provider panel. It is not an environment variable.
+const LegacyOpenRouterVaultKey = "OPENROUTER_API_KEY"
+
 // openRouterModel is the default model for the OpenRouter onboarding path,
 // where model ids use provider-slug form.
 const openRouterModel = "anthropic/claude-opus-4.8"
@@ -180,7 +186,7 @@ func resolveConfig(stored settings.Settings, vault *secret.Store) Config {
 	// hasKey is presence, not value: a vault hit means the broker can resolve
 	// the name at request time, exactly like an exported env var.
 	hasKey := func(keyName string) bool {
-		return os.Getenv(keyName) != "" || vaultHas(vault, keyName)
+		return (keyName != LegacyOpenRouterVaultKey && os.Getenv(keyName) != "") || vaultHas(vault, keyName)
 	}
 
 	base := os.Getenv(spec.baseEnv)
@@ -192,8 +198,11 @@ func resolveConfig(stored settings.Settings, vault *secret.Store) Config {
 	// OpenRouter onboarding path: an OpenRouter key with no explicit OpenAI key
 	// routes the OpenAI-compatible adapter at openrouter.ai, whose model ids
 	// use slug form.
-	if name == "openai" && !hasKey(keyEnv) && hasKey("OPENROUTER_API_KEY") {
-		keyEnv = "OPENROUTER_API_KEY"
+	if name == "openai" && !hasKey(keyEnv) && (hasKey(openRouterKeyEnv) || hasKey(LegacyOpenRouterVaultKey)) {
+		keyEnv = openRouterKeyEnv
+		if !hasKey(keyEnv) {
+			keyEnv = LegacyOpenRouterVaultKey
+		}
 		defaultModel = openRouterModel
 		if base == "" {
 			base = OpenRouterBase
@@ -349,6 +358,12 @@ func vaultHas(v *secret.Store, name string) bool {
 // credential: the environment first (launch-explicit), then the vault (the
 // Settings tab's stored key).
 func (c Config) keyProvider() ports.SecretProvider {
+	if c.KeyEnv == LegacyOpenRouterVaultKey {
+		if c.Vault != nil {
+			return c.Vault
+		}
+		return secret.Chain{}
+	}
 	if c.Vault != nil {
 		return secret.Chain{secret.EnvProvider{}, c.Vault}
 	}
@@ -477,8 +492,6 @@ func (c Config) WarnIfNoLLM(w io.Writer) {
 	if c.HasLLM {
 		return
 	}
-	_, _ = fmt.Fprintln(w, "bydlak: no model provider configured; using the demo model.")
-	_, _ = fmt.Fprintln(w, "  In the browser, open Settings → Providers to add a model provider and API key.")
-	_, _ = fmt.Fprintln(w, "  For terminal setup (OpenRouter, OpenAI, Anthropic, or Google Gemini), see:")
-	_, _ = fmt.Fprintln(w, "  https://github.com/bydlak-ai/bydlak#get-started")
+	_, _ = fmt.Fprintln(w, "Bydlak is in demo mode. To connect a model, open Settings → Providers in the browser or set your provider’s environment variables before starting Bydlak.")
+	_, _ = fmt.Fprintln(w, "Getting started: https://github.com/bydlak-ai/bydlak#get-started")
 }

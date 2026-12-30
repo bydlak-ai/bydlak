@@ -47,7 +47,7 @@ go build -o /tmp/bydlak-e2e ./cmd/bydlak
 BYDLAK=/tmp/bydlak-e2e
 
 echo "=== fake zero-setup ==="
-unset OPENROUTER_API_KEY BYDLAK_OPENAI_BASE_URL BYDLAK_OPENAI_API_KEY
+unset BYDLAK_OPENROUTER_API_KEY BYDLAK_OPENAI_BASE_URL BYDLAK_OPENAI_API_KEY
 WORKDIR=$(mktemp -d)
 cd "$WORKDIR"
 OUT=$("$BYDLAK" -db "$WORKDIR/fake.db" -prompt "please use the tool" 2>&1)
@@ -69,7 +69,7 @@ if [[ "$FAKE_ONLY" -eq 1 ]]; then
 fi
 
 echo "=== load OpenRouter from doppler ==="
-export OPENROUTER_API_KEY="$(doppler secrets get OPENROUTER_API_KEY --project bydlak --config dev --plain)"
+export BYDLAK_OPENROUTER_API_KEY="$(doppler secrets get OPENROUTER_API_KEY --project bydlak --config dev --plain)"
 export BYDLAK_MODEL="${BYDLAK_MODEL:-google/gemini-2.5-flash}"
 unset BYDLAK_OPENAI_BASE_URL BYDLAK_OPENAI_API_KEY
 
